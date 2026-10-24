@@ -40,7 +40,6 @@ document.addEventListener('DOMContentLoaded', () => {
     btnRestartLevel: document.getElementById('btn-restart-level'),
     btnBackToArchive: document.getElementById('btn-back-to-archive'),
     guideRadioPrompt: document.getElementById('guide-radio-prompt'),
-    btnListenPrompt: document.getElementById('btn-listen-prompt'),
     btnToggleClil: document.getElementById('btn-toggle-clil'),
     clilPanel: document.getElementById('clil-panel'),
     guideHintsContainer: document.getElementById('guide-hints-container'),
@@ -92,7 +91,6 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const sfx = new window.SoundFX(() => state.audioEnabled);
-  const speak = (text) => window.speakText(text, () => state.audioEnabled);
 
   // ==================== PROGRESS PERSISTENCE ====================
   // Some embeds (third-party iframes) refuse storage access, so this must never
@@ -292,7 +290,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderRadioOrder(level) {
     const guide = level.guide_data || {};
     el.guideRadioPrompt.textContent = guide.radio_prompt || 'No transmission received.';
-    speak(guide.radio_prompt || '');
 
     el.guideHintsContainer.innerHTML = '';
     (guide.hints || []).forEach((hint) => {
@@ -311,15 +308,7 @@ document.addEventListener('DOMContentLoaded', () => {
         card.innerHTML = `
           <span class="vocab-en">${en}</span>
           <span class="vocab-tr">${tr}</span>
-          <button class="btn-listen-vocab" title="Hear pronunciation" style="background:none;border:none;cursor:pointer;padding:2px 4px;">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-          </button>
         `;
-        card.querySelector('.btn-listen-vocab').addEventListener('click', (e) => {
-          e.stopPropagation();
-          speak(`${en}. It means: ${tr}`);
-        });
-        card.addEventListener('click', () => speak(`${en}`));
         el.guideVocabContainer.appendChild(card);
       });
     }
@@ -560,9 +549,7 @@ document.addEventListener('DOMContentLoaded', () => {
         row.innerHTML = `
           <div class="nb-en">${en}</div>
           <div class="nb-tr">${tr}</div>
-          <button class="btn-listen-nb" title="Listen"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>
         `;
-        row.querySelector('.btn-listen-nb').addEventListener('click', () => speak(`${en}. In Turkish: ${tr}`));
         el.notebookVocabList.appendChild(row);
       });
     }
@@ -579,15 +566,7 @@ document.addEventListener('DOMContentLoaded', () => {
       : '<iconify-icon icon="pixelarticons:volume-x" class="ui-icon"></iconify-icon>';
     el.audioStatusText.textContent = state.audioEnabled ? 'Audio ON' : 'Audio OFF';
     if (state.audioEnabled) sfx.playRogerBeep();
-    else {
-      if (window.speechSynthesis) window.speechSynthesis.cancel();
-      sfx.stopFriction();
-    }
-  });
-
-  el.btnListenPrompt.addEventListener('click', () => {
-    const level = state.levels[state.index];
-    if (level && level.guide_data) speak(level.guide_data.radio_prompt);
+    else sfx.stopFriction();
   });
 
   el.btnToggleClil.addEventListener('click', () => el.clilPanel.classList.toggle('hidden'));

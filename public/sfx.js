@@ -1,9 +1,10 @@
 /**
- * Shared audio + speech layer.
+ * Shared sound-effects layer.
  *
  * Both builds use it: the co-op client (app.js, socket.io) and the offline
  * solo mission (solo.js). Sounds are synthesised with the Web Audio API, so
- * there are no media files to ship or preload.
+ * there are no media files to ship or preload. There is no text-to-speech:
+ * only effects play.
  *
  * Every public method starts with an `isAudioEnabled()` check so the caller
  * can keep its own mute flag.
@@ -176,27 +177,5 @@
     }
   }
 
-  /**
-   * Read an English text aloud (CLIL pronunciation support).
-   * @param {string} text
-   * @param {() => boolean} [isEnabled]
-   */
-  function speakText(text, isEnabled) {
-    if (typeof isEnabled === 'function' && !isEnabled()) return;
-    if (!window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'en-US';
-    utterance.rate = 0.85;
-    utterance.pitch = 1.0;
-    const voices = window.speechSynthesis.getVoices();
-    const enVoice = voices.find(v => /^en(-|_)US/i.test(v.lang)) ||
-                    voices.find(v => /^en(-|_)GB/i.test(v.lang)) ||
-                    voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en'));
-    if (enVoice) utterance.voice = enVoice;
-    window.speechSynthesis.speak(utterance);
-  }
-
   window.SoundFX = SoundFX;
-  window.speakText = speakText;
 })();

@@ -66,18 +66,9 @@ function bootGame() {
     }
   });
 
-  // ==================== SOUND SYNTHESIZER + TTS ====================
-  // Both live in the shared public/sfx.js module (also used by solo.js).
+  // ==================== SOUND SYNTHESIZER ====================
+  // Lives in the shared public/sfx.js module (also used by solo.js).
   const sfx = new window.SoundFX(() => state.audioEnabled);
-
-  function speakText(text) {
-    window.speakText(text, () => state.audioEnabled);
-  }
-
-  // Voices may load asynchronously in some browsers
-  if (window.speechSynthesis) {
-    window.speechSynthesis.onvoiceschanged = () => {};
-  }
 
   document.addEventListener('click', (e) => {
     if (e.target.closest('button')) sfx.playClick();
@@ -444,7 +435,6 @@ function bootGame() {
     refreshIcons();
     if (state.audioEnabled) sfx.playRogerBeep();
     if (!state.audioEnabled) {
-      if (window.speechSynthesis) window.speechSynthesis.cancel();
       sfx.stopFriction();
     }
   });
@@ -572,11 +562,6 @@ function bootGame() {
 
     // Ask the Operator to replay telemetry into the freshly built feed.
     if (state.role === 'guide') socket.emit('state_request');
-
-    // CLIL: the Guide hears the prompt read aloud
-    if (state.role === 'guide' && level.guide_data && level.guide_data.radio_prompt) {
-      speakText(level.guide_data.radio_prompt);
-    }
   });
 
   function wireEngineAudio() {
@@ -608,15 +593,6 @@ function bootGame() {
     el.guideRadioPrompt.textContent = prompt;
     sfx.playRadioStatic();
 
-    const existingListen = document.getElementById('btn-listen-prompt');
-    if (existingListen) existingListen.remove();
-    const listenBtn = document.createElement('button');
-    listenBtn.id = 'btn-listen-prompt';
-    listenBtn.className = 'btn-listen elastic-btn';
-    listenBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg> <span>Listen</span>`;
-    listenBtn.addEventListener('click', () => speakText(prompt));
-    el.guideRadioPrompt.parentNode.insertBefore(listenBtn, el.guideRadioPrompt.nextSibling);
-
     el.guideHintsContainer.innerHTML = '';
     if (level.guide_data.hints) {
       level.guide_data.hints.forEach(hint => {
@@ -637,14 +613,7 @@ function bootGame() {
         card.innerHTML = `
           <span class="vocab-en">${en}</span>
           <span class="vocab-tr">${tr}</span>
-          <button class="btn-listen-vocab" title="Hear pronunciation" style="background:none;border:none;cursor:pointer;padding:2px 4px;">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-          </button>
         `;
-        card.querySelector('.btn-listen-vocab').addEventListener('click', (e) => {
-          e.stopPropagation();
-          speakText(`${en}. It means: ${tr}`);
-        });
         card.addEventListener('click', () => sendRadioMessage(`Vocabulary Tip: "${en}" means "${tr}"!`));
         el.guideVocabContainer.appendChild(card);
       });
@@ -900,8 +869,6 @@ function bootGame() {
       el.btnModalNext.classList.remove('hidden');
       if (el.btnModalSwapRoles) el.btnModalSwapRoles.classList.remove('hidden');
 
-      if (state.role === 'guide') speakText('Level completed! ' + evalResult.feedbackText);
-
     } else if (evalResult.outcome === 'too_high') {
       sfx.playErrorThud();
       if (el.modalStarsBox) el.modalStarsBox.classList.add('hidden');
@@ -1071,7 +1038,6 @@ function bootGame() {
       el.operatorRadioText.textContent = data.message;
       el.operatorRadioText.parentElement.style.borderColor = 'var(--color-terracotta)';
       setTimeout(() => { el.operatorRadioText.parentElement.style.borderColor = 'var(--color-charcoal)'; }, 1000);
-      if (data.senderRole === 'guide') speakText(data.message);
     }
     if (state.role === 'guide') addGuideLogItem(data.senderRole, data.message);
   });
@@ -1101,9 +1067,7 @@ function bootGame() {
             row.innerHTML = `
               <div class="nb-en">${en}</div>
               <div class="nb-tr">${tr}</div>
-              <button class="btn-listen-nb" title="Listen"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>
             `;
-            row.querySelector('.btn-listen-nb').addEventListener('click', () => speakText(`${en}. In Turkish: ${tr}`));
             el.notebookVocabList.appendChild(row);
           });
         }
