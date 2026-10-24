@@ -640,6 +640,16 @@ function bootGame() {
       }
     }
 
+    // The stage header badges are shared markup driven by renderOperatorHUD,
+    // so the Guide's feed would show the previous level's surface forever.
+    // Physics rounds carry those fields in the payload; exam rounds hide the
+    // stage entirely, so they only need the deck swap below.
+    if (level.level_type !== 'quiz' && level.surface_type) {
+      const sName = level.surface_type.charAt(0).toUpperCase() + level.surface_type.slice(1);
+      el.opSurfaceName.querySelector('span').textContent = `Surface: ${sName}`;
+      el.opFrictionCoeff.textContent = `Friction Coeff (μ): ${level.friction_coefficient.toFixed(2)}`;
+    }
+
     const sTitle = level.level_type === 'quiz' ? 'SPACE EXAM' : level.surface_type.toUpperCase() + ' SURFACE';
     el.miniSurfaceLabel.textContent = sTitle;
     el.miniForceLabel.textContent = '0.0 N';
@@ -649,6 +659,16 @@ function bootGame() {
 
     addGuideLogItem('system', `Channel open: Level ${level.level_number} instructions received.`);
     refreshIcons();
+
+    // On exam rounds the Guide must not stare at the (already solved) crate
+    // feed: swap the physics deck for a read-only view of the question so the
+    // screen matches the round the room is actually in.
+    if (level.level_type === 'quiz') {
+      renderQuizHUD(level, false);
+      return;
+    }
+    el.opPhysicsStage.classList.remove('hidden'); // exam rounds leave it hidden
+    el.quizStage.classList.add('hidden');
   }
 
   // ==================== OPERATOR HUD ====================
@@ -681,12 +701,19 @@ function bootGame() {
   // Levels 6-10 ask a planet question instead of a force run: the Guide holds
   // the English question, the Operator only sees the four candidates and sends
   // an answer, and the server judges it the same way it judges a force shot.
-  function renderQuizHUD(level) {
-    el.operatorHud.classList.remove('hidden');
-    el.guideHud.classList.add('hidden');
+  // interactive=false renders the deck read-only — used by the Guide after a
+  // role swap, who may watch the exam but must not answer it.
+  function renderQuizHUD(level, interactive) {
+    // A read-only render (post role swap) belongs to the Guide: their HUD with
+    // the radio question stays up; only the physics deck swaps for the exam.
+    if (interactive !== false) {
+      el.operatorHud.classList.remove('hidden');
+      el.guideHud.classList.add('hidden');
+    }
     el.opPhysicsStage.classList.add('hidden');
     el.quizStage.classList.remove('hidden');
 
+    const canAnswer = interactive !== false;
     const options = level.quiz_options || [];
     state.quizLocked = false;
     if (el.quizCount) el.quizCount.textContent = String(options.length);
@@ -708,13 +735,18 @@ function bootGame() {
         name.textContent = option;
         btn.appendChild(name);
       }
-      btn.addEventListener('click', () => {
-        if (state.quizLocked) return;
-        state.quizLocked = true;
-        btn.classList.add('selected');
-        sfx.playRogerBeep();
-        socket.emit('submit_answer', { answer: option });
-      });
+      if (canAnswer) {
+        btn.addEventListener('click', () => {
+          if (state.quizLocked) return;
+          state.quizLocked = true;
+          btn.classList.add('selected');
+          sfx.playRogerBeep();
+          socket.emit('submit_answer', { answer: option });
+        });
+      } else {
+        btn.disabled = true;
+        btn.title = 'Watch the exam — the Operator answers it';
+      }
       el.quizOptions.appendChild(btn);
     });
   }
@@ -1028,7 +1060,12 @@ function bootGame() {
       state.levelData = data.level;
       state.currentLevelNumber = data.level.level_number;
       if (state.role === 'guide') renderGuideHUD(data.level);
-      else renderOperatorHUD(data.level);
+      else if (data.level.level_type === 'quiz') {
+        // Quiz payloads carry no physics fields — routing them through
+        // renderOperatorHUD would crash on surface_type and leave the new
+        // Operator staring at the previous round's stage forever.
+        renderQuizHUD(data.level);
+      } else renderOperatorHUD(data.level);
     }
     refreshIcons();
 

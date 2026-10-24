@@ -92,13 +92,13 @@ function levelPayload(levelIndex, role) {
     physics_concept: level.physics_concept
   };
 
-  // Space exam rounds (levels 6-10): the Guide reads the planet question, the
-  // Operator only receives the four candidates — the answer stays on the server.
+  // Space exam rounds (levels 6-10): the Guide reads the planet question and
+  // gets the candidate list too (so its read-only scan deck matches the
+  // Operator's), but the correct answer itself never leaves the server.
   if (levelType === 'quiz') {
+    base.quiz_options = level.quiz_data.options.slice();
     if (role === 'guide') {
       base.guide_data = level.guide_data;
-    } else {
-      base.quiz_options = level.quiz_data.options.slice();
     }
     return base;
   }
@@ -244,6 +244,11 @@ io.on('connection', (socket) => {
         socket.emit('room_update', roomUpdatePayload(room));
         const partner = room.players[otherRole(role)];
         if (partner) io.to(partner.id).emit('partner_reconnected', { role });
+
+        // Replaying the current level is what lets a reconnected seat re-enter
+        // the campaign: without it the client sits in the lobby while its
+        // partner's screen keeps advancing — the game looks completely dead.
+        io.to(socket.id).emit('level_start', levelStartPayload(room, role));
         return;
       }
     }
