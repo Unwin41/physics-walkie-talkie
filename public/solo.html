@@ -229,7 +229,7 @@
         </div>
 
         <!-- Main Interactive Physics Canvas -->
-        <div class="operator-lab-stage notebook-sheet">
+        <div id="operator-physics-stage" class="operator-lab-stage notebook-sheet">
           <div class="stage-header">
             <div class="stage-info">
               <span class="surface-badge" id="op-surface-name">
@@ -275,6 +275,30 @@
               </button>
             </div>
           </div>
+        </div>
+
+        <!-- Space Exam stage: levels 6-10 are planet quizzes, not physics runs -->
+        <div id="quiz-stage" class="operator-lab-stage notebook-sheet quiz-stage hidden">
+          <div class="stage-header">
+            <div class="stage-info">
+              <span class="surface-badge">
+                <iconify-icon icon="pixelarticons:grid-3x3" class="badge-icon"></iconify-icon>
+                <span>SPACE EXAM</span>
+              </span>
+              <span class="friction-badge">NO PHYSICS — LOGIC ROUND</span>
+            </div>
+            <div class="dynamometer-readout">
+              <iconify-icon icon="pixelarticons:speed-medium" class="dyn-icon"></iconify-icon>
+              <span class="dyn-label">PLANETS ON SCANNER:</span>
+              <span class="dyn-value" id="quiz-count">4</span>
+            </div>
+          </div>
+
+          <p class="quiz-instruction">
+            Read the Guide's transmission above, then lock in the planet it asks for.
+          </p>
+
+          <div id="quiz-options" class="quiz-options-grid"></div>
         </div>
 
         <!-- CLIL Field Notes (hints + vocabulary) -->

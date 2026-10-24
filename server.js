@@ -83,15 +83,29 @@ function roleLabel(role) {
  */
 function levelPayload(levelIndex, role) {
   const level = LEVELS[levelIndex];
-  const op = level.operator_data;
+  const levelType = level.level_type || 'physics';
   const base = {
     level_number: levelIndex + 1,
     total_levels: TOTAL_LEVELS,
     level_id: level.level_id,
-    physics_concept: level.physics_concept,
-    surface_type: op.surface_type,
-    friction_coefficient: op.friction_coefficient
+    level_type: levelType,
+    physics_concept: level.physics_concept
   };
+
+  // Space exam rounds (levels 6-10): the Guide reads the planet question, the
+  // Operator only receives the four candidates — the answer stays on the server.
+  if (levelType === 'quiz') {
+    if (role === 'guide') {
+      base.guide_data = level.guide_data;
+    } else {
+      base.quiz_options = level.quiz_data.options.slice();
+    }
+    return base;
+  }
+
+  const op = level.operator_data;
+  base.surface_type = op.surface_type;
+  base.friction_coefficient = op.friction_coefficient;
 
   if (role === 'guide') {
     base.guide_data = level.guide_data;
@@ -112,7 +126,8 @@ function levelListPayload(room) {
   return {
     levels: LEVELS.map((level, index) => ({
       level_number: index + 1,
-      surface_type: level.operator_data.surface_type
+      level_type: level.level_type || 'physics',
+      surface_type: level.operator_data ? level.operator_data.surface_type : null
     })),
     unlockedLevels: room.unlockedLevels,
     levelStars: room.levelStars
@@ -335,6 +350,7 @@ io.on('connection', (socket) => {
     if (!Number.isFinite(force) || force <= 0) return;
 
     const level = LEVELS[room.levelIndex];
+    if ((level.level_type || 'physics') === 'quiz') return; // exam rounds take answers
     const op = level.operator_data;
     const outcome = PhysicsEval.outcomeFor(
       op.friction_coefficient,
@@ -361,6 +377,46 @@ io.on('connection', (socket) => {
       unit: op.unit,
       feedbackText: (level.feedback && level.feedback[outcome]) || level.feedback.success
     };
+
+    io.to(room.id).emit('evaluation_result', evaluation);
+  });
+
+  // ---------- space exam (quiz levels) ----------
+
+  socket.on('submit_answer', (data) => {
+    const seat = seats.get(socket.id);
+    const room = seat && rooms.get(seat.roomId);
+    if (!room) return;
+    if (seat.role !== 'operator') return; // the Operator locks in the answer
+
+    const level = LEVELS[room.levelIndex];
+    if ((level.level_type || 'physics') !== 'quiz') return;
+
+    const answer = String((data && data.answer) || '').trim();
+    if (!level.quiz_data.options.includes(answer)) return;
+
+    const correct = answer === level.quiz_data.correct_option;
+    if (correct) {
+      room.unlockedLevels = Math.max(
+        room.unlockedLevels,
+        Math.min(TOTAL_LEVELS, room.levelIndex + 2)
+      );
+    }
+
+    const evaluation = {
+      level_id: level.level_id,
+      level_number: room.levelIndex + 1,
+      mode: 'quiz',
+      outcome: correct ? 'success' : 'wrong',
+      playerAnswer: answer,
+      feedbackText: correct ? level.feedback.success : level.feedback.wrong
+    };
+    // The explanation names the right planet, so a retry only gets it after the
+    // answer is correct — sending it with a miss would hand out the solution.
+    if (correct) {
+      evaluation.correctAnswer = level.quiz_data.correct_option;
+      evaluation.explanation = level.quiz_data.explanation;
+    }
 
     io.to(room.id).emit('evaluation_result', evaluation);
   });

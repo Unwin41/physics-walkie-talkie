@@ -49,7 +49,9 @@ function bootGame() {
     lastDynWhole: 0,
     lastStatusEmit: 0,
     simStatusSent: false,
-    notifyTimer: null
+    notifyTimer: null,
+    // Space exam rounds: one locked answer per attempt
+    quizLocked: false
   };
 
   // socket.io hands us a new id after every reconnect, so keep the old one to
@@ -124,6 +126,11 @@ function bootGame() {
     guideLogStream: document.getElementById('guide-log-stream'),
     operatorRadioSender: document.getElementById('operator-radio-sender'),
     operatorRadioText: document.getElementById('operator-radio-text'),
+    opPhysicsStage: document.getElementById('operator-physics-stage'),
+    quizStage: document.getElementById('quiz-stage'),
+    quizOptions: document.getElementById('quiz-options'),
+    quizCount: document.getElementById('quiz-count'),
+    modalStatsBox: document.getElementById('modal-stats-box'),
     opSurfaceName: document.getElementById('op-surface-name'),
     opFrictionCoeff: document.getElementById('op-friction-coeff'),
     opDynValue: document.getElementById('op-dyn-value'),
@@ -321,9 +328,12 @@ function bootGame() {
       const stars = (data.levelStars && data.levelStars[lvl.level_number]) || 0;
       const card = document.createElement('button');
       card.className = `level-card elastic-btn ${unlocked ? 'unlocked' : 'locked'} ${lvl.level_number === state.currentLevelNumber ? 'current' : ''}`;
+      const label = lvl.level_type === 'quiz'
+        ? 'SPACE EXAM'
+        : String(lvl.surface_type || '').toUpperCase();
       card.innerHTML = `
         <span class="level-card-num">${lvl.level_number}</span>
-        <span class="level-card-surface">${unlocked ? lvl.surface_type.toUpperCase() : 'LOCKED'}</span>
+        <span class="level-card-surface">${unlocked ? label : 'LOCKED'}</span>
         <span class="level-card-stars">${renderStarsMini(stars)}</span>
         ${unlocked ? '' : '<span class="level-lock-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>'}
       `;
@@ -557,7 +567,10 @@ function bootGame() {
     state.physicsEngine = window.createPhysicsEngine(authority);
     wireEngineAudio();
     if (state.role === 'guide') renderGuideHUD(level);
-    else if (state.role === 'operator') renderOperatorHUD(level);
+    else if (state.role === 'operator') {
+      if (level.level_type === 'quiz') renderQuizHUD(level);
+      else renderOperatorHUD(level);
+    }
     refreshIcons();
 
     // Ask the Operator to replay telemetry into the freshly built feed.
@@ -627,7 +640,7 @@ function bootGame() {
       }
     }
 
-    const sTitle = level.surface_type.toUpperCase() + ' SURFACE';
+    const sTitle = level.level_type === 'quiz' ? 'SPACE EXAM' : level.surface_type.toUpperCase() + ' SURFACE';
     el.miniSurfaceLabel.textContent = sTitle;
     el.miniForceLabel.textContent = '0.0 N';
     el.miniStatusLabel.textContent = 'Standby';
@@ -642,6 +655,8 @@ function bootGame() {
   function renderOperatorHUD(level) {
     el.operatorHud.classList.remove('hidden');
     el.guideHud.classList.add('hidden');
+    el.opPhysicsStage.classList.remove('hidden');
+    el.quizStage.classList.add('hidden');
 
     const sName = level.surface_type.charAt(0).toUpperCase() + level.surface_type.slice(1);
     el.opSurfaceName.querySelector('span').textContent = `Surface: ${sName}`;
@@ -660,6 +675,41 @@ function bootGame() {
       state.physicsEngine.state.tolerance = level.tolerance;
       state.physicsEngine.tolerance = level.tolerance;
     }
+  }
+
+  // ==================== SPACE EXAM HUD (QUIZ LEVELS) ====================
+  // Levels 6-10 ask a planet question instead of a force run: the Guide holds
+  // the English question, the Operator only sees the four candidates and sends
+  // an answer, and the server judges it the same way it judges a force shot.
+  function renderQuizHUD(level) {
+    el.operatorHud.classList.remove('hidden');
+    el.guideHud.classList.add('hidden');
+    el.opPhysicsStage.classList.add('hidden');
+    el.quizStage.classList.remove('hidden');
+
+    const options = level.quiz_options || [];
+    state.quizLocked = false;
+    if (el.quizCount) el.quizCount.textContent = String(options.length);
+    el.quizOptions.innerHTML = '';
+
+    options.forEach((option) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'quiz-option-btn elastic-btn';
+      btn.innerHTML = '<iconify-icon icon="pixelarticons:planet" class="quiz-option-icon"></iconify-icon>';
+      const name = document.createElement('span');
+      name.className = 'quiz-option-name';
+      name.textContent = option;
+      btn.appendChild(name);
+      btn.addEventListener('click', () => {
+        if (state.quizLocked) return;
+        state.quizLocked = true;
+        btn.classList.add('selected');
+        sfx.playRogerBeep();
+        socket.emit('submit_answer', { answer: option });
+      });
+      el.quizOptions.appendChild(btn);
+    });
   }
 
   // Networked telemetry → Guide's CRT feed. The engine renders it from its own
@@ -793,6 +843,12 @@ function bootGame() {
       state.levelErrors++;
     }
 
+    // Exam rounds have no crate to animate: both players get the verdict now.
+    if (evaluation.mode === 'quiz') {
+      showEvaluationModal(evaluation);
+      return;
+    }
+
     if (state.role === 'guide') {
       if (pendingEvaluation) return; // one report per attempt
       pendingEvaluation = evaluation;
@@ -834,18 +890,30 @@ function bootGame() {
 
   // ==================== EVALUATION MODAL ====================
   function showEvaluationModal(evalResult) {
+    const isQuiz = evalResult.mode === 'quiz';
     const timerResult = stopMissionTimer();
     el.statTimeTaken.textContent = timerResult.formatted;
-    el.statAppliedForce.textContent = `${evalResult.appliedForce.toFixed(1)} N`;
 
-    if (state.role === 'guide') {
-      el.statTargetRow.classList.remove('hidden');
-      el.statTargetForce.textContent = `${evalResult.targetForce} N (±${evalResult.tolerance} N)`;
+    if (isQuiz) {
+      // No force figures in an exam round. The explanation only follows a
+      // correct answer so a retry still has to reason.
+      el.modalStatsBox.classList.add('hidden');
+      el.modalMessage.textContent = evalResult.outcome === 'success'
+        ? [evalResult.feedbackText, evalResult.explanation].filter(Boolean).join(' ')
+        : evalResult.feedbackText;
     } else {
-      el.statTargetRow.classList.add('hidden');
-    }
+      el.modalStatsBox.classList.remove('hidden');
+      el.statAppliedForce.textContent = `${evalResult.appliedForce.toFixed(1)} N`;
 
-    el.modalMessage.textContent = evalResult.feedbackText;
+      if (state.role === 'guide') {
+        el.statTargetRow.classList.remove('hidden');
+        el.statTargetForce.textContent = `${evalResult.targetForce} N (±${evalResult.tolerance} N)`;
+      } else {
+        el.statTargetRow.classList.add('hidden');
+      }
+
+      el.modalMessage.textContent = evalResult.feedbackText;
+    }
 
     if (evalResult.outcome === 'success') {
       sfx.playSuccessChime();
@@ -869,6 +937,16 @@ function bootGame() {
       el.btnModalNext.classList.remove('hidden');
       if (el.btnModalSwapRoles) el.btnModalSwapRoles.classList.remove('hidden');
 
+    } else if (isQuiz) {
+      sfx.playErrorThud();
+      if (el.modalStarsBox) el.modalStarsBox.classList.add('hidden');
+      el.modalContentCard.className = 'modal-card notebook-sheet';
+      el.modalStampBadge.textContent = 'WRONG PLANET';
+      el.modalTitle.textContent = 'Wrong Answer!';
+      el.modalIcon.innerHTML = svgTooHighCrash;
+      el.btnModalRetry.classList.remove('hidden');
+      el.btnModalNext.classList.add('hidden');
+      if (el.btnModalSwapRoles) el.btnModalSwapRoles.classList.add('hidden');
     } else if (evalResult.outcome === 'too_high') {
       sfx.playErrorThud();
       if (el.modalStarsBox) el.modalStarsBox.classList.add('hidden');

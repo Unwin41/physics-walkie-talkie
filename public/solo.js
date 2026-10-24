@@ -44,6 +44,11 @@ document.addEventListener('DOMContentLoaded', () => {
     clilPanel: document.getElementById('clil-panel'),
     guideHintsContainer: document.getElementById('guide-hints-container'),
     guideVocabContainer: document.getElementById('guide-vocab-container'),
+    opPhysicsStage: document.getElementById('operator-physics-stage'),
+    quizStage: document.getElementById('quiz-stage'),
+    quizOptions: document.getElementById('quiz-options'),
+    quizCount: document.getElementById('quiz-count'),
+    modalStatsBox: document.getElementById('modal-stats-box'),
     opSurfaceName: document.getElementById('op-surface-name'),
     opFrictionCoeff: document.getElementById('op-friction-coeff'),
     opDynValue: document.getElementById('op-dyn-value'),
@@ -87,7 +92,8 @@ document.addEventListener('DOMContentLoaded', () => {
     notifyTimer: null,
     lastDynWhole: 0,
     onSimulationComplete: null,
-    running: false
+    running: false,
+    quizLocked: false
   };
 
   const sfx = new window.SoundFX(() => state.audioEnabled);
@@ -240,42 +246,58 @@ document.addEventListener('DOMContentLoaded', () => {
     state.index = index;
     state.errors = 0;
     state.running = true;
+    // The confetti cannon is normally built by the Start button, but a mission
+    // opened straight from the archive still needs it for the success burst.
+    state.cannon = state.cannon || new window.VectorEffectsCannon('effects-canvas');
 
     const total = state.levels.length;
     const levelNumber = index + 1;
-    const data = level.operator_data;
+    const isQuiz = level.level_type === 'quiz';
+    const data = level.operator_data || {};
 
     el.levelCounterDisplay.textContent = `Level ${levelNumber} of ${total}`;
     el.levelConceptDisplay.textContent = level.physics_concept;
     renderProgressTracker(levelNumber, total);
     el.displayLevelNumber.textContent = String(levelNumber);
-    el.displaySurfaceName.textContent = String(data.surface_type || '').toUpperCase();
+    el.displaySurfaceName.textContent = isQuiz ? 'SPACE EXAM' : String(data.surface_type || '').toUpperCase();
     el.levelTag.classList.remove('hidden');
     el.surfaceTag.classList.remove('hidden');
     el.btnOpenNotebook.classList.remove('hidden');
 
-    const surfaceName = data.surface_type.charAt(0).toUpperCase() + data.surface_type.slice(1);
-    el.opSurfaceName.querySelector('span').textContent = `Surface: ${surfaceName}`;
-    el.opFrictionCoeff.textContent = `Friction Coeff (μ): ${data.friction_coefficient.toFixed(2)}`;
+    // Levels 6-10 are planet quizzes: no crate, no dial, just the answer deck.
+    el.opPhysicsStage.classList.toggle('hidden', isQuiz);
+    el.quizStage.classList.toggle('hidden', !isQuiz);
 
-    // Fresh engine + canvas so no stale listeners or physics survive a mission.
     sfx.stopFriction();
-    state.engine = window.createPhysicsEngine(true);
-    state.engine.setLevelData({ ...data, distance: data.distance || 360 });
-    state.engine.state.targetForce = data.target_force;
-    state.engine.targetForce = data.target_force;
-    state.engine.state.tolerance = data.tolerance;
-    state.engine.tolerance = data.tolerance;
+    if (isQuiz) {
+      if (state.engine) {
+        state.engine.destroy();
+        state.engine = null;
+      }
+      renderQuizStage(level);
+    } else {
+      const surfaceName = data.surface_type.charAt(0).toUpperCase() + data.surface_type.slice(1);
+      el.opSurfaceName.querySelector('span').textContent = `Surface: ${surfaceName}`;
+      el.opFrictionCoeff.textContent = `Friction Coeff (μ): ${data.friction_coefficient.toFixed(2)}`;
 
-    // The dial reads the live crate velocity for the friction hiss.
-    state.engine.onFrameAudio = () => sfx.updateFriction(state.engine.state.crate.vx, state.engine.state.surface.type);
-    state.engine.teardownAudio = () => sfx.stopFriction();
-    state.engine.onPhysicsUpdate = null; // no network in solo mode
+      // Fresh engine + canvas so no stale listeners or physics survive a mission.
+      state.engine = window.createPhysicsEngine(true);
+      state.engine.setLevelData({ ...data, distance: data.distance || 360 });
+      state.engine.state.targetForce = data.target_force;
+      state.engine.targetForce = data.target_force;
+      state.engine.state.tolerance = data.tolerance;
+      state.engine.tolerance = data.tolerance;
 
-    el.opForceRange.value = 0;
-    state.lastDynWhole = 0;
-    setDynReadout(0);
-    applyForceZoneUI(0);
+      // The dial reads the live crate velocity for the friction hiss.
+      state.engine.onFrameAudio = () => sfx.updateFriction(state.engine.state.crate.vx, state.engine.state.surface.type);
+      state.engine.teardownAudio = () => sfx.stopFriction();
+      state.engine.onPhysicsUpdate = null; // no network in solo mode
+
+      el.opForceRange.value = 0;
+      state.lastDynWhole = 0;
+      setDynReadout(0);
+      applyForceZoneUI(0);
+    }
 
     renderRadioOrder(level);
     startMissionTimer();
@@ -285,6 +307,53 @@ document.addEventListener('DOMContentLoaded', () => {
     el.victoryModal.classList.add('hidden');
     sfx.playRadioStatic();
     sfx.playRogerBeep();
+  }
+
+  // ==================== SPACE EXAM (QUIZ ROUNDS) ====================
+  // Levels 6-10 replaced the crate run with a multiple-choice question: the
+  // radio order asks for a planet (biggest, hottest, farthest...) and the
+  // operator locks one in. evaluation flows through the same verdict modal.
+  function renderQuizStage(level) {
+    const quiz = level.quiz_data || {};
+    const options = quiz.options || [];
+    state.quizLocked = false;
+    if (el.quizCount) el.quizCount.textContent = String(options.length);
+
+    el.quizOptions.innerHTML = '';
+    options.forEach((option) => {
+      const btn = document.createElement('button');
+      btn.className = 'quiz-option-btn elastic-btn';
+      btn.type = 'button';
+      btn.innerHTML = '<iconify-icon icon="pixelarticons:planet" class="quiz-option-icon"></iconify-icon>';
+      const name = document.createElement('span');
+      name.className = 'quiz-option-name';
+      name.textContent = option;
+      btn.appendChild(name);
+      btn.addEventListener('click', () => submitQuizAnswer(option, btn));
+      el.quizOptions.appendChild(btn);
+    });
+  }
+
+  function submitQuizAnswer(option, btn) {
+    const level = state.levels[state.index];
+    if (!level || level.level_type !== 'quiz' || state.quizLocked) return;
+    state.quizLocked = true;
+    if (btn) btn.classList.add('selected');
+
+    const quiz = level.quiz_data || {};
+    const correct = option === quiz.correct_option;
+    if (!correct) state.errors++;
+
+    sfx.playRogerBeep();
+    showEvaluationModal({
+      mode: 'quiz',
+      outcome: correct ? 'success' : 'wrong',
+      playerAnswer: option,
+      correctAnswer: quiz.correct_option,
+      explanation: quiz.explanation,
+      feedbackText: correct ? level.feedback.success : level.feedback.wrong,
+      level_id: level.level_id
+    });
   }
 
   function renderRadioOrder(level) {
@@ -416,11 +485,23 @@ document.addEventListener('DOMContentLoaded', () => {
     </svg>`;
 
   function showEvaluationModal(evaluation) {
+    const isQuiz = evaluation.mode === 'quiz';
     const timerResult = stopMissionTimer();
     el.statTimeTaken.textContent = timerResult.formatted;
-    el.statAppliedForce.textContent = `${evaluation.appliedForce.toFixed(1)} N`;
-    el.statTargetForce.textContent = `${evaluation.targetForce} N (±${evaluation.tolerance} N)`;
-    el.modalMessage.textContent = evaluation.feedbackText;
+    if (isQuiz) {
+      // No force figures in an exam round: the answer is the report. The
+      // explanation only appears once the answer is right, so a retry after a
+      // miss still has to reason instead of copying the solution.
+      el.modalStatsBox.classList.add('hidden');
+      el.modalMessage.textContent = evaluation.outcome === 'success'
+        ? [evaluation.feedbackText, evaluation.explanation].filter(Boolean).join(' ')
+        : evaluation.feedbackText;
+    } else {
+      el.modalStatsBox.classList.remove('hidden');
+      el.statAppliedForce.textContent = `${evaluation.appliedForce.toFixed(1)} N`;
+      el.statTargetForce.textContent = `${evaluation.targetForce} N (±${evaluation.tolerance} N)`;
+      el.modalMessage.textContent = evaluation.feedbackText;
+    }
 
     const levelNumber = state.index + 1;
 
@@ -449,6 +530,15 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         el.btnModalNext.querySelector('span').textContent = 'Finish Campaign';
       }
+    } else if (isQuiz) {
+      sfx.playErrorThud();
+      el.modalStarsBox.classList.add('hidden');
+      el.modalContentCard.className = 'modal-card notebook-sheet';
+      el.modalStampBadge.textContent = 'WRONG PLANET';
+      el.modalTitle.textContent = 'Wrong Answer!';
+      el.modalIcon.innerHTML = svgTooHighCrash;
+      el.btnModalRetry.classList.remove('hidden');
+      el.btnModalNext.classList.add('hidden');
     } else if (evaluation.outcome === 'too_high') {
       sfx.playErrorThud();
       el.modalStarsBox.classList.add('hidden');
@@ -521,10 +611,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const unlocked = levelNumber <= state.unlocked;
       const stars = state.stars[levelNumber] || 0;
       const card = document.createElement('button');
+      const label = level.level_type === 'quiz'
+        ? 'SPACE EXAM'
+        : String((level.operator_data && level.operator_data.surface_type) || '').toUpperCase();
       card.className = `level-card elastic-btn ${unlocked ? 'unlocked' : 'locked'} ${levelNumber === state.index + 1 ? 'current' : ''}`;
       card.innerHTML = `
         <span class="level-card-num">${levelNumber}</span>
-        <span class="level-card-surface">${unlocked ? level.operator_data.surface_type.toUpperCase() : 'LOCKED'}</span>
+        <span class="level-card-surface">${unlocked ? label : 'LOCKED'}</span>
         <span class="level-card-stars">${renderStarsMini(stars)}</span>
         ${unlocked ? '' : '<span class="level-lock-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>'}
       `;

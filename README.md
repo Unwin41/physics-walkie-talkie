@@ -5,6 +5,9 @@
 - **Player 1 – The Guide:** İngilizce radyo talimatını okur, kelime kartlarını görür, operatörün ekranını canlı izler. Fizik kontrolü yoktur.
 - **Player 2 – The Operator:** Sadece radyodan gelen talimatı duyar; kuvvet vektörünü, sürtünme yüzeyini ve dinamometreyi o yönetir.
 - Kasa hedef bayrağın üzerinde durursa görev tamamlanır. Skor, süre ve hata sayısına göre 1–3 yıldız verilir.
+- **6–10. görevler uzay sınavıdır:** kasa yerine çoktan seçmeli gezegen soruları gelir
+  ("en büyük gezegen hangisi?", "en sıcak gezegen?" gibi). Guide soruyu İngilizce okur,
+  Operator dört gezegenden birini seçer; doğru cevap yıldız kazandırır.
 
 ## Nasıl çalıştırılır
 
@@ -42,8 +45,8 @@ project/
     ├── solo.html / solo.js# tek kişilik çevrimdışı mod
     ├── physics.js         # kasa fiziği, canvas, telemetri
     ├── physics-eval.js    # iniş hesabı (tarayıcı ve sunucu aynı modülü kullanır)
-    ├── levels.json        # 10 görevin metinleri, sürtünmeleri, hedef kuvvetleri
-    ├── sfx.js             # WebAudio ses efektleri + TTS
+    ├── levels.json        # 10 görev: 1–5 kuvvet/sürtünme, 6–10 gezegen sınavı
+    ├── sfx.js             # WebAudio ses efektleri
     ├── icons.js           # gömülü Pixelarticons ikonları
     ├── style.css          # defter / telsiz teması
     ├── manifest.webmanifest

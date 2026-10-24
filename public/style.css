@@ -3063,3 +3063,75 @@ iconify-icon {
   /* Pixel fonts advance ~1em per glyph; at 360px the title still wrapped. */
   .game-title { font-size: min(0.92rem, 3.55vw); }
 }
+
+/* ==================== SPACE EXAM (QUIZ LEVELS 6-10) ==================== */
+.quiz-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 18px;
+}
+
+.quiz-instruction {
+  margin: 0 18px;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: var(--color-slate-muted);
+}
+
+.quiz-options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0 18px;
+}
+
+.quiz-option-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 16px 18px;
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-align: left;
+  color: var(--color-charcoal);
+  background: var(--color-paper-card);
+  border: 2px solid var(--color-charcoal);
+  box-shadow: var(--shadow-card-sm);
+  cursor: pointer;
+  transition: transform 0.15s var(--elastic-bounce), box-shadow 0.15s, background 0.15s;
+}
+
+.quiz-option-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card);
+  background: var(--color-paper-shade);
+}
+
+.quiz-option-btn:active {
+  transform: translateY(0);
+  box-shadow: var(--shadow-card-pressed);
+}
+
+.quiz-option-btn.selected {
+  background: var(--color-sage);
+  border-color: var(--color-sage-dark);
+  color: #FFF;
+}
+
+.quiz-option-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--color-terracotta);
+}
+
+.quiz-option-btn.selected .quiz-option-icon { color: #FFF; }
+
+@media (max-width: 560px) {
+  .quiz-options-grid { grid-template-columns: 1fr; gap: 10px; padding: 0 12px; }
+  .quiz-instruction { margin: 0 12px; }
+  .quiz-option-btn { padding: 12px 14px; font-size: 0.95rem; }
+}
