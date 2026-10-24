@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Physics Walkie-Talkie // Solo Field Mission</title>
+  <!-- Installable on a phone home screen (PWA). Only used when the game is
+       served over HTTPS; file:// and the itch.io iframe ignore it. -->
+  <meta name="description" content="CLIL physics lab: read the English radio order, set the force and land the crate on the target.">
+  <meta name="theme-color" content="#2B3539">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Walkie Physics">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <!-- Pixel fonts: Press Start 2P (titles) & VT323 (body) — self-hosted, see @font-face in style.css -->
+  <!-- Pixel icon set: Pixelarticons (MIT) inlined in icons.js (no CDN, works offline) -->
+  <script src="icons.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* Solo-only additions. Everything else is shared with the co-op build. */
+    #physics-canvas { max-width: 100%; }
+    .solo-start-actions {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 22px;
+    }
+    .solo-mode-note {
+      margin-top: 18px;
+      padding: 12px 16px;
+      border: 2px dashed var(--color-charcoal);
+      border-radius: 10px;
+      background: #FBF7F0;
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+    .solo-clil-panel {
+      margin-top: 16px;
+    }
+    .clil-toggle-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body class="notebook-theme">
+
+  <!-- Top Notebook Navigation Bar -->
+  <header class="lab-header">
+    <div class="header-left">
+      <div class="binder-rings" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </div>
+      <div class="logo-box">
+        <div class="title-with-icon">
+          <iconify-icon icon="pixelarticons:radio" class="header-radio-icon"></iconify-icon>
+          <h1 class="game-title">PHYSICS WALKIE-TALKIE</h1>
+        </div>
+        <span class="sub-title">Solo Field Mission // Physics &amp; English CLIL Lab</span>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <div id="level-tag" class="tag-badge hidden">
+        <span class="badge-label">MISSION:</span>
+        <span id="display-level-number" class="badge-value">1</span>
+      </div>
+      <div id="surface-tag" class="tag-badge hidden">
+        <span class="badge-label">SURFACE:</span>
+        <span id="display-surface-name" class="badge-value">ICE</span>
+      </div>
+      <button id="btn-open-notebook" class="icon-btn hidden" title="Open Vocabulary Notebook">
+        <span class="btn-icon-wrapper">
+          <iconify-icon icon="pixelarticons:notebook" class="ui-icon"></iconify-icon>
+        </span>
+        <span>Notebook</span>
+      </button>
+      <button id="audio-toggle-btn" class="icon-btn" title="Toggle Radio Sound Effects">
+        <span class="btn-icon-wrapper" id="audio-icon-box">
+          <iconify-icon icon="pixelarticons:volume-2" class="ui-icon"></iconify-icon>
+        </span>
+        <span id="audio-status-text">Audio ON</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Notification Banner -->
+  <div id="notification-bar" class="notification-bar hidden"></div>
+
+  <!-- MAIN CONTAINER -->
+  <main class="lab-container">
+
+    <!-- ==================== START SCREEN ==================== -->
+    <section id="start-screen" class="view-panel active">
+      <div class="lobby-card notebook-sheet">
+        <div class="tape-strip top-tape"></div>
+
+        <div class="lobby-intro">
+          <div class="stamp-badge">SOLO FIELD PROTOCOL</div>
+          <h2 class="section-heading">One Agent, One Frequency</h2>
+          <p class="section-desc">
+            Your radio partner is out of range, so the orders arrive by transmission instead. Read the English
+            radio order, work out the force it asks for, and stop the crate exactly on the flag.
+          </p>
+        </div>
+
+        <div class="roles-preview-grid">
+          <div class="role-preview-card guide-preview">
+            <div class="role-card-header">
+              <img src="assets/pixel/char_guide.png" alt="Guide Avatar" class="role-avatar-img">
+              <div class="role-title-group">
+                <h3>The Radio Order</h3>
+                <span class="role-tag-pill">English Only</span>
+              </div>
+            </div>
+            <p class="role-desc">
+              The number lives inside the English sentence. Listen to the transmission or read it carefully —
+              nobody tells you the value in numbers.
+            </p>
+          </div>
+
+          <div class="role-preview-card operator-preview">
+            <div class="role-card-header">
+              <img src="assets/pixel/char_operator.png" alt="Operator Avatar" class="role-avatar-img">
+              <div class="role-title-group">
+                <h3>Your Lab Console</h3>
+                <span class="role-tag-pill">Friction &amp; Force</span>
+              </div>
+            </div>
+            <p class="role-desc">
+              Set the force with the vector arrow or the precision dial, then apply it. The crate stops where the
+              physics — not the dial — decides.
+            </p>
+          </div>
+        </div>
+
+        <div class="solo-mode-note">
+          <strong>Playing solo.</strong> The original game is a two-player co-op mission over the network: one Guide
+          reads the radio orders while one Operator runs the lab. This offline build keeps the physics and the
+          English practice, and gives you the Guide's transmission directly.
+        </div>
+
+        <div class="solo-start-actions">
+          <button id="btn-start-mission" class="btn btn-primary btn-large elastic-btn">
+            <iconify-icon icon="pixelarticons:play" class="btn-icon"></iconify-icon>
+            <span>Start Mission</span>
+          </button>
+          <button id="btn-open-archive" class="btn btn-secondary elastic-btn">
+            <iconify-icon icon="pixelarticons:grid-3x3" class="btn-icon"></iconify-icon>
+            <span>Mission Archive</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== LEVEL SELECT DASHBOARD ==================== -->
+    <section id="level-select-screen" class="view-panel hidden">
+      <div class="level-select-card notebook-sheet">
+        <div class="tape-strip top-tape"></div>
+        <div class="stamp-badge">MISSION ARCHIVE</div>
+        <h2 class="section-heading">Select Mission Frequency</h2>
+        <p class="section-desc">Stars are earned by solving fast and accurate. Unlock missions by clearing the previous one.</p>
+        <div id="level-select-grid" class="level-select-grid"></div>
+        <div class="modal-actions">
+          <button id="btn-skip-level-select" class="btn btn-primary elastic-btn">
+            <iconify-icon icon="pixelarticons:play" class="btn-icon"></iconify-icon>
+            <span>Continue Campaign</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== GAMEPLAY SCREEN ==================== -->
+    <section id="game-screen" class="view-panel hidden">
+
+      <!-- Top Level Status Banner & Multi-Step Progress Indicator -->
+      <div class="level-banner-strip">
+        <div class="level-badge-box">
+          <span class="level-counter-pill" id="level-counter-display">Level 1 of 10</span>
+          <h2 class="level-concept-title" id="level-concept-display">Minimal Friction on Ice (Buz Yüzey)</h2>
+        </div>
+
+        <div class="level-progress-tracker" id="level-progress-tracker">
+          <div class="steps-container" id="steps-container"></div>
+        </div>
+
+        <div class="level-meta-box">
+          <div class="level-timer-badge" id="level-timer-badge" title="Mission Elapsed Time">
+            <iconify-icon icon="pixelarticons:clock" class="timer-icon"></iconify-icon>
+            <span id="level-timer-display">00:00</span>
+          </div>
+          <button id="btn-restart-level" class="btn-ghost btn-danger elastic-btn" title="Reset current crate attempt">
+            <iconify-icon icon="pixelarticons:reload" class="btn-icon-sm"></iconify-icon>
+            <span>Reset Crate</span>
+          </button>
+          <button id="btn-back-to-archive" class="btn-ghost elastic-btn" title="Back to mission archive">
+            <iconify-icon icon="pixelarticons:grid-3x3" class="btn-icon-sm"></iconify-icon>
+            <span>Archive</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="operator-layout">
+
+        <!-- Radio Order Receiver -->
+        <div class="operator-radio-receiver-bar notebook-sheet">
+          <div class="receiver-badge-with-avatar">
+            <img src="assets/pixel/char_guide.png" alt="Guide" class="op-avatar-small">
+            <span class="receiver-badge">GUIDE TRANSMISSION</span>
+          </div>
+          <div class="receiver-content">
+            <div class="speaker-cone-icon" aria-hidden="true">
+              <iconify-icon icon="pixelarticons:volume-2" class="receiver-speaker-icon"></iconify-icon>
+            </div>
+            <div class="receiver-msg-bubble">
+              <span class="radio-sender">GUIDE:</span>
+              <span class="radio-text" id="guide-radio-prompt">Standby for the next transmission...</span>
+            </div>
+          </div>
+          <div class="operator-quick-responses">
+            <button id="btn-listen-prompt" class="op-reply-btn elastic-btn" title="Hear the order again">
+              Listen Again
+            </button>
+            <button id="btn-toggle-clil" class="op-reply-btn elastic-btn" title="Show or hide the CLIL notes">
+              Field Notes
+            </button>
+          </div>
+        </div>
+
+        <!-- Main Interactive Physics Canvas -->
+        <div class="operator-lab-stage notebook-sheet">
+          <div class="stage-header">
+            <div class="stage-info">
+              <span class="surface-badge" id="op-surface-name">
+                <iconify-icon icon="pixelarticons:grid-3x3" class="badge-icon"></iconify-icon>
+                <span>Surface: Ice</span>
+              </span>
+              <span class="friction-badge" id="op-friction-coeff">Friction Coeff (μ): 0.05</span>
+            </div>
+            <div class="dynamometer-readout">
+              <iconify-icon icon="pixelarticons:speed-medium" class="dyn-icon"></iconify-icon>
+              <span class="dyn-label">DIGITAL DYNAMOMETER:</span>
+              <span class="dyn-value" id="op-dyn-value">0.0 N</span>
+            </div>
+          </div>
+
+          <div class="physics-canvas-container" id="physics-container">
+            <canvas id="physics-canvas" width="880" height="380"></canvas>
+          </div>
+
+          <div class="stage-controls">
+            <div class="instruction-callout">
+              <iconify-icon icon="pixelarticons:info-box" class="callout-icon"></iconify-icon>
+              <span>Drag the <strong>Vector Arrow handle</strong> on the crate or adjust the precision dial below:</span>
+            </div>
+
+            <div class="force-slider-group">
+              <label for="op-force-range">
+                <iconify-icon icon="pixelarticons:speed-medium" class="label-icon"></iconify-icon>
+                <span>Precision Dynamometer Dial:</span>
+              </label>
+              <input type="range" id="op-force-range" min="0" max="45" step="0.5" value="0">
+              <span class="slider-val" id="op-slider-display">0.0 N</span>
+            </div>
+
+            <div class="action-buttons-group">
+              <button id="btn-apply-force" class="btn btn-terracotta btn-large elastic-btn">
+                <iconify-icon icon="pixelarticons:arrow-right" class="btn-icon"></iconify-icon>
+                <span>APPLY FORCE (KUVVETİ UYGULA)</span>
+              </button>
+              <button id="btn-reset-crate" class="btn btn-danger elastic-btn">
+                <iconify-icon icon="pixelarticons:reload" class="btn-icon"></iconify-icon>
+                <span>Reset Position</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- CLIL Field Notes (hints + vocabulary) -->
+        <div id="clil-panel" class="clil-intel-section notebook-sheet solo-clil-panel hidden">
+          <div class="clil-tab-title">
+            <iconify-icon icon="pixelarticons:book-open" class="section-icon"></iconify-icon>
+            <span>CLIL Field Notes &amp; Vocabulary:</span>
+          </div>
+          <div id="guide-hints-container" class="hints-pill-row"></div>
+          <div class="vocab-cards-grid" id="guide-vocab-container"></div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== FEEDBACK / LEVEL COMPLETION OVERLAY ==================== -->
+  <div id="feedback-modal" class="modal-overlay hidden">
+    <div class="modal-card notebook-sheet" id="modal-content-card">
+      <div class="modal-stamp" id="modal-stamp-badge">REPORT</div>
+      <h3 id="modal-title" class="modal-heading">LEVEL COMPLETED!</h3>
+      <div class="modal-icon-badge" id="modal-icon"></div>
+      <div id="modal-stars-box" class="modal-stars-box hidden"></div>
+      <p id="modal-message" class="modal-text">Mission report will appear here.</p>
+
+      <div class="modal-stats" id="modal-stats-box">
+        <div class="stat-row">
+          <span>Applied Force:</span>
+          <strong id="stat-applied-force">0.0 N</strong>
+        </div>
+        <div class="stat-row" id="stat-target-row">
+          <span>Target Force:</span>
+          <strong id="stat-target-force">0.0 N</strong>
+        </div>
+        <div class="stat-row">
+          <span>Time Taken:</span>
+          <strong id="stat-time-taken">0s</strong>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-modal-retry" class="btn btn-primary elastic-btn">
+          <iconify-icon icon="pixelarticons:reload" class="btn-icon-sm"></iconify-icon>
+          <span>Try Again (Yeniden Dene)</span>
+        </button>
+        <button id="btn-modal-next" class="btn btn-primary elastic-btn hidden">
+          <span>Next Level (Sonraki Seviye)</span>
+          <iconify-icon icon="pixelarticons:arrow-right" class="btn-icon-sm"></iconify-icon>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GAME COMPLETE OVERLAY ==================== -->
+  <div id="victory-modal" class="modal-overlay hidden">
+    <div class="modal-card notebook-sheet victory-card">
+      <div class="stamp-badge victory-stamp">MISSION ACCOMPLISHED</div>
+      <h2 class="modal-heading">Outstanding Solo Work!</h2>
+      <p class="modal-text">
+        You cleared every CLIL Physics mission alone — reading English orders, reading friction, and stopping the
+        crate on the flag. Try the two-player radio version with a partner next.
+      </p>
+      <div id="victory-stars-summary" class="victory-stars-summary"></div>
+      <button id="btn-play-again" class="btn btn-primary elastic-btn">
+        <iconify-icon icon="pixelarticons:reload" class="btn-icon-sm"></iconify-icon>
+        <span>Play Again (Tekrar Oyna)</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== VOCABULARY NOTEBOOK OVERLAY ==================== -->
+  <div id="notebook-overlay" class="modal-overlay hidden">
+    <div class="modal-card notebook-sheet notebook-card">
+      <div class="tape-strip top-tape"></div>
+      <div class="stamp-badge">CLIL NOTEBOOK</div>
+      <h3 class="modal-heading">My Physics Vocabulary</h3>
+      <p class="section-desc">Every English term you have collected on missions. Click the speaker to hear the pronunciation.</p>
+      <div id="notebook-vocab-list" class="notebook-vocab-list"></div>
+      <div class="modal-actions">
+        <button id="btn-close-notebook" class="btn btn-secondary elastic-btn">
+          <iconify-icon icon="pixelarticons:x" class="btn-icon-sm"></iconify-icon>
+          <span>Close Notebook</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="effects-canvas" class="effects-layer" pointer-events="none"></canvas>
+
+  <script src="physics-eval.js"></script>
+  <script src="sfx.js"></script>
+  <script src="physics.js"></script>
+  <script src="solo.js"></script>
+</body>
+</html>

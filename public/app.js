@@ -1,0 +1,1141 @@
+/**
+ * App controller: audio, co-op telemetry, scoring and reconnect handling.
+ */
+
+/**
+ * Everything lives in bootGame(). It used to be a bare DOMContentLoaded
+ * listener, but app.js is now injected by the Socket.IO loader in <head>, so it
+ * can arrive after the parser has already finished — in which case that event
+ * never fires again and the whole controller stayed dead. bootGame() therefore
+ * runs on DOMContentLoaded when the document is still parsing, and right away
+ * when it is not.
+ */
+function bootGame() {
+  // Pixelarticons (iconify-icon) render themselves, so this is a no-op kept
+  // so the existing call sites do not need to change.
+  function refreshIcons() {}
+  refreshIcons();
+
+  // '' / undefined keeps the original same-origin behaviour; a configured
+  // server (config.js or ?server=) lets a static host reach the co-op server.
+  const socket = io(window.PHYSICS_WALKIE_SERVER || undefined);
+
+  // App state
+  const state = {
+    roomId: null,
+    role: null,
+    playerName: '',
+    audioEnabled: true,
+    currentLevelNumber: 1,
+    totalLevels: 10,
+    levelData: null,
+    levelStartTime: null,
+    timerInterval: null,
+    physicsEngine: null,
+    effectsCannon: null,
+    // Scoring
+    levelErrors: 0,
+    levelStars: {}, // { [levelNum]: stars }
+    allVocab: {}, // Accumulated vocabulary across levels
+    // Co-op
+    latencyMs: 0,
+    pingInterval: null,
+    // Reconnect
+    prevSocketId: null,
+    reconnectTimeout: null,
+    // Level select & streaming
+    levelSelectShown: false,
+    lastGhostEmit: 0,
+    lastDynWhole: 0,
+    lastStatusEmit: 0,
+    simStatusSent: false,
+    notifyTimer: null
+  };
+
+  // socket.io hands us a new id after every reconnect, so keep the old one to
+  // claim our seat back. Without this the player is silently locked out.
+  socket.on('connect', () => {
+    const previousId = state.prevSocketId;
+    const rejoining = !!(state.roomId && state.role && previousId && previousId !== socket.id);
+    state.prevSocketId = socket.id;
+
+    if (rejoining) {
+      socket.emit('join_room', { roomId: state.roomId, name: state.playerName, prevSocketId: previousId });
+    } else if (!state.roomId) {
+      hideReconnectOverlay();
+    }
+  });
+
+  // ==================== SOUND SYNTHESIZER + TTS ====================
+  // Both live in the shared public/sfx.js module (also used by solo.js).
+  const sfx = new window.SoundFX(() => state.audioEnabled);
+
+  function speakText(text) {
+    window.speakText(text, () => state.audioEnabled);
+  }
+
+  // Voices may load asynchronously in some browsers
+  if (window.speechSynthesis) {
+    window.speechSynthesis.onvoiceschanged = () => {};
+  }
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('button')) sfx.playClick();
+  });
+
+  // ==================== PHYSICS & FX ====================
+  // Fresh, HiDPI-scaled canvases + engine on every level/role change (no stale contexts)
+  state.physicsEngine = window.createPhysicsEngine(true);
+  state.effectsCannon = new window.VectorEffectsCannon('effects-canvas');
+
+  // ==================== DOM ELEMENTS ====================
+  const el = {
+    lobbyScreen: document.getElementById('lobby-screen'),
+    waitingScreen: document.getElementById('waiting-screen'),
+    gameScreen: document.getElementById('game-screen'),
+    levelSelectScreen: document.getElementById('level-select-screen'),
+    guideHud: document.getElementById('guide-hud'),
+    operatorHud: document.getElementById('operator-hud'),
+    roomTag: document.getElementById('room-tag'),
+    roleTag: document.getElementById('role-tag'),
+    displayRoomCode: document.getElementById('display-room-code'),
+    displayRole: document.getElementById('display-role'),
+    audioToggleBtn: document.getElementById('audio-toggle-btn'),
+    audioIconBox: document.getElementById('audio-icon-box'),
+    audioStatusText: document.getElementById('audio-status-text'),
+    notificationBar: document.getElementById('notification-bar'),
+    partnerStatusPill: document.getElementById('partner-status-pill'),
+    latencyBadge: document.getElementById('latency-badge'),
+    reconnectOverlay: document.getElementById('reconnect-overlay'),
+    reconnectMsg: document.getElementById('reconnect-msg'),
+    createNameInput: document.getElementById('create-name-input'),
+    btnCreateRoom: document.getElementById('btn-create-room'),
+    joinCodeInput: document.getElementById('join-code-input'),
+    joinNameInput: document.getElementById('join-name-input'),
+    btnJoinRoom: document.getElementById('btn-join-room'),
+    waitingCodeDisplay: document.getElementById('waiting-code-display'),
+    btnCopyCode: document.getElementById('btn-copy-code'),
+    waitingGuideName: document.getElementById('waiting-guide-name'),
+    slotOperator: document.getElementById('slot-operator'),
+    levelCounterDisplay: document.getElementById('level-counter-display'),
+    levelConceptDisplay: document.getElementById('level-concept-display'),
+    stepsContainer: document.getElementById('steps-container'),
+    levelTimerDisplay: document.getElementById('level-timer-display'),
+    btnRestartLevel: document.getElementById('btn-restart-level'),
+    guideRadioPrompt: document.getElementById('guide-radio-prompt'),
+    guideHintsContainer: document.getElementById('guide-hints-container'),
+    guideVocabContainer: document.getElementById('guide-vocab-container'),
+    guideRadioCustomInput: document.getElementById('guide-radio-custom-input'),
+    guideBtnSendRadio: document.getElementById('guide-btn-send-radio'),
+    miniSurfaceLabel: document.getElementById('mini-surface-label'),
+    miniForceLabel: document.getElementById('mini-force-label'),
+    miniStatusLabel: document.getElementById('mini-status-label'),
+    guideLogStream: document.getElementById('guide-log-stream'),
+    operatorRadioSender: document.getElementById('operator-radio-sender'),
+    operatorRadioText: document.getElementById('operator-radio-text'),
+    opSurfaceName: document.getElementById('op-surface-name'),
+    opFrictionCoeff: document.getElementById('op-friction-coeff'),
+    opDynValue: document.getElementById('op-dyn-value'),
+    opForceRange: document.getElementById('op-force-range'),
+    opSliderDisplay: document.getElementById('op-slider-display'),
+    btnApplyForce: document.getElementById('btn-apply-force'),
+    btnResetCrate: document.getElementById('btn-reset-crate'),
+    feedbackModal: document.getElementById('feedback-modal'),
+    modalContentCard: document.getElementById('modal-content-card'),
+    modalStampBadge: document.getElementById('modal-stamp-badge'),
+    modalTitle: document.getElementById('modal-title'),
+    modalIcon: document.getElementById('modal-icon'),
+    modalMessage: document.getElementById('modal-message'),
+    statAppliedForce: document.getElementById('stat-applied-force'),
+    statTargetForce: document.getElementById('stat-target-force'),
+    statTargetRow: document.getElementById('stat-target-row'),
+    statTimeTaken: document.getElementById('stat-time-taken'),
+    modalStarsBox: document.getElementById('modal-stars-box'),
+    partnerStatusText: document.getElementById('partner-status-text'),
+    btnModalRetry: document.getElementById('btn-modal-retry'),
+    btnModalNext: document.getElementById('btn-modal-next'),
+    btnModalSwapRoles: document.getElementById('btn-modal-swap-roles'),
+    victoryModal: document.getElementById('victory-modal'),
+    victoryStarsSummary: document.getElementById('victory-stars-summary'),
+    btnPlayAgain: document.getElementById('btn-play-again'),
+    notebookOverlay: document.getElementById('notebook-overlay'),
+    notebookVocabList: document.getElementById('notebook-vocab-list'),
+    btnOpenNotebook: document.getElementById('btn-open-notebook'),
+    btnCloseNotebook: document.getElementById('btn-close-notebook'),
+    swapOverlay: document.getElementById('swap-overlay'),
+    levelSelectGrid: document.getElementById('level-select-grid'),
+    btnSkipLevelSelect: document.getElementById('btn-skip-level-select')
+  };
+
+  // ==================== VIEW MANAGEMENT ====================
+  function showView(viewId) {
+    const views = [el.lobbyScreen, el.waitingScreen, el.gameScreen, el.levelSelectScreen];
+    views.forEach(view => {
+      if (view) { view.classList.remove('active'); view.classList.add('hidden'); }
+    });
+    const target = {
+      'lobby': el.lobbyScreen,
+      'waiting': el.waitingScreen,
+      'game': el.gameScreen,
+      'level-select': el.levelSelectScreen
+    }[viewId];
+    if (target) { target.classList.add('active'); target.classList.remove('hidden'); }
+    refreshIcons();
+  }
+
+  function showNotification(msg, duration = 4000) {
+    el.notificationBar.textContent = msg;
+    el.notificationBar.classList.remove('hidden');
+    if (state.notifyTimer) clearTimeout(state.notifyTimer);
+    state.notifyTimer = setTimeout(() => el.notificationBar.classList.add('hidden'), duration);
+  }
+
+  // ==================== PROGRESS TRACKER ====================
+  function renderProgressTracker(current, total) {
+    if (!el.stepsContainer) return;
+    el.stepsContainer.innerHTML = '';
+    for (let i = 1; i <= total; i++) {
+      const step = document.createElement('div');
+      step.className = 'step-node';
+      if (i < current) {
+        step.classList.add('completed');
+        step.innerHTML = '<iconify-icon icon="pixelarticons:check" style="width: 13px; height: 13px;"></iconify-icon>';
+      } else if (i === current) {
+        step.classList.add('active');
+        step.textContent = i;
+      } else {
+        step.textContent = i;
+      }
+      el.stepsContainer.appendChild(step);
+      if (i < total) {
+        const connector = document.createElement('div');
+        connector.className = `step-connector ${i < current ? 'completed' : ''}`;
+        el.stepsContainer.appendChild(connector);
+      }
+    }
+    refreshIcons();
+  }
+
+  // ==================== TIMER ====================
+  function startMissionTimer() {
+    if (state.timerInterval) clearInterval(state.timerInterval);
+    state.levelStartTime = Date.now();
+    const updateDisplay = () => {
+      const elapsed = Math.floor((Date.now() - state.levelStartTime) / 1000);
+      const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
+      const secs = String(elapsed % 60).padStart(2, '0');
+      if (el.levelTimerDisplay) el.levelTimerDisplay.textContent = `${mins}:${secs}`;
+    };
+    updateDisplay();
+    state.timerInterval = setInterval(updateDisplay, 1000);
+  }
+
+  function stopMissionTimer() {
+    if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
+    const elapsed = Math.floor((Date.now() - state.levelStartTime) / 1000);
+    return { seconds: elapsed, formatted: elapsed >= 60 ? `${Math.floor(elapsed / 60)}m ${elapsed % 60}s` : `${elapsed}s` };
+  }
+
+  // ==================== STAR RATING ====================
+  function calculateStars(elapsedSeconds, errors) {
+    if (errors === 0 && elapsedSeconds < 20) return 3;
+    if (errors <= 1 || elapsedSeconds < 40) return 2;
+    return 1;
+  }
+
+  function renderStars(count) {
+    const filledStar = `<svg width="22" height="22" viewBox="0 0 24 24" fill="#E8B949" stroke="#2B3539" stroke-width="1.5"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>`;
+    const emptyStar = `<svg width="22" height="22" viewBox="0 0 24 24" fill="#D9D0C8" stroke="#2B3539" stroke-width="1.5"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>`;
+    let html = '<div class="star-row">';
+    for (let i = 1; i <= 3; i++) html += (i <= count ? filledStar : emptyStar);
+    html += '</div>';
+    return html;
+  }
+
+  // ==================== LATENCY PING ====================
+  function startPingLoop() {
+    if (state.pingInterval) clearInterval(state.pingInterval);
+    if (el.latencyBadge) el.latencyBadge.classList.remove('hidden');
+    state.pingInterval = setInterval(() => {
+      socket.emit('ping_check', { sentAt: Date.now() });
+    }, 3000);
+  }
+
+  socket.on('pong_check', (data) => {
+    state.latencyMs = Date.now() - data.sentAt;
+    if (el.latencyBadge) el.latencyBadge.textContent = `Connected (${state.latencyMs}ms)`;
+  });
+
+  // ==================== PARTNER STATUS ====================
+  // High-frequency statuses (force dragging) are coalesced so the room does not
+  // get a broadcast on every input event; state changes go out immediately.
+  const THROTTLED_STATUSES = new Set(['adjusting_force']);
+
+  function emitPartnerStatus(status, value) {
+    const now = performance.now();
+    if (THROTTLED_STATUSES.has(status) && now - state.lastStatusEmit < 100) return;
+    state.lastStatusEmit = now;
+    socket.emit('status_update', value === undefined ? { status } : { status, value });
+  }
+
+  socket.on('partner_status', (data) => {
+    if (!el.partnerStatusPill) return;
+    const roleLabel = data.role === 'guide' ? 'Guide' : 'Operator';
+    const statusMap = {
+      'adjusting_force': `${roleLabel} is setting force...`,
+      'reading_prompt': `${roleLabel} is reading prompt...`,
+      'idle': `${roleLabel} is ready`,
+      'simulating': `${roleLabel} is simulating...`
+    };
+    const msg = statusMap[data.status] || `Partner: ${data.status}`;
+    if (el.partnerStatusText) el.partnerStatusText.textContent = msg;
+    else el.partnerStatusPill.textContent = msg;
+    el.partnerStatusPill.classList.remove('hidden');
+    if (data.status === 'idle') {
+      setTimeout(() => el.partnerStatusPill.classList.add('hidden'), 3000);
+    }
+  });
+
+  // ==================== OPERATOR VECTOR GHOST STREAM (30 FPS) ====================
+  function streamGhostVector(force) {
+    const now = performance.now();
+    if (now - state.lastGhostEmit < 33) return; // ~30 FPS throttle
+    state.lastGhostEmit = now;
+    const eng = state.physicsEngine;
+    socket.emit('vector_stream', {
+      x: eng.state.crate.x,
+      appliedForce: force != null ? force : eng.state.appliedForce,
+      dragHandleX: eng.dragHandle.x,
+      dragHandleY: eng.dragHandle.y
+    });
+  }
+
+  socket.on('vector_ghost', (vector) => {
+    if (state.role === 'guide') state.physicsEngine.renderGhostVector(vector);
+  });
+
+  // The Guide rebuilt its feed — replay the current scene so it is not blank.
+  socket.on('state_request', () => {
+    if (state.role === 'operator' && state.physicsEngine) {
+      state.physicsEngine.emitTelemetry(true);
+    }
+  });
+
+  // ==================== LEVEL SELECT DASHBOARD ====================
+  function populateLevelGrid(data) {
+    if (!el.levelSelectGrid) return;
+    el.levelSelectGrid.innerHTML = '';
+    (data.levels || []).forEach((lvl) => {
+      const unlocked = lvl.level_number <= data.unlockedLevels;
+      const stars = (data.levelStars && data.levelStars[lvl.level_number]) || 0;
+      const card = document.createElement('button');
+      card.className = `level-card elastic-btn ${unlocked ? 'unlocked' : 'locked'} ${lvl.level_number === state.currentLevelNumber ? 'current' : ''}`;
+      card.innerHTML = `
+        <span class="level-card-num">${lvl.level_number}</span>
+        <span class="level-card-surface">${unlocked ? lvl.surface_type.toUpperCase() : 'LOCKED'}</span>
+        <span class="level-card-stars">${renderStarsMini(stars)}</span>
+        ${unlocked ? '' : '<span class="level-lock-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>'}
+      `;
+      if (unlocked) {
+        card.addEventListener('click', () => {
+          socket.emit('select_level', { level_number: lvl.level_number });
+        });
+      } else {
+        card.addEventListener('click', () => showNotification(`Level ${lvl.level_number} is locked. Complete earlier missions first!`));
+      }
+      el.levelSelectGrid.appendChild(card);
+    });
+  }
+
+  function renderStarsMini(count) {
+    let html = '';
+    for (let i = 1; i <= 3; i++) {
+      html += `<svg width="11" height="11" viewBox="0 0 24 24" fill="${i <= count ? '#E8B949' : 'none'}" stroke="#2B3539" stroke-width="2"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>`;
+    }
+    return html;
+  }
+
+  function requestLevelList() {
+    socket.emit('level_list');
+  }
+
+  socket.on('level_list_data', (data) => {
+    populateLevelGrid(data);
+  });
+
+  socket.on('select_level_error', (data) => {
+    sfx.playErrorThud();
+    showNotification(data.message);
+  });
+
+  socket.on('stars_reported', (data) => {
+    state.levelStars = data.levelStars || state.levelStars;
+  });
+
+  // ==================== RECONNECT OVERLAY ====================
+  socket.on('partner_reconnecting', (data) => {
+    sfx.playErrorThud();
+    showReconnectOverlay(data.message);
+  });
+
+  socket.on('partner_reconnected', (data) => {
+    hideReconnectOverlay();
+    showNotification(`${data.role === 'guide' ? 'Guide' : 'Operator'} has reconnected!`, 3000);
+    sfx.playRogerBeep();
+    // The returning partner rebuilds their feed from scratch — replay the
+    // current scene so their screen is not blank until the next state change.
+    if (state.role === 'operator' && state.physicsEngine) {
+      state.physicsEngine.emitTelemetry(true);
+    }
+  });
+
+  socket.on('connect_error', () => {
+    showReconnectOverlay('Connection lost. Attempting to reconnect...');
+  });
+
+  socket.on('disconnect', () => {
+    if (state.roomId) {
+      // Some transports null out socket.id before this fires; only overwrite
+      // with a real id so the rejoin still has something to claim with.
+      if (socket.id) state.prevSocketId = socket.id;
+      showReconnectOverlay('Disconnected. Attempting to restore connection...');
+      startReconnectProgress();
+      state.reconnectTimeout = setTimeout(() => {
+        hideReconnectOverlay();
+        state.roomId = null;
+        state.role = null;
+        state.levelSelectShown = false;
+        el.roomTag.classList.add('hidden');
+        el.roleTag.classList.add('hidden');
+        if (el.latencyBadge) el.latencyBadge.classList.add('hidden');
+        showNotification('Could not reconnect. Returning to lobby.', 5000);
+        showView('lobby');
+      }, 12000);
+    }
+  });
+
+  function showReconnectOverlay(message) {
+    if (el.reconnectOverlay) {
+      el.reconnectMsg.textContent = message || 'Reconnecting to partner...';
+      el.reconnectOverlay.classList.remove('hidden');
+    }
+  }
+
+  function startReconnectProgress() {
+    const fill = document.getElementById('reconnect-progress-fill');
+    if (!fill) return;
+    fill.classList.remove('animating');
+    void fill.offsetWidth; // force reflow to restart the CSS animation
+    fill.classList.add('animating');
+  }
+
+  function hideReconnectOverlay() {
+    if (el.reconnectOverlay) el.reconnectOverlay.classList.add('hidden');
+    if (state.reconnectTimeout) { clearTimeout(state.reconnectTimeout); state.reconnectTimeout = null; }
+  }
+
+  // ==================== AUDIO TOGGLE ====================
+  el.audioToggleBtn.addEventListener('click', () => {
+    state.audioEnabled = !state.audioEnabled;
+    el.audioIconBox.innerHTML = state.audioEnabled
+      ? '<iconify-icon icon="pixelarticons:volume-2" class="ui-icon"></iconify-icon>'
+      : '<iconify-icon icon="pixelarticons:volume-x" class="ui-icon"></iconify-icon>';
+    el.audioStatusText.textContent = state.audioEnabled ? 'Audio ON' : 'Audio OFF';
+    refreshIcons();
+    if (state.audioEnabled) sfx.playRogerBeep();
+    if (!state.audioEnabled) {
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+      sfx.stopFriction();
+    }
+  });
+
+  // ==================== LOBBY ACTIONS ====================
+  el.btnCreateRoom.addEventListener('click', () => {
+    sfx.init();
+    const name = el.createNameInput.value.trim() || 'Echo Leader';
+    state.playerName = name;
+    socket.emit('create_room', { name });
+  });
+
+  el.btnJoinRoom.addEventListener('click', () => {
+    sfx.init();
+    const roomId = el.joinCodeInput.value.trim().toUpperCase();
+    const name = el.joinNameInput.value.trim() || 'Field Agent';
+    if (roomId.length !== 4) { showNotification('Please enter a valid 4-digit room code.'); return; }
+    state.playerName = name;
+    socket.emit('join_room', { roomId, name });
+  });
+
+  el.btnCopyCode.addEventListener('click', () => {
+    if (state.roomId) {
+      navigator.clipboard.writeText(state.roomId).then(() => {
+        showNotification(`Room code "${state.roomId}" copied to clipboard.`);
+      });
+    }
+  });
+
+  // ==================== SOCKET: ROOM EVENTS ====================
+  socket.on('room_created', (data) => {
+    state.roomId = data.roomId;
+    state.role = data.role;
+    el.roomTag.classList.remove('hidden');
+    el.roleTag.classList.remove('hidden');
+    el.displayRoomCode.textContent = state.roomId;
+    el.displayRole.textContent = 'GUIDE (CONTROLLER)';
+    el.waitingCodeDisplay.textContent = state.roomId;
+    el.waitingGuideName.textContent = `${state.playerName} (You)`;
+    showView('waiting');
+    sfx.playRogerBeep();
+    startPingLoop();
+  });
+
+  socket.on('room_joined', (data) => {
+    state.roomId = data.roomId;
+    state.role = data.role;
+    el.roomTag.classList.remove('hidden');
+    el.roleTag.classList.remove('hidden');
+    el.displayRoomCode.textContent = state.roomId;
+    el.displayRole.textContent = state.role.toUpperCase();
+    if (data.reconnected) {
+      hideReconnectOverlay();
+      showNotification('Reconnected to your room!', 3000);
+    } else if (state.role === 'guide') {
+      showView('waiting');
+    }
+    requestLevelList();
+    sfx.playRogerBeep();
+    startPingLoop();
+  });
+
+  socket.on('join_error', (data) => {
+    sfx.playErrorThud();
+    showNotification(data.message);
+  });
+
+  socket.on('room_update', (room) => {
+    if (!el.slotOperator) return;
+    const slot = el.slotOperator;
+    const label = slot.querySelector('strong');
+    if (room.hasOperator) {
+      slot.classList.remove('empty');
+      slot.classList.add('filled');
+      if (label) label.textContent = room.operatorName || 'Connected';
+    } else {
+      slot.classList.remove('filled');
+      slot.classList.add('empty');
+      if (label) label.textContent = 'Waiting to connect...';
+    }
+  });
+
+  // ==================== SOCKET: LEVEL START ====================
+  socket.on('level_start', (level) => {
+    state.levelData = level;
+    state.currentLevelNumber = level.level_number;
+    state.totalLevels = level.total_levels;
+    state.levelErrors = 0;
+
+    el.levelCounterDisplay.textContent = `Level ${level.level_number} of ${level.total_levels}`;
+    el.levelConceptDisplay.textContent = level.physics_concept;
+    renderProgressTracker(level.level_number, level.total_levels);
+    // Show the mission dashboard once per room session before the first dispatch
+    if (!state.levelSelectShown) {
+      state.levelData = level;
+      state.currentLevelNumber = level.level_number;
+      state.totalLevels = level.total_levels;
+      state.levelSelectShown = true;
+      requestLevelList();
+      showView('level-select');
+      return;
+    }
+
+    startMissionTimer();
+
+    showView('game');
+    sfx.playRogerBeep();
+    el.feedbackModal.classList.add('hidden');
+    el.victoryModal.classList.add('hidden');
+    clearPendingEvaluation(); // a stale report must not resurface on the new level
+    hideReconnectOverlay();
+
+    socket.emit('status_update', { status: state.role === 'guide' ? 'reading_prompt' : 'idle' });
+    state.lastStatusEmit = performance.now();
+    if (el.btnOpenNotebook) el.btnOpenNotebook.classList.remove('hidden');
+
+    // Rebuild the engine + canvases so no stale listeners/physics survive a level change
+    sfx.stopFriction();
+    const authority = state.role === 'operator';
+    state.physicsEngine = window.createPhysicsEngine(authority);
+    wireEngineAudio();
+    if (state.role === 'guide') renderGuideHUD(level);
+    else if (state.role === 'operator') renderOperatorHUD(level);
+    refreshIcons();
+
+    // Ask the Operator to replay telemetry into the freshly built feed.
+    if (state.role === 'guide') socket.emit('state_request');
+
+    // CLIL: the Guide hears the prompt read aloud
+    if (state.role === 'guide' && level.guide_data && level.guide_data.radio_prompt) {
+      speakText(level.guide_data.radio_prompt);
+    }
+  });
+
+  function wireEngineAudio() {
+    if (!state.physicsEngine) return;
+    state.simStatusSent = false;
+    state.physicsEngine.onFrameAudio = () => {
+      sfx.updateFriction(state.physicsEngine.state.crate.vx, state.physicsEngine.state.surface.type);
+    };
+    state.physicsEngine.teardownAudio = () => sfx.stopFriction();
+    state.physicsEngine.onPhysicsUpdate = (telemetry) => {
+      if (state.role !== 'operator') return;
+      socket.emit('physics_update', telemetry);
+      // Announce "simulating" once on the transition, not on every 30 FPS packet.
+      if (telemetry.isSimulating && !state.simStatusSent) {
+        state.simStatusSent = true;
+        emitPartnerStatus('simulating');
+      } else if (!telemetry.isSimulating) {
+        state.simStatusSent = false;
+      }
+    };
+  }
+
+  // ==================== GUIDE HUD ====================
+  function renderGuideHUD(level) {
+    el.guideHud.classList.remove('hidden');
+    el.operatorHud.classList.add('hidden');
+
+    const prompt = level.guide_data.radio_prompt;
+    el.guideRadioPrompt.textContent = prompt;
+    sfx.playRadioStatic();
+
+    const existingListen = document.getElementById('btn-listen-prompt');
+    if (existingListen) existingListen.remove();
+    const listenBtn = document.createElement('button');
+    listenBtn.id = 'btn-listen-prompt';
+    listenBtn.className = 'btn-listen elastic-btn';
+    listenBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg> <span>Listen</span>`;
+    listenBtn.addEventListener('click', () => speakText(prompt));
+    el.guideRadioPrompt.parentNode.insertBefore(listenBtn, el.guideRadioPrompt.nextSibling);
+
+    el.guideHintsContainer.innerHTML = '';
+    if (level.guide_data.hints) {
+      level.guide_data.hints.forEach(hint => {
+        const span = document.createElement('span');
+        span.className = 'hint-pill';
+        span.textContent = hint;
+        el.guideHintsContainer.appendChild(span);
+      });
+    }
+
+    el.guideVocabContainer.innerHTML = '';
+    if (level.guide_data.vocab) {
+      Object.assign(state.allVocab, level.guide_data.vocab);
+
+      Object.entries(level.guide_data.vocab).forEach(([en, tr]) => {
+        const card = document.createElement('div');
+        card.className = 'vocab-card elastic-btn';
+        card.innerHTML = `
+          <span class="vocab-en">${en}</span>
+          <span class="vocab-tr">${tr}</span>
+          <button class="btn-listen-vocab" title="Hear pronunciation" style="background:none;border:none;cursor:pointer;padding:2px 4px;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          </button>
+        `;
+        card.querySelector('.btn-listen-vocab').addEventListener('click', (e) => {
+          e.stopPropagation();
+          speakText(`${en}. It means: ${tr}`);
+        });
+        card.addEventListener('click', () => sendRadioMessage(`Vocabulary Tip: "${en}" means "${tr}"!`));
+        el.guideVocabContainer.appendChild(card);
+      });
+    }
+
+    // Sync the surveillance feed's night-vision palette with the real surface
+    if (state.physicsEngine && state.physicsEngine.state && state.physicsEngine.state.surface) {
+      state.physicsEngine.state.surface.type = level.surface_type || 'ice';
+      if (level.friction_coefficient != null) {
+        state.physicsEngine.state.surface.frictionCoeff = level.friction_coefficient;
+      }
+    }
+
+    const sTitle = level.surface_type.toUpperCase() + ' SURFACE';
+    el.miniSurfaceLabel.textContent = sTitle;
+    el.miniForceLabel.textContent = '0.0 N';
+    el.miniStatusLabel.textContent = 'Standby';
+
+    if (el.btnOpenNotebook) el.btnOpenNotebook.classList.remove('hidden');
+
+    addGuideLogItem('system', `Channel open: Level ${level.level_number} instructions received.`);
+    refreshIcons();
+  }
+
+  // ==================== OPERATOR HUD ====================
+  function renderOperatorHUD(level) {
+    el.operatorHud.classList.remove('hidden');
+    el.guideHud.classList.add('hidden');
+
+    const sName = level.surface_type.charAt(0).toUpperCase() + level.surface_type.slice(1);
+    el.opSurfaceName.querySelector('span').textContent = `Surface: ${sName}`;
+    el.opFrictionCoeff.textContent = `Friction Coeff (μ): ${level.friction_coefficient.toFixed(2)}`;
+    el.opForceRange.value = 0;
+    setDynReadout(0);
+    state.lastDynWhole = 0;
+
+    state.physicsEngine.setLevelData(level);
+    // Pre-shot target data drives the snap cue + force-zone coloring
+    if (level.target_force != null) {
+      state.physicsEngine.state.targetForce = level.target_force;
+      state.physicsEngine.targetForce = level.target_force;
+    }
+    if (level.tolerance != null) {
+      state.physicsEngine.state.tolerance = level.tolerance;
+      state.physicsEngine.tolerance = level.tolerance;
+    }
+  }
+
+  // Networked telemetry → Guide's CRT feed. The engine renders it from its own
+  // animation loop, so packets only update state (labels still track instantly).
+  socket.on('physics_update', (telemetry) => {
+    if (state.role !== 'guide' || !state.physicsEngine) return;
+    state.physicsEngine.pushTelemetry(telemetry);
+    // The crate has come to rest: this attempt's report can be shown now.
+    if (telemetry.simFinished) revealPendingEvaluation();
+    const forceLabel = `${telemetry.appliedForce.toFixed(1)} N`;
+    const statusLabel = telemetry.isSimulating ? 'In Motion' : (telemetry.simFinished ? 'Stopped' : 'Ready');
+    if (el.miniForceLabel.textContent !== forceLabel) el.miniForceLabel.textContent = forceLabel;
+    if (el.miniStatusLabel.textContent !== statusLabel) el.miniStatusLabel.textContent = statusLabel;
+  });
+
+  // ==================== SLIDER & CANVAS SYNC ====================
+  function pulseDynValue(node) {
+    if (!node) return;
+    node.classList.remove('tick');
+    void node.offsetWidth; // restart the CSS animation
+    node.classList.add('tick');
+  }
+
+  function setDynReadout(force) {
+    const whole = Math.round(force);
+    el.opSliderDisplay.textContent = `${force.toFixed(1)} N`;
+    el.opDynValue.textContent = `${force.toFixed(1)} N`;
+    if (state.lastDynWhole !== whole) {
+      state.lastDynWhole = whole;
+      pulseDynValue(el.opDynValue);
+    }
+  }
+
+  // Force-zone coloring: amber under-force / emerald in range / terracotta
+  // over-force. The zone comes from where the crate will actually STOP
+  // (physics-eval.js), so "green" here is exactly what the server calls a
+  // success — the dial can no longer look correct on a shot that misses.
+  function applyForceZoneUI(force) {
+    const eng = state.physicsEngine;
+    if (!eng) return;
+    const target = eng.targetForce || eng.state.targetForce;
+    const zone = !(target > 0) ? '' : eng.zoneForForce(force);
+    [el.opDynValue, el.opSliderDisplay].forEach(node => {
+      if (!node) return;
+      // The stylesheet keys off the `dyn-` prefixed classes; adding the bare
+      // zone name left the dial uncoloured and let stale zones pile up.
+      node.classList.remove('dyn-under', 'dyn-target', 'dyn-over');
+      if (zone) node.classList.add(`dyn-${zone}`);
+    });
+    // Snap cue only when the crate would stop centred on the flag
+    if (target > 0 && Math.abs(eng.landingOffsetFor(force)) < 6) {
+      sfx.playTargetSnap();
+    }
+  }
+
+  el.opForceRange.addEventListener('input', (e) => {
+    const val = parseFloat(e.target.value);
+    setDynReadout(val);
+    state.physicsEngine.setAppliedForce(val);
+    applyForceZoneUI(val);
+    sfx.playSpringTension(300 + val * 20);
+    emitPartnerStatus('adjusting_force', val);
+    streamGhostVector(val);
+  });
+
+  window.addEventListener('physicsForceChange', (e) => {
+    const force = e.detail.force;
+    el.opForceRange.value = force;
+    setDynReadout(force);
+    applyForceZoneUI(force);
+    sfx.playSpringTension(300 + force * 20);
+    emitPartnerStatus('adjusting_force', force);
+    streamGhostVector(force);
+  });
+
+  // ==================== OPERATOR CONTROLS ====================
+  el.btnApplyForce.addEventListener('click', () => {
+    const eng = state.physicsEngine;
+    if (eng && eng.state.isSimulating) return; // the previous shot is still sliding
+    const force = eng.state.appliedForce;
+    if (force <= 0) { showNotification('Please drag the vector arrow or dial to apply a force first.'); return; }
+    sfx.playRogerBeep();
+    socket.emit('submit_force', { force });
+    emitPartnerStatus('simulating');
+    state.simStatusSent = true;
+  });
+
+  el.btnResetCrate.addEventListener('click', () => {
+    state.physicsEngine.resetCrate();
+    el.opForceRange.value = 0;
+    state.lastDynWhole = 0;
+    setDynReadout(0);
+    applyForceZoneUI(0);
+    emitPartnerStatus('idle');
+  });
+
+  el.btnRestartLevel.addEventListener('click', () => {
+    socket.emit('restart_level');
+  });
+
+  // ==================== EVALUATION RESULT ====================
+  // A second submit must not queue a stale modal behind the first one.
+  let onSimulationComplete = null;
+
+  // The Guide's crate lives on the Operator's canvas: its own main canvas is
+  // hidden, so updatePhysics() — and with it `simulationComplete` — never runs.
+  // Waiting on that event left the Guide without a level report (and without a
+  // "Next Level" button) for the whole campaign, so it waits for the Operator's
+  // telemetry to report the crate stopped instead, with a timeout as a backstop
+  // in case the partner drops mid-slide.
+  const GUIDE_REPORT_TIMEOUT_MS = 9000;
+  let pendingEvaluation = null;
+  let pendingEvalTimer = null;
+
+  function clearPendingEvaluation() {
+    pendingEvaluation = null;
+    if (pendingEvalTimer) { clearTimeout(pendingEvalTimer); pendingEvalTimer = null; }
+  }
+
+  function revealPendingEvaluation() {
+    if (!pendingEvaluation) return;
+    const evaluation = pendingEvaluation;
+    clearPendingEvaluation();
+    showEvaluationModal(evaluation);
+  }
+
+  socket.on('evaluation_result', (evaluation) => {
+    if (state.physicsEngine && state.physicsEngine.state.isSimulating) return;
+
+    if (evaluation.outcome !== 'success') {
+      state.levelErrors++;
+    }
+
+    if (state.role === 'guide') {
+      if (pendingEvaluation) return; // one report per attempt
+      pendingEvaluation = evaluation;
+      pendingEvalTimer = setTimeout(revealPendingEvaluation, GUIDE_REPORT_TIMEOUT_MS);
+      return;
+    }
+
+    state.physicsEngine.launchSimulation(evaluation);
+
+    if (onSimulationComplete) window.removeEventListener('simulationComplete', onSimulationComplete);
+    onSimulationComplete = () => {
+      window.removeEventListener('simulationComplete', onSimulationComplete);
+      onSimulationComplete = null;
+      showEvaluationModal(evaluation);
+    };
+    window.addEventListener('simulationComplete', onSimulationComplete);
+  });
+
+  // ==================== MODAL SVG ICONS ====================
+  const svgSuccessTarget = `
+    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="var(--color-sage)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"></circle>
+      <circle cx="12" cy="12" r="6"></circle>
+      <circle cx="12" cy="12" r="2" fill="var(--color-sage)"></circle>
+    </svg>`;
+
+  const svgTooHighCrash = `
+    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="var(--color-terracotta)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+      <line x1="12" y1="9" x2="12" y2="13"></line>
+      <line x1="12" y1="17" x2="12.01" y2="17"></line>
+    </svg>`;
+
+  const svgTooLowStall = `
+    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="var(--color-charcoal)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+    </svg>`;
+
+  // ==================== EVALUATION MODAL ====================
+  function showEvaluationModal(evalResult) {
+    const timerResult = stopMissionTimer();
+    el.statTimeTaken.textContent = timerResult.formatted;
+    el.statAppliedForce.textContent = `${evalResult.appliedForce.toFixed(1)} N`;
+
+    if (state.role === 'guide') {
+      el.statTargetRow.classList.remove('hidden');
+      el.statTargetForce.textContent = `${evalResult.targetForce} N (±${evalResult.tolerance} N)`;
+    } else {
+      el.statTargetRow.classList.add('hidden');
+    }
+
+    el.modalMessage.textContent = evalResult.feedbackText;
+
+    if (evalResult.outcome === 'success') {
+      sfx.playSuccessChime();
+      state.effectsCannon.burst(85);
+
+      const stars = calculateStars(timerResult.seconds, state.levelErrors);
+      state.levelStars[state.currentLevelNumber] = stars;
+      socket.emit('report_stars', { level_number: state.currentLevelNumber, stars });
+
+      el.modalContentCard.className = 'modal-card notebook-sheet success-theme';
+      el.modalStampBadge.textContent = 'LEVEL COMPLETED';
+      el.modalTitle.textContent = 'LEVEL COMPLETED!';
+      el.modalIcon.innerHTML = svgSuccessTarget;
+
+      if (el.modalStarsBox) {
+        el.modalStarsBox.innerHTML = renderStars(stars);
+        el.modalStarsBox.classList.remove('hidden');
+      }
+
+      el.btnModalRetry.classList.add('hidden');
+      el.btnModalNext.classList.remove('hidden');
+      if (el.btnModalSwapRoles) el.btnModalSwapRoles.classList.remove('hidden');
+
+      if (state.role === 'guide') speakText('Level completed! ' + evalResult.feedbackText);
+
+    } else if (evalResult.outcome === 'too_high') {
+      sfx.playErrorThud();
+      if (el.modalStarsBox) el.modalStarsBox.classList.add('hidden');
+      el.modalContentCard.className = 'modal-card notebook-sheet';
+      el.modalStampBadge.textContent = 'OVERSHOOT ERROR';
+      el.modalTitle.textContent = 'Too Much Force!';
+      el.modalIcon.innerHTML = svgTooHighCrash;
+      el.btnModalRetry.classList.remove('hidden');
+      el.btnModalNext.classList.add('hidden');
+      if (el.btnModalSwapRoles) el.btnModalSwapRoles.classList.add('hidden');
+    } else {
+      sfx.playErrorThud();
+      if (el.modalStarsBox) el.modalStarsBox.classList.add('hidden');
+      el.modalContentCard.className = 'modal-card notebook-sheet';
+      el.modalStampBadge.textContent = 'STALLED / FRICTION';
+      el.modalTitle.textContent = 'Insufficient Force!';
+      el.modalIcon.innerHTML = svgTooLowStall;
+      el.btnModalRetry.classList.remove('hidden');
+      el.btnModalNext.classList.add('hidden');
+      if (el.btnModalSwapRoles) el.btnModalSwapRoles.classList.add('hidden');
+    }
+
+    el.feedbackModal.classList.remove('hidden');
+    refreshIcons();
+  }
+
+  // ==================== MODAL ACTIONS ====================
+  el.btnModalRetry.addEventListener('click', () => {
+    el.feedbackModal.classList.add('hidden');
+    // Re-dispatch the level for BOTH players so the attempt stays in sync
+    socket.emit('restart_level');
+  });
+
+  el.btnModalNext.addEventListener('click', () => {
+    el.feedbackModal.classList.add('hidden');
+    if (el.btnModalSwapRoles) el.btnModalSwapRoles.classList.add('hidden');
+    socket.emit('next_level');
+  });
+
+  if (el.btnModalSwapRoles) {
+    el.btnModalSwapRoles.addEventListener('click', () => {
+      el.feedbackModal.classList.add('hidden');
+      el.btnModalSwapRoles.classList.add('hidden');
+      socket.emit('request_role_swap');
+    });
+  }
+
+  // ==================== ROLE SWAP — FULL CLIENT REBUILD ====================
+  socket.on('roles_swapped', (data) => {
+    state.role = data.yourRole || data.role || state.role;
+    el.displayRole.textContent = state.role.toUpperCase();
+
+    state.levelSelectShown = true;   // skip the dashboard; jump straight into the level
+    state.levelErrors = 0;
+    sfx.stopFriction();
+
+    // The partner's feedback modal belongs to the old role — close it, otherwise
+    // it stays on screen behind the swap overlay.
+    el.feedbackModal.classList.add('hidden');
+    clearPendingEvaluation();
+    if (onSimulationComplete) {
+      window.removeEventListener('simulationComplete', onSimulationComplete);
+      onSimulationComplete = null;
+    }
+
+    // The old engine keeps its previous authority flag, so the player who just
+    // became Operator would not be able to grab the vector handle at all.
+    state.physicsEngine = window.createPhysicsEngine(state.role === 'operator');
+    wireEngineAudio();
+
+    if (data.level) {
+      state.levelData = data.level;
+      state.currentLevelNumber = data.level.level_number;
+      if (state.role === 'guide') renderGuideHUD(data.level);
+      else renderOperatorHUD(data.level);
+    }
+    refreshIcons();
+
+    if (state.role === 'guide') socket.emit('state_request');
+
+    showSwapOverlay(data);
+    sfx.playRogerBeep();
+  });
+
+  function showSwapOverlay(data) {
+    if (!el.swapOverlay) return;
+    const roleEl = document.getElementById('swap-new-role');
+    const subEl = document.getElementById('swap-sub-text');
+    const isGuide = state.role === 'guide';
+    if (roleEl) roleEl.textContent = isGuide ? 'THE GUIDE' : 'THE OPERATOR';
+    if (subEl) {
+      subEl.textContent = isGuide
+        ? 'You now read the radio orders. Physics data is hidden from you.'
+        : 'You now control the force vectors. No more text instructions!';
+    }
+    el.swapOverlay.classList.remove('hidden');
+    el.swapOverlay.classList.remove('swap-animate');
+    void el.swapOverlay.offsetWidth; // restart the CSS animation
+    el.swapOverlay.classList.add('swap-animate');
+    setTimeout(() => el.swapOverlay.classList.add('hidden'), 1500);
+  }
+
+  // ==================== GAME COMPLETE ====================
+  socket.on('game_completed', () => {
+    sfx.playSuccessChime();
+    state.effectsCannon.burst(140);
+    el.feedbackModal.classList.add('hidden');
+    el.victoryModal.classList.remove('hidden');
+
+    if (el.victoryStarsSummary) {
+      let summaryHTML = '<div class="victory-stars-grid">';
+      for (let i = 1; i <= state.totalLevels; i++) {
+        const stars = state.levelStars[i] || 0;
+        summaryHTML += `<div class="victory-level-row">
+          <span class="level-label">Level ${i}</span>
+          ${renderStars(stars)}
+        </div>`;
+      }
+      summaryHTML += '</div>';
+      el.victoryStarsSummary.innerHTML = summaryHTML;
+    }
+    refreshIcons();
+  });
+
+  el.btnPlayAgain.addEventListener('click', () => {
+    el.victoryModal.classList.add('hidden');
+    state.levelStars = {};
+    state.levelErrors = 0;
+    state.levelSelectShown = false; // Show the mission dashboard again
+    socket.emit('restart_game');
+  });
+
+  if (el.btnSkipLevelSelect) {
+    el.btnSkipLevelSelect.addEventListener('click', () => {
+      socket.emit('select_level', { level_number: state.currentLevelNumber });
+    });
+  }
+
+  // ==================== RADIO COMMUNICATION ====================
+  function sendRadioMessage(message) {
+    if (!message || !message.trim()) return;
+    sfx.playRadioStatic();
+    socket.emit('radio_transmit', { message: message.trim() });
+  }
+
+  el.guideBtnSendRadio.addEventListener('click', () => {
+    const val = el.guideRadioCustomInput.value;
+    if (val) { sendRadioMessage(val); el.guideRadioCustomInput.value = ''; }
+  });
+
+  el.guideRadioCustomInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') el.guideBtnSendRadio.click();
+  });
+
+  document.querySelectorAll('.radio-preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => sendRadioMessage(btn.textContent.replace(/['"]/g, '')));
+  });
+
+  document.querySelectorAll('.op-reply-btn').forEach(btn => {
+    btn.addEventListener('click', () => sendRadioMessage(btn.getAttribute('data-reply')));
+  });
+
+  socket.on('radio_transmission', (data) => {
+    sfx.playRadioStatic();
+    if (state.role === 'operator') {
+      el.operatorRadioSender.textContent = `${data.senderRole.toUpperCase()}:`;
+      el.operatorRadioText.textContent = data.message;
+      el.operatorRadioText.parentElement.style.borderColor = 'var(--color-terracotta)';
+      setTimeout(() => { el.operatorRadioText.parentElement.style.borderColor = 'var(--color-charcoal)'; }, 1000);
+      if (data.senderRole === 'guide') speakText(data.message);
+    }
+    if (state.role === 'guide') addGuideLogItem(data.senderRole, data.message);
+  });
+
+  function addGuideLogItem(role, text) {
+    if (!el.guideLogStream) return;
+    const item = document.createElement('div');
+    item.className = `log-item ${role === 'guide' ? '' : 'system'}`;
+    item.textContent = `[${role.toUpperCase()}] ${text}`;
+    el.guideLogStream.appendChild(item);
+    el.guideLogStream.scrollTop = el.guideLogStream.scrollHeight;
+  }
+
+  // ==================== VOCABULARY NOTEBOOK OVERLAY ====================
+  if (el.btnOpenNotebook) {
+    el.btnOpenNotebook.addEventListener('click', () => {
+      if (!el.notebookOverlay) return;
+      if (el.notebookVocabList) {
+        el.notebookVocabList.innerHTML = '';
+        const entries = Object.entries(state.allVocab);
+        if (entries.length === 0) {
+          el.notebookVocabList.innerHTML = '<p class="notebook-empty">No vocabulary collected yet. Complete levels to build your notebook!</p>';
+        } else {
+          entries.forEach(([en, tr]) => {
+            const row = document.createElement('div');
+            row.className = 'notebook-entry';
+            row.innerHTML = `
+              <div class="nb-en">${en}</div>
+              <div class="nb-tr">${tr}</div>
+              <button class="btn-listen-nb" title="Listen"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>
+            `;
+            row.querySelector('.btn-listen-nb').addEventListener('click', () => speakText(`${en}. In Turkish: ${tr}`));
+            el.notebookVocabList.appendChild(row);
+          });
+        }
+      }
+      el.notebookOverlay.classList.remove('hidden');
+    });
+  }
+
+  if (el.btnCloseNotebook) {
+    el.btnCloseNotebook.addEventListener('click', () => {
+      if (el.notebookOverlay) el.notebookOverlay.classList.add('hidden');
+    });
+  }
+
+  // ==================== PLAYER LEFT ====================
+  socket.on('player_left', (data) => {
+    sfx.playErrorThud();
+    showNotification(data.message, 6000);
+    if (data.message.includes('lobby')) {
+      state.levelSelectShown = false;
+      setTimeout(() => showView('lobby'), 4000);
+    }
+  });
+
+  // Clean up room slot when returning to the lobby manually
+  window.addEventListener('beforeunload', () => {
+    if (state.roomId) socket.emit('leave_room');
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootGame);
+} else {
+  bootGame();
+}

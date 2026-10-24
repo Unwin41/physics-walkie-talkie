@@ -1,0 +1,67 @@
+# Physics Walkie-Talkie // CLIL Educational Lab
+
+İki kişilik, tarayıcıda oynanan CLIL fizik oyunu.
+
+- **Player 1 – The Guide:** İngilizce radyo talimatını okur, kelime kartlarını görür, operatörün ekranını canlı izler. Fizik kontrolü yoktur.
+- **Player 2 – The Operator:** Sadece radyodan gelen talimatı duyar; kuvvet vektörünü, sürtünme yüzeyini ve dinamometreyi o yönetir.
+- Kasa hedef bayrağın üzerinde durursa görev tamamlanır. Skor, süre ve hata sayısına göre 1–3 yıldız verilir.
+
+## Nasıl çalıştırılır
+
+Node.js 18 veya üzeri gerekir (https://nodejs.org → LTS sürüm).
+
+```bash
+cd project
+npm install        # node_modules klasörü zaten geldiyse gerekmez
+npm start
+```
+
+Ardından tarayıcıda **http://localhost:3000** adresini aç.
+
+- `index.html` → iki kişilik (co-op) mod, Socket.IO sunucusu üzerinden çalışır.
+- `solo.html` → tek kişilik, tamamen çevrimdışı mod (sunucu gerekmez, ilerleme `localStorage`'da tutulur).
+
+İki oyuncu için iki ayrı tarayıcı sekmesi/pencere açın:
+
+1. Birinci sekmede bir çağrı adı yazıp **Create Room** → 4 karakterlik frekans kodu görünür.
+2. İkinci sekmede kodu ve bir çağrı adı girip **Connect to Radio** → görev otomatik başlar.
+
+Aynı ağdaki başka bir cihazdan oynamak için sunucuyu dinlediği adresle açın, örn.
+`http://192.168.1.20:3000`. Farklı bir sunucuya bağlanmak için `?server=https://sunucu-adresi`
+veya `public/config.js` içindeki `window.PHYSICS_WALKIE_SERVER` değeri kullanılabilir.
+
+## Proje yapısı
+
+```
+project/
+├── server.js              # Express + Socket.IO co-op sunucusu (oda, rol, hakemlik)
+├── package.json
+└── public/
+    ├── index.html         # co-op lobi + Guide / Operator HUD
+    ├── app.js             # co-op istemci denetleyicisi
+    ├── solo.html / solo.js# tek kişilik çevrimdışı mod
+    ├── physics.js         # kasa fiziği, canvas, telemetri
+    ├── physics-eval.js    # iniş hesabı (tarayıcı ve sunucu aynı modülü kullanır)
+    ├── levels.json        # 10 görevin metinleri, sürtünmeleri, hedef kuvvetleri
+    ├── sfx.js             # WebAudio ses efektleri + TTS
+    ├── icons.js           # gömülü Pixelarticons ikonları
+    ├── style.css          # defter / telsiz teması
+    ├── manifest.webmanifest
+    ├── assets/pixel/      # piksel karakterler, kasa, zeminler, hedef
+    └── fonts/             # Press Start 2P, VT323 (kendi kendine barındırılan)
+```
+
+## Notlar
+
+- Oyun sunucusu kuvveti `public/physics-eval.js` ile yargılar; bu yüzden ekranda
+  gördüğünüz iniş ile "başarılı" kararı her zaman aynıdır.
+- Bağlantı kopunca oyuncunun koltuğu 10 saniye tutulur; bu süre içinde geri
+  dönen oyuncu aynı rolden devam eder, sonra oda kapanır.
+- Co-op modu kalıcı bir Node süreci ister. Sadece statik barındırma (GitHub Pages,
+  Vercel statik, S3) kullanacaksanız `solo.html` çalışır; co-op için
+  `server.js`'i Render / Railway / Fly.io gibi bir yerde çalıştırıp
+  `config.js` içindeki sunucu adresini güncelleyin.
+- Bu klasör, Vercel'de yayında olan sürümden geri getirildi. Statik dosyalar
+  (HTML/CSS/JS/görseller/levels.json) birebir indirildi; Vercel yalnızca derlenmiş
+  siteyi sunduğu için Node tarafındaki `server.js` istemci protokolüne göre
+  yeniden yazıldı.

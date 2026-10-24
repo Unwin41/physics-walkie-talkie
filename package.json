@@ -1,0 +1,18 @@
+{
+  "name": "physics-walkie-talkie",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CLIL physics lab: the Guide reads the English radio order, the Operator sets the force and lands the crate on the target.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "4.8.4"
+  }
+}

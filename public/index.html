@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Physics Walkie-Talkie // CLIL Educational Lab</title>
+  <!-- Pixel fonts: Press Start 2P (titles) & VT323 (body) — self-hosted, see @font-face in style.css -->
+  <!-- Pixel icon set: Pixelarticons (MIT) inlined in icons.js (no CDN, works offline) -->
+  <script src="icons.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <!-- Co-op transport. The Socket.IO client is fetched from the configured
+       server (same origin by default) and app.js starts only once it is ready,
+       so a wrong or dead server URL degrades into a visible banner instead of
+       a half-initialised page. See config.js. -->
+  <script src="config.js"></script>
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var base = (params.get('server') || window.PHYSICS_WALKIE_SERVER || '').replace(/\/+$/, '');
+      window.PHYSICS_WALKIE_SERVER = base;
+
+      var socketTag = document.createElement('script');
+      socketTag.src = base + '/socket.io/socket.io.js';
+      socketTag.onload = function () {
+        // app.js boots itself whether it arrives before or after the parser is
+        // done, so it can be injected as soon as Socket.IO is available.
+        var app = document.createElement('script');
+        app.src = 'app.js';
+        document.body.appendChild(app);
+      };
+      socketTag.onerror = function () {
+        var banner = document.createElement('div');
+        banner.className = 'server-error-banner';
+        banner.innerHTML = '<strong>Co-op server unreachable.</strong> ' +
+          'Tried <code>' + (base || 'this page\'s own origin') + '</code>. ' +
+          'Use <a href="solo.html">the solo mission</a> instead, or open this page ' +
+          'with <code>?server=https://your-server</code>.';
+        document.body.appendChild(banner);
+      };
+      document.head.appendChild(socketTag);
+    })();
+  </script>
+</head>
+<body class="notebook-theme">
+
+  <!-- Top Notebook Navigation Bar -->
+  <header class="lab-header">
+    <div class="header-left">
+      <div class="binder-rings" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </div>
+      <div class="logo-box">
+        <div class="title-with-icon">
+          <iconify-icon icon="pixelarticons:radio" class="header-radio-icon"></iconify-icon>
+          <h1 class="game-title">PHYSICS WALKIE-TALKIE</h1>
+        </div>
+        <span class="sub-title">Interdisciplinary Physics & English CLIL Lab</span>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <div id="room-tag" class="tag-badge hidden">
+        <span class="badge-label">ROOM:</span>
+        <span id="display-room-code" class="badge-value">----</span>
+      </div>
+      <div id="role-tag" class="tag-badge hidden">
+        <span class="badge-label">ROLE:</span>
+        <span id="display-role" class="badge-value">---</span>
+      </div>
+      <div id="latency-badge" class="latency-badge hidden">Connected</div>
+      <div id="partner-status-pill" class="partner-status-pill hidden">
+        <span class="status-indicator-dot"></span>
+        <span id="partner-status-text">Partner is ready</span>
+      </div>
+      <button id="btn-open-notebook" class="icon-btn hidden" title="Open Vocabulary Notebook">
+        <span class="btn-icon-wrapper">
+          <iconify-icon icon="pixelarticons:notebook" class="ui-icon"></iconify-icon>
+        </span>
+        <span>Notebook</span>
+      </button>
+      <button id="audio-toggle-btn" class="icon-btn" title="Toggle Radio Sound Effects">
+        <span class="btn-icon-wrapper" id="audio-icon-box">
+          <iconify-icon icon="pixelarticons:volume-2" class="ui-icon"></iconify-icon>
+        </span>
+        <span id="audio-status-text">Audio ON</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Notification Banner -->
+  <div id="notification-bar" class="notification-bar hidden"></div>
+
+  <!-- MAIN CONTAINER -->
+  <main class="lab-container">
+
+    <!-- ==================== LOBBY SCREEN ==================== -->
+    <section id="lobby-screen" class="view-panel active">
+      <div class="lobby-card notebook-sheet">
+        <div class="tape-strip top-tape"></div>
+        
+        <div class="lobby-intro">
+          <div class="stamp-badge">CLIL FIELD PROTOCOL</div>
+          <h2 class="section-heading">Information Gap Physics Protocol</h2>
+          <p class="section-desc">
+            Two agents, one frequency. Player 1 receives the English radio instructions. Player 2 operates the interactive physics lab. Cooperate to balance friction and force!
+          </p>
+        </div>
+
+        <div class="roles-preview-grid">
+          <div class="role-preview-card guide-preview">
+            <div class="role-card-header">
+              <img src="assets/pixel/char_guide.png" alt="Guide Avatar" class="role-avatar-img">
+              <div class="role-title-group">
+                <h3>Player 1: The Guide</h3>
+                <span class="role-tag-pill">No Physics Control</span>
+              </div>
+            </div>
+            <p class="role-desc">
+              Receives English radio orders, vocabulary flashcards, and a remote surveillance feed. Transmits instructions via radio.
+            </p>
+          </div>
+
+          <div class="role-preview-card operator-preview">
+            <div class="role-card-header">
+              <img src="assets/pixel/char_operator.png" alt="Operator Avatar" class="role-avatar-img">
+              <div class="role-title-group">
+                <h3>Player 2: The Operator</h3>
+                <span class="role-tag-pill">Guided By Radio Only</span>
+              </div>
+            </div>
+            <p class="role-desc">
+              Controls vector force arrows, dynamic friction surfaces, and the digital dynamometer. Operates with zero text instructions.
+            </p>
+          </div>
+        </div>
+
+        <div class="lobby-actions-container">
+          <!-- Create Room Form -->
+          <div class="action-box">
+            <h4>Start New Frequency</h4>
+            <div class="input-group">
+              <label for="create-name-input">Call Sign / Name:</label>
+              <input type="text" id="create-name-input" maxlength="16" placeholder="e.g. Echo Leader">
+            </div>
+            <button id="btn-create-room" class="btn btn-primary elastic-btn">
+              <iconify-icon icon="pixelarticons:radio" class="btn-icon"></iconify-icon>
+              <span>Create Room (Be The Guide)</span>
+            </button>
+          </div>
+
+          <div class="divider-chalk">
+            <span>OR</span>
+          </div>
+
+          <!-- Join Room Form -->
+          <div class="action-box">
+            <h4>Tune Into Frequency</h4>
+            <div class="input-group">
+              <label for="join-code-input">4-Digit Room Code:</label>
+              <input type="text" id="join-code-input" maxlength="4" placeholder="e.g. 7X2K" style="text-transform: uppercase;">
+            </div>
+            <div class="input-group">
+              <label for="join-name-input">Call Sign / Name:</label>
+              <input type="text" id="join-name-input" maxlength="16" placeholder="e.g. Field Agent">
+            </div>
+            <button id="btn-join-room" class="btn btn-secondary elastic-btn">
+              <iconify-icon icon="pixelarticons:tools" class="btn-icon"></iconify-icon>
+              <span>Connect to Radio</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== WAITING ROOM SCREEN ==================== -->
+    <section id="waiting-screen" class="view-panel hidden">
+      <div class="waiting-card notebook-sheet">
+        <div class="tape-strip top-tape"></div>
+        <div class="waiting-status-box">
+          <div class="radio-antenna-animation">
+            <span class="wave w1"></span>
+            <span class="wave w2"></span>
+            <span class="wave w3"></span>
+          </div>
+          <h2 class="waiting-title">Awaiting Partner Signal</h2>
+          <p class="waiting-sub">Share your frequency code with your partner:</p>
+          
+          <div class="code-chalk-display">
+            <span class="chalk-label">FREQUENCY CODE</span>
+            <span id="waiting-code-display" class="chalk-digits">----</span>
+            <button id="btn-copy-code" class="btn-small elastic-btn" title="Copy Room Code">
+              <iconify-icon icon="pixelarticons:copy" class="btn-icon-sm"></iconify-icon>
+              <span>Copy Code</span>
+            </button>
+          </div>
+
+          <div class="slot-indicators">
+            <div class="slot-pill filled" id="slot-guide">
+              <img src="assets/pixel/char_guide.png" alt="Guide" class="slot-avatar">
+              <span class="text">Guide: <strong id="waiting-guide-name">You</strong></span>
+            </div>
+            <div class="slot-pill empty" id="slot-operator">
+              <img src="assets/pixel/char_operator.png" alt="Operator" class="slot-avatar">
+              <span class="text">Operator: <strong>Waiting to connect...</strong></span>
+            </div>
+          </div>
+
+          <div class="field-tips-box">
+            <span class="tip-tag">PROTOCOL NOTE:</span>
+            <p>Once your partner enters this code, the mission begins automatically.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== LEVEL SELECT DASHBOARD ==================== -->
+    <section id="level-select-screen" class="view-panel hidden">
+      <div class="level-select-card notebook-sheet">
+        <div class="tape-strip top-tape"></div>
+        <div class="stamp-badge">MISSION ARCHIVE</div>
+        <h2 class="section-heading">Select Mission Frequency</h2>
+        <p class="section-desc">Stars are earned by solving fast and accurate. Unlock levels by completing the previous mission.</p>
+        <div id="level-select-grid" class="level-select-grid">
+        </div>
+        <div class="modal-actions">
+          <button id="btn-skip-level-select" class="btn btn-primary elastic-btn">
+            <iconify-icon icon="pixelarticons:play" class="btn-icon"></iconify-icon>
+            <span>Continue Campaign</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== GAMEPLAY SCREEN ==================== -->
+    <section id="game-screen" class="view-panel hidden">
+      
+      <!-- Top Level Status Banner & Multi-Step Progress Indicator -->
+      <div class="level-banner-strip">
+        <div class="level-badge-box">
+          <span class="level-counter-pill" id="level-counter-display">Level 1 of 5</span>
+          <h2 class="level-concept-title" id="level-concept-display">Minimal Friction on Ice (Buz Yüzey)</h2>
+        </div>
+
+        <!-- Multi-Step Progress Indicator -->
+        <div class="level-progress-tracker" id="level-progress-tracker">
+          <div class="steps-container" id="steps-container">
+          </div>
+        </div>
+
+        <div class="level-meta-box">
+          <div class="level-timer-badge" id="level-timer-badge" title="Mission Elapsed Time">
+            <iconify-icon icon="pixelarticons:clock" class="timer-icon"></iconify-icon>
+            <span id="level-timer-display">00:00</span>
+          </div>
+          <button id="btn-restart-level" class="btn-ghost btn-danger elastic-btn" title="Reset current crate attempt">
+            <iconify-icon icon="pixelarticons:reload" class="btn-icon-sm"></iconify-icon>
+            <span>Reset Crate</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ROLE 1: GUIDE HUD -->
+      <div id="guide-hud" class="hud-role-panel hidden">
+        <div class="guide-grid-layout">
+          
+          <!-- Left: Walkie Talkie Device -->
+          <div class="walkie-talkie-unit">
+            <div class="walkie-header">
+              <div class="walkie-antenna"></div>
+              <div class="radio-meta-with-avatar">
+                <img src="assets/pixel/char_guide.png" alt="Guide Avatar" class="header-avatar">
+                <div class="radio-meta">
+                  <span class="radio-brand">FIELD TRANSCEIVER MK-II</span>
+                  <span class="radio-frequency">CH-84.2 MHz // ACTIVE</span>
+                </div>
+              </div>
+              <div class="radio-led on"></div>
+            </div>
+
+            <div class="speaker-grille">
+              <span></span><span></span><span></span><span></span><span></span>
+            </div>
+
+            <!-- Radio Prompt English Box -->
+            <div class="transmission-screen">
+              <div class="trans-header">
+                <div class="trans-label-wrap">
+                  <iconify-icon icon="pixelarticons:radio" class="trans-icon"></iconify-icon>
+                  <span class="trans-label">INCOMING AUDIO TRANSMISSION:</span>
+                </div>
+                <span class="trans-status blinking">
+                  <span class="status-indicator-dot"></span>
+                  <span>LIVE RADIO</span>
+                </span>
+              </div>
+              <div class="dialogue-speech-bubble">
+                <p id="guide-radio-prompt" class="prompt-text">
+                  Loading mission prompt...
+                </p>
+              </div>
+            </div>
+
+            <!-- Hints & CLIL Vocabulary Deck -->
+            <div class="clil-intel-section">
+              <div class="clil-tab-title">
+                <iconify-icon icon="pixelarticons:book-open" class="section-icon"></iconify-icon>
+                <span>CLIL Field Notes & Vocabulary:</span>
+              </div>
+              <div id="guide-hints-container" class="hints-pill-row">
+              </div>
+              <div class="vocab-cards-grid" id="guide-vocab-container">
+              </div>
+            </div>
+
+            <!-- Walkie Talkie Quick Transmit Buttons -->
+            <div class="walkie-transmit-dock">
+              <div class="transmit-label">TRANSMIT ORDERS TO OPERATOR:</div>
+              <div class="preset-phrase-deck">
+                <button class="radio-preset-btn elastic-btn" data-preset="increase">"Increase the force!"</button>
+                <button class="radio-preset-btn elastic-btn" data-preset="decrease">"Decrease the force!"</button>
+                <button class="radio-preset-btn elastic-btn" data-preset="pull_right">"Pull towards the right!"</button>
+                <button class="radio-preset-btn elastic-btn" data-preset="ready">"Apply the force now, over!"</button>
+              </div>
+              <div class="custom-radio-row">
+                <input type="text" id="guide-radio-custom-input" placeholder="Type custom radio order..." maxlength="60">
+                <button id="guide-btn-send-radio" class="btn btn-terracotta elastic-btn">
+                  <iconify-icon icon="pixelarticons:send" class="btn-icon-sm"></iconify-icon>
+                  <span>PTT OVER</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Live Surveillance Monitor -->
+          <div class="guide-surveillance-unit notebook-sheet">
+            <div class="monitor-frame">
+              <div class="monitor-header">
+                <div class="monitor-title-wrap">
+                  <iconify-icon icon="pixelarticons:tv" class="monitor-icon"></iconify-icon>
+                  <span class="monitor-title">REMOTE CRT SURVEILLANCE FEED</span>
+                </div>
+                <span class="monitor-tag">30 FPS TELEMETRY SYNC</span>
+              </div>
+              <div class="canvas-wrapper" id="mini-canvas-wrapper">
+                <div class="crt-scanlines" aria-hidden="true"></div>
+              </div>
+              <div class="telemetry-bar">
+                <div class="telemetry-item">
+                  <span class="t-label">SURFACE:</span>
+                  <span class="t-val" id="mini-surface-label">Ice Surface</span>
+                </div>
+                <div class="telemetry-item">
+                  <span class="t-label">OPERATOR FORCE:</span>
+                  <span class="t-val highlight" id="mini-force-label">0.0 N</span>
+                </div>
+                <div class="telemetry-item">
+                  <span class="t-label">STATUS:</span>
+                  <span class="t-val" id="mini-status-label">Standby</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Guide Activity Log -->
+            <div class="radio-log-feed" id="guide-radio-log">
+              <div class="log-title">
+                <iconify-icon icon="pixelarticons:message" class="log-icon"></iconify-icon>
+                <span>FIELD AUDIO LOG:</span>
+              </div>
+              <div class="log-stream" id="guide-log-stream">
+                <div class="log-item system">Channel established. Direct your operator!</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ROLE 2: OPERATOR HUD -->
+      <div id="operator-hud" class="hud-role-panel hidden">
+        <div class="operator-layout">
+          
+          <!-- Top Telemetry & Radio Receiver Box -->
+          <div class="operator-radio-receiver-bar notebook-sheet">
+            <div class="receiver-badge-with-avatar">
+              <img src="assets/pixel/char_operator.png" alt="Operator" class="op-avatar-small">
+              <span class="receiver-badge">FIELD RADIO RECEIVER</span>
+            </div>
+            <div class="receiver-content">
+              <div class="speaker-cone-icon" aria-hidden="true">
+                <iconify-icon icon="pixelarticons:volume-2" class="receiver-speaker-icon"></iconify-icon>
+              </div>
+              <div class="receiver-msg-bubble">
+                <span class="radio-sender" id="operator-radio-sender">GUIDE:</span>
+                <span class="radio-text" id="operator-radio-text">Awaiting transmission from Guide... Listen to your partner!</span>
+              </div>
+            </div>
+            <!-- Quick Operator Acknowledgment -->
+            <div class="operator-quick-responses">
+              <button class="op-reply-btn elastic-btn" data-reply="Roger that!">"Roger that!"</button>
+              <button class="op-reply-btn elastic-btn" data-reply="Adjusting force now!">"Adjusting force!"</button>
+              <button class="op-reply-btn elastic-btn" data-reply="Ready to pull!">"Ready to pull!"</button>
+            </div>
+          </div>
+
+          <!-- Main Interactive Physics Canvas -->
+          <div class="operator-lab-stage notebook-sheet">
+            <div class="stage-header">
+              <div class="stage-info">
+                <span class="surface-badge" id="op-surface-name">
+                  <iconify-icon icon="pixelarticons:grid-3x3" class="badge-icon"></iconify-icon>
+                  <span>Surface: Ice</span>
+                </span>
+                <span class="friction-badge" id="op-friction-coeff">Friction Coeff (μ): 0.05</span>
+              </div>
+              <div class="dynamometer-readout">
+                <iconify-icon icon="pixelarticons:speed-medium" class="dyn-icon"></iconify-icon>
+                <span class="dyn-label">DIGITAL DYNAMOMETER:</span>
+                <span class="dyn-value" id="op-dyn-value">0.0 N</span>
+              </div>
+            </div>
+
+            <!-- Canvas Container -->
+            <div class="physics-canvas-container" id="physics-container">
+              <canvas id="physics-canvas" width="880" height="380"></canvas>
+            </div>
+
+            <!-- Operator Action Controls -->
+            <div class="stage-controls">
+              <div class="instruction-callout">
+                <iconify-icon icon="pixelarticons:info-box" class="callout-icon"></iconify-icon>
+                <span>Drag the <strong>Vector Arrow handle</strong> on the crate or adjust the precision dial below:</span>
+              </div>
+
+              <div class="force-slider-group">
+                <label for="op-force-range">
+                  <iconify-icon icon="pixelarticons:speed-medium" class="label-icon"></iconify-icon>
+                  <span>Precision Dynamometer Dial:</span>
+                </label>
+                <input type="range" id="op-force-range" min="0" max="45" step="0.5" value="0">
+                <span class="slider-val" id="op-slider-display">0.0 N</span>
+              </div>
+
+              <div class="action-buttons-group">
+                <button id="btn-apply-force" class="btn btn-terracotta btn-large elastic-btn">
+                  <iconify-icon icon="pixelarticons:arrow-right" class="btn-icon"></iconify-icon>
+                  <span>APPLY FORCE (KUVVETİ UYGULA)</span>
+                </button>
+                <button id="btn-reset-crate" class="btn btn-danger elastic-btn">
+                  <iconify-icon icon="pixelarticons:reload" class="btn-icon"></iconify-icon>
+                  <span>Reset Position</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ==================== FEEDBACK / LEVEL COMPLETION OVERLAY ==================== -->
+  <div id="feedback-modal" class="modal-overlay hidden">
+    <div class="modal-card notebook-sheet" id="modal-content-card">
+      <div class="modal-stamp" id="modal-stamp-badge">REPORT</div>
+      <h3 id="modal-title" class="modal-heading">LEVEL COMPLETED!</h3>
+      <div class="modal-icon-badge" id="modal-icon">
+      </div>
+      <div id="modal-stars-box" class="modal-stars-box hidden">
+      </div>
+      <p id="modal-message" class="modal-text">Mission report will appear here.</p>
+      
+      <div class="modal-stats" id="modal-stats-box">
+        <div class="stat-row">
+          <span>Applied Force:</span>
+          <strong id="stat-applied-force">0.0 N</strong>
+        </div>
+        <div class="stat-row guide-only-stat" id="stat-target-row">
+          <span>Target Force:</span>
+          <strong id="stat-target-force">0.0 N</strong>
+        </div>
+        <div class="stat-row">
+          <span>Time Taken:</span>
+          <strong id="stat-time-taken">0s</strong>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-modal-retry" class="btn btn-primary elastic-btn">
+          <iconify-icon icon="pixelarticons:reload" class="btn-icon-sm"></iconify-icon>
+          <span>Try Again (Yeniden Dene)</span>
+        </button>
+        <button id="btn-modal-next" class="btn btn-primary elastic-btn hidden">
+          <span>Next Level (Sonraki Seviye)</span>
+          <iconify-icon icon="pixelarticons:arrow-right" class="btn-icon-sm"></iconify-icon>
+        </button>
+        <button id="btn-modal-swap-roles" class="btn btn-secondary elastic-btn hidden">
+          <iconify-icon icon="pixelarticons:repeat" class="btn-icon-sm"></iconify-icon>
+          <span>Swap Roles (Rolleri Değiştir)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GAME COMPLETE OVERLAY ==================== -->
+  <div id="victory-modal" class="modal-overlay hidden">
+    <div class="modal-card notebook-sheet victory-card">
+      <div class="stamp-badge victory-stamp">MISSION ACCOMPLISHED</div>
+      <h2 class="modal-heading">Outstanding Teamwork!</h2>
+      <p class="modal-text">
+        You and your partner completed all CLIL Physics challenges! You mastered friction calculation, force vectors, and cross-discipline communication.
+      </p>
+      <div id="victory-stars-summary" class="victory-stars-summary">
+      </div>
+      <button id="btn-play-again" class="btn btn-primary elastic-btn">
+        <iconify-icon icon="pixelarticons:reload" class="btn-icon"></iconify-icon>
+        <span>Play Again (Tekrar Oyna)</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== RECONNECT OVERLAY ==================== -->
+  <div id="reconnect-overlay" class="modal-overlay reconnect-overlay hidden">
+    <div class="reconnect-card">
+      <div class="reconnect-antenna">
+        <span class="wave w1"></span>
+        <span class="wave w2"></span>
+        <span class="wave w3"></span>
+      </div>
+      <h3 class="reconnect-title">Reconnecting to partner...</h3>
+      <p id="reconnect-msg" class="reconnect-text">Hold your frequency. Room state preserved for 10 seconds.</p>
+      <div class="reconnect-progress-bar"><span id="reconnect-progress-fill"></span></div>
+    </div>
+  </div>
+
+  <!-- ==================== VOCABULARY NOTEBOOK OVERLAY ==================== -->
+  <div id="notebook-overlay" class="modal-overlay hidden">
+    <div class="modal-card notebook-sheet notebook-card">
+      <div class="tape-strip top-tape"></div>
+      <div class="stamp-badge">CLIL NOTEBOOK</div>
+      <h3 class="modal-heading">My Physics Vocabulary</h3>
+      <p class="section-desc">Every English term you have collected on missions. Click the speaker to hear the pronunciation.</p>
+      <div id="notebook-vocab-list" class="notebook-vocab-list">
+        <!-- Populated dynamically via app.js -->
+      </div>
+      <div class="modal-actions">
+        <button id="btn-close-notebook" class="btn btn-secondary elastic-btn">
+          <iconify-icon icon="pixelarticons:x" class="btn-icon-sm"></iconify-icon>
+          <span>Close Notebook</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ROLE SWAP TRANSITION OVERLAY ==================== -->
+  <div id="swap-overlay" class="modal-overlay swap-overlay hidden">
+    <div class="swap-card">
+      <div class="swap-arrows" aria-hidden="true">
+        <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="17 1 21 5 17 9"></polyline>
+          <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+          <polyline points="7 23 3 19 7 15"></polyline>
+          <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+        </svg>
+      </div>
+      <h2 class="swap-title">ROLES SWAPPED!</h2>
+      <p class="swap-role-line">You are now <span id="swap-new-role" class="swap-role-highlight">THE GUIDE</span></p>
+      <p id="swap-sub-text" class="swap-sub-text"></p>
+    </div>
+  </div>
+
+  <canvas id="effects-canvas" class="effects-layer" pointer-events="none"></canvas>
+
+  <script src="physics-eval.js"></script>
+  <script src="sfx.js"></script>
+  <script src="physics.js"></script>
+  <!-- app.js is injected by the loader in <head> once Socket.IO is available. -->
+</body>
+</html>
