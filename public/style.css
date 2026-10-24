@@ -3088,15 +3088,17 @@ iconify-icon {
 
 .quiz-option-btn {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
-  padding: 16px 18px;
+  padding: 16px 10px 12px;
   font-family: var(--font-mono);
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: 0.4px;
-  text-align: left;
+  text-align: center;
   color: var(--color-charcoal);
   background: var(--color-paper-card);
   border: 2px solid var(--color-charcoal);
@@ -3122,6 +3124,16 @@ iconify-icon {
   color: #FFF;
 }
 
+/* Pixel-art planet sprite scanned on top of its own name (space exam). */
+.quiz-option-art {
+  width: 76px;
+  height: 76px;
+  image-rendering: pixelated;
+  -ms-interpolation-mode: nearest-neighbor;
+  pointer-events: none;
+  user-select: none;
+}
+
 .quiz-option-icon {
   width: 18px;
   height: 18px;
@@ -3133,5 +3145,6 @@ iconify-icon {
 @media (max-width: 560px) {
   .quiz-options-grid { grid-template-columns: 1fr; gap: 10px; padding: 0 12px; }
   .quiz-instruction { margin: 0 12px; }
-  .quiz-option-btn { padding: 12px 14px; font-size: 0.95rem; }
+  .quiz-option-btn { padding: 12px 10px 10px; font-size: 0.95rem; }
+  .quiz-option-art { width: 64px; height: 64px; }
 }

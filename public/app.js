@@ -696,11 +696,18 @@ function bootGame() {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'quiz-option-btn elastic-btn';
-      btn.innerHTML = '<iconify-icon icon="pixelarticons:planet" class="quiz-option-icon"></iconify-icon>';
-      const name = document.createElement('span');
-      name.className = 'quiz-option-name';
-      name.textContent = option;
-      btn.appendChild(name);
+      // Each candidate gets its own pixel-art sprite with its name printed
+      // right underneath it (shared module), so planets can't be mixed up.
+      if (typeof window.PW_applyPlanetOption === 'function') {
+        // Shared module adds the sprite AND the label.
+        window.PW_applyPlanetOption(btn, option);
+      } else {
+        btn.innerHTML = '<iconify-icon icon="pixelarticons:planet" class="quiz-option-icon"></iconify-icon>';
+        const name = document.createElement('span');
+        name.className = 'quiz-option-name';
+        name.textContent = option;
+        btn.appendChild(name);
+      }
       btn.addEventListener('click', () => {
         if (state.quizLocked) return;
         state.quizLocked = true;
