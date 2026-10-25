@@ -101,6 +101,8 @@ function bootGame() {
     latencyBadge: document.getElementById('latency-badge'),
     reconnectOverlay: document.getElementById('reconnect-overlay'),
     reconnectMsg: document.getElementById('reconnect-msg'),
+    reconnectCloseBtn: document.getElementById('reconnect-close'),
+    guideMonitorFrame: document.getElementById('guide-monitor-frame'),
     createNameInput: document.getElementById('create-name-input'),
     btnCreateRoom: document.getElementById('btn-create-room'),
     joinCodeInput: document.getElementById('join-code-input'),
@@ -435,6 +437,15 @@ function bootGame() {
     if (state.reconnectTimeout) { clearTimeout(state.reconnectTimeout); state.reconnectTimeout = null; }
   }
 
+  // The X must never cancel the recovery logic: it only lifts the visual
+  // block. The disconnect fallback timer keeps running, so if the connection
+  // really returns the room replay still lands the player back in the mission.
+  if (el.reconnectCloseBtn) {
+    el.reconnectCloseBtn.addEventListener('click', () => {
+      if (el.reconnectOverlay) el.reconnectOverlay.classList.add('hidden');
+    });
+  }
+
   // ==================== AUDIO TOGGLE ====================
   el.audioToggleBtn.addEventListener('click', () => {
     state.audioEnabled = !state.audioEnabled;
@@ -660,14 +671,17 @@ function bootGame() {
     addGuideLogItem('system', `Channel open: Level ${level.level_number} instructions received.`);
     refreshIcons();
 
-    // On exam rounds the Guide must not stare at the (already solved) crate
-    // feed: swap the physics deck for a read-only view of the question so the
-    // screen matches the round the room is actually in.
+    // On exam rounds the Guide has no live footage to watch: hide the CRT
+    // monitor (a frozen previous-level feed with flickering scanlines looks
+    // broken) and keep the question in the radio panel where it belongs. The
+    // exam deck lives in the Operator's panel, so the Guide's side stays clean.
+    if (el.guideMonitorFrame) el.guideMonitorFrame.classList.toggle('hidden', level.level_type === 'quiz');
     if (level.level_type === 'quiz') {
-      renderQuizHUD(level, false);
+      el.opPhysicsStage.classList.add('hidden');
+      el.quizStage.classList.add('hidden');
       return;
     }
-    el.opPhysicsStage.classList.remove('hidden'); // exam rounds leave it hidden
+    el.opPhysicsStage.classList.remove('hidden');
     el.quizStage.classList.add('hidden');
   }
 
@@ -701,19 +715,12 @@ function bootGame() {
   // Levels 6-10 ask a planet question instead of a force run: the Guide holds
   // the English question, the Operator only sees the four candidates and sends
   // an answer, and the server judges it the same way it judges a force shot.
-  // interactive=false renders the deck read-only — used by the Guide after a
-  // role swap, who may watch the exam but must not answer it.
-  function renderQuizHUD(level, interactive) {
-    // A read-only render (post role swap) belongs to the Guide: their HUD with
-    // the radio question stays up; only the physics deck swaps for the exam.
-    if (interactive !== false) {
-      el.operatorHud.classList.remove('hidden');
-      el.guideHud.classList.add('hidden');
-    }
+  function renderQuizHUD(level) {
+    el.operatorHud.classList.remove('hidden');
+    el.guideHud.classList.add('hidden');
     el.opPhysicsStage.classList.add('hidden');
     el.quizStage.classList.remove('hidden');
 
-    const canAnswer = interactive !== false;
     const options = level.quiz_options || [];
     state.quizLocked = false;
     if (el.quizCount) el.quizCount.textContent = String(options.length);
@@ -735,18 +742,13 @@ function bootGame() {
         name.textContent = option;
         btn.appendChild(name);
       }
-      if (canAnswer) {
-        btn.addEventListener('click', () => {
-          if (state.quizLocked) return;
-          state.quizLocked = true;
-          btn.classList.add('selected');
-          sfx.playRogerBeep();
-          socket.emit('submit_answer', { answer: option });
-        });
-      } else {
-        btn.disabled = true;
-        btn.title = 'Watch the exam — the Operator answers it';
-      }
+      btn.addEventListener('click', () => {
+        if (state.quizLocked) return;
+        state.quizLocked = true;
+        btn.classList.add('selected');
+        sfx.playRogerBeep();
+        socket.emit('submit_answer', { answer: option });
+      });
       el.quizOptions.appendChild(btn);
     });
   }

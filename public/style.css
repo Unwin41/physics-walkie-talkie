@@ -2297,6 +2297,7 @@ body.notebook-theme {
 .reconnect-overlay { z-index: 1200; }
 
 .reconnect-card {
+  position: relative;
   background: var(--color-paper-card);
   border: 3px solid var(--color-charcoal);
   border-radius: 16px;
@@ -2306,6 +2307,32 @@ body.notebook-theme {
   max-width: 460px;
   animation: statusPillPop 0.4s var(--elastic-bounce);
 }
+
+/* X mark top-right: the overlay must never trap the page — a player whose
+ * connection hiccuped should be able to dismiss it and keep browsing. */
+.reconnect-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--color-charcoal);
+  background: var(--color-paper-card);
+  border: 2px solid var(--color-charcoal);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.reconnect-close:hover {
+  background: var(--color-terracotta);
+  color: #FFF;
+}
+
+.reconnect-close-icon { width: 18px; height: 18px; }
 
 .reconnect-title {
   font-family: var(--font-heading);

@@ -92,13 +92,13 @@ function levelPayload(levelIndex, role) {
     physics_concept: level.physics_concept
   };
 
-  // Space exam rounds (levels 6-10): the Guide reads the planet question and
-  // gets the candidate list too (so its read-only scan deck matches the
-  // Operator's), but the correct answer itself never leaves the server.
+  // Space exam rounds (levels 6-10): the Guide reads the planet question, the
+  // Operator only receives the four candidates — the answer stays on the server.
   if (levelType === 'quiz') {
-    base.quiz_options = level.quiz_data.options.slice();
     if (role === 'guide') {
       base.guide_data = level.guide_data;
+    } else {
+      base.quiz_options = level.quiz_data.options.slice();
     }
     return base;
   }

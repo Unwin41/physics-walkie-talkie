@@ -335,7 +335,7 @@
 
           <!-- Right: Live Surveillance Monitor -->
           <div class="guide-surveillance-unit notebook-sheet">
-            <div class="monitor-frame">
+            <div class="monitor-frame" id="guide-monitor-frame">
               <div class="monitor-header">
                 <div class="monitor-title-wrap">
                   <iconify-icon icon="pixelarticons:tv" class="monitor-icon"></iconify-icon>
@@ -550,6 +550,9 @@
   <!-- ==================== RECONNECT OVERLAY ==================== -->
   <div id="reconnect-overlay" class="modal-overlay reconnect-overlay hidden">
     <div class="reconnect-card">
+      <button id="reconnect-close" class="reconnect-close elastic-btn" title="Close message (Discard and continue)">
+        <iconify-icon icon="pixelarticons:x" class="reconnect-close-icon"></iconify-icon>
+      </button>
       <div class="reconnect-antenna">
         <span class="wave w1"></span>
         <span class="wave w2"></span>
