@@ -362,6 +362,30 @@
               </div>
             </div>
 
+              <!-- Sun & shadow rounds (11-13): the Guide sees the target pad on
+                   the CRT feed, reads the flag's distance/direction from the
+                   radio brief, and holds the only LOCK button. -->
+              <div id="guide-shadow-ops" class="hidden">
+                <div class="telemetry-bar guide-shadow-telemetry">
+                  <div class="telemetry-item">
+                    <span class="t-label">SUN:</span>
+                    <span class="t-val highlight" id="g-sun-angle">--</span>
+                  </div>
+                  <div class="telemetry-item">
+                    <span class="t-label">SHADOW:</span>
+                    <span class="t-val highlight shadow-inside" id="g-shadow-length">-- px</span>
+                  </div>
+                  <div class="telemetry-item">
+                    <span class="t-label">FLAG:</span>
+                    <span class="t-val shadow-inside" id="g-shadow-diff">AWAITING FEED</span>
+                  </div>
+                </div>
+                <button id="btn-guide-lock-sun" class="btn btn-terracotta btn-large elastic-btn guide-lock-btn" disabled>
+                  <iconify-icon icon="pixelarticons:check" class="btn-icon"></iconify-icon>
+                  <span>CONFIRM &amp; LOCK SUN (KİLİTLE)</span>
+                </button>
+              </div>
+
             <!-- Guide Activity Log -->
             <div class="radio-log-feed" id="guide-radio-log">
               <div class="log-title">
@@ -503,18 +527,16 @@
               <canvas id="shadow-canvas" width="880" height="380"></canvas>
             </div>
 
-            <!-- Operator Action Controls -->
+            <!-- Operator Action Controls. The LOCK button lives on the Guide's
+                 screen: the Operator only drags (the flag/pad is hidden) and
+                 waits for the Guide's spoken confirmation. -->
             <div class="stage-controls">
               <div class="instruction-callout">
                 <iconify-icon icon="pixelarticons:info-box" class="callout-icon"></iconify-icon>
-                <span>Drag the <strong>SUN</strong> anywhere in the sky: higher sun = shorter shadow, lower sun = longer shadow. The shadow always falls on the side <strong>away</strong> from the sun!</span>
+                <span>Drag the <strong>SUN</strong> anywhere in the sky: higher sun = shorter shadow, lower sun = longer shadow. The shadow always falls on the side <strong>away</strong> from the sun! You can't see the flag — <strong>your Guide</strong> has the target pad on their screen. Follow their radio orders, then they lock the sun in.</span>
               </div>
 
               <div class="action-buttons-group">
-                <button id="btn-lock-sun" class="btn btn-terracotta btn-large elastic-btn">
-                  <iconify-icon icon="pixelarticons:check" class="btn-icon"></iconify-icon>
-                  <span>LOCK IN SUN (GÜNEŞİ KİLİTLE)</span>
-                </button>
                 <button id="btn-reset-sun" class="btn btn-danger elastic-btn">
                   <iconify-icon icon="pixelarticons:reload" class="btn-icon"></iconify-icon>
                   <span>Reset Sun</span>

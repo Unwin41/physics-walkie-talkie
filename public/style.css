@@ -3093,6 +3093,18 @@ iconify-icon {
 .shadow-inside { color: var(--color-sage) !important; }
 .shadow-long { color: var(--color-terracotta) !important; }
 
+/* Guide's shadow handoff panel (co-op levels 11-13): the telemetry row picks
+   up .telemetry-bar styling; the CONFIRM & LOCK button is the Guide's only
+   verdict instrument — armed only once the Operator's packets stream. */
+.guide-shadow-ops .guide-lock-btn {
+  margin-top: 10px;
+  width: 100%;
+}
+.guide-lock-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 /* ==================== PHONE TITLE SIZE (MUST STAY LAST) ====================
    The theme block above re-declares .game-title with a single-class selector,
    so an identical selector in the responsive block lost the cascade and the

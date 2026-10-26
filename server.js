@@ -104,19 +104,21 @@ function levelPayload(levelIndex, role) {
     return base;
   }
 
-  // Sun & shadow rounds (levels 11-13): the Guide reads the order, the
-  // Operator only receives the stage geometry (everything it shows on canvas
-  // anyway) — the verdict stays on the server.
+  // Sun & shadow rounds (levels 11-13): the Operator drags the sun BLIND — no
+  // flag, no target band on their canvas — while the Guide holds the mission
+  // brief (which names the flag's distance and direction) plus the lock.
+  // Both seats still need the scene geometry: the Operator draws sun/pole/
+  // ruler, the Guide draws the real place the flag sits onto their CRT feed.
+  // The verdict stays on the server.
   if (levelType === 'shadow') {
     const sd = level.shadow_data;
+    base.pole_x = sd.pole_x;
+    base.pole_height = sd.pole_height;
+    base.distance = sd.distance;
+    base.target_width = sd.target_width;
+    base.unit = sd.unit || 'px';
     if (role === 'guide') {
       base.guide_data = level.guide_data;
-    } else {
-      base.pole_x = sd.pole_x;
-      base.pole_height = sd.pole_height;
-      base.distance = sd.distance;
-      base.target_width = sd.target_width;
-      base.unit = sd.unit || 'px';
     }
     return base;
   }
@@ -447,17 +449,20 @@ io.on('connection', (socket) => {
   // ---------- sun & shadow missions (levels 11-13) ----------
 
   /**
-   * The Operator locks in a sun position. Server-side the verdict runs through
-   * public/shadow-eval.js — the same module shadow.js animates with — exactly
-   * like submit_force runs through physics-eval.js, so what the player saw on
-   * screen is always what gets judged. Out-of-sky positions are clamped into
-   * the playable range before judging.
+   * The Guide — and only the Guide — confirms a shadow verdict. The Operator
+   * drags blind (no flag/pad on their canvas), the Guide watches the live CRT
+   * feed, reads the flag's distance from the mission brief and locks when the
+   * shadow touches it. The sun coordinates are the Operator's own last
+   * streamed shadow_update packet, so server and screens always agree.
+   * Server-side the verdict runs through public/shadow-eval.js — the same
+   * module shadow.js animates with — exactly like submit_force runs through
+   * physics-eval.js. Out-of-sky positions are clamped before judging.
    */
   socket.on('submit_sun', (data) => {
     const seat = seats.get(socket.id);
     const room = seat && rooms.get(seat.roomId);
     if (!room) return;
-    if (seat.role !== 'operator') return; // only the Operator moves the sun
+    if (seat.role !== 'guide') return; // Guide confirms, Operator just drags
 
     const level = LEVELS[room.levelIndex];
     if ((level.level_type || 'physics') !== 'shadow') return;
@@ -488,7 +493,9 @@ io.on('connection', (socket) => {
       playerSun: sun,
       sunElevation: Math.round(elevation * 10) / 10,
       shadowLength: Math.round(tip.length),
-      targetLength: sd.distance,
+      // NOTE: no target figures in the payload — the flag's position is the
+      // Guide's knowledge, and the Operator's client must not be able to
+      // decode it from a failed attempt's report.
       feedbackText: (level.feedback && level.feedback[outcome]) || level.feedback.success
     };
 

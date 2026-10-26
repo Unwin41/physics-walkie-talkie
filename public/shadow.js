@@ -50,7 +50,7 @@ function shadowMixColor(hexA, hexB, t) {
 }
 
 class ShadowSimulation {
-  constructor(canvasId, miniCanvasId = null) {
+  constructor(canvasId, miniCanvasId = null, opts = {}) {
     this.canvasId = canvasId;
     this.miniCanvasId = miniCanvasId;
     this.canvas = document.getElementById(canvasId);
@@ -58,6 +58,11 @@ class ShadowSimulation {
 
     this.miniCanvas = miniCanvasId ? document.getElementById(miniCanvasId) : null;
     this.miniCtx = this.miniCanvas ? this.miniCanvas.getContext('2d') : null;
+
+    // Blind Operator build (co-op): sun, pole, shadow and ruler still draw,
+    // but the target pad/flag does not — only the Guide (and solo mode) sees
+    // it, so finding it stays a spoken-coordinates job between the two seats.
+    this.showTarget = opts.showTarget !== false;
 
     if (window.ShadowEval) {
       const SE = window.ShadowEval;
@@ -348,7 +353,7 @@ class ShadowSimulation {
     ctx.fillRect(0, groundY, SHADOW_CANVAS_W, 3);
 
     this.drawRuler(ctx, view.poleX);
-    this.drawTargetPad(ctx, view);
+    if (this.showTarget) this.drawTargetPad(ctx, view);
     this.drawShadow(ctx, view);
     this.drawBeam(ctx, view);
     this.drawPole(ctx, view);
@@ -822,14 +827,14 @@ window.destroyShadowEngine = function () {
   }
 };
 
-window.createShadowEngine = function (isAuthority) {
+window.createShadowEngine = function (isAuthority, opts = {}) {
   if (window.__shadowEngine) {
     window.__shadowEngine.destroy();
     window.__shadowEngine = null;
   }
   window.addCanvas('shadow-canvas-container', 'shadow-canvas', SHADOW_CANVAS_W, SHADOW_CANVAS_H);
   window.addCanvas('mini-canvas-wrapper', 'mini-shadow-canvas', 600, 280);
-  const engine = new ShadowSimulation('shadow-canvas', 'mini-shadow-canvas');
+  const engine = new ShadowSimulation('shadow-canvas', 'mini-shadow-canvas', opts);
   engine.isAuthority = isAuthority !== false;
   window.__shadowEngine = engine;
   return engine;

@@ -8,11 +8,14 @@
 - **6–10. görevler uzay sınavıdır:** kasa yerine çoktan seçmeli gezegen soruları gelir
   ("en büyük gezegen hangisi?", "en sıcak gezegen?" gibi). Guide soruyu İngilizce okur,
   Operator dört gezegenden birini seçer; doğru cevap yıldız kazandırır.
-- **11–13. görevler gölge laboratuvarıdır:** Operator gökyüzünde Güneş'i sürükler;
-  dikili çubuğun (gnomon) gölge ucu bayrağa denk gelirse görev tamamlanır. Alçak
-  güneş uzun gölge, yüksek güneş kısa gölge yapar; gölge her zaman Güneş'in ters
-  tarafına düşer. Karar `public/shadow-eval.js` ile verilir; sunucu da aynı modülü
-  kullandığı için ekrandaki gölge ile "başarılı" kararı her zaman aynıdır.
+- **11–13. görevler gölge laboratuvarıdır (kooperatif 2 kimlikli Oyun):** Operator gökyüzünde
+  Güneş'i sürükler ama **hedef bayrağı göremez** — bayrak, target pad'i ve başarı rengi yalnızca
+  Guide'ın CRT ekranındadır. Guide telsiz brifinginden bayrağın mesafesini/doğrultusunu okur
+  ("the flag is 240 steps to the WEST"), canlı feed'de gölge ucunun kaç px kısa/uzun olduğunu
+  izler ve **tek kilitleme** butonuna o basar. Alçak güneş uzun gölge, yüksek güneş kısa gölge
+  yapar; gölge her zaman Güneş'in ters tarafına düşer. Karar `public/shadow-eval.js` ile
+  verilir; sunucu da aynı modülü kullandığı için ekrandaki gölge ile "başarılı" kararı her
+  zaman aynıdır. Solo modda her şey görünür ve kilitleme yereldir.
 
 ## Nasıl çalıştırılır
 

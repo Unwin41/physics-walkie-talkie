@@ -54,7 +54,9 @@ function bootGame() {
     quizLocked: false,
     // Sun & shadow missions: live feed of the Operator's sun position
     shadowEngine: null,
-    lastShadowZone: null
+    lastShadowZone: null,
+    // Latest Operator shadow_update packet (Guide's lock uses its raw coords)
+    lastShadowPacket: null
   };
 
   // socket.io hands us a new id after every reconnect, so keep the old one to
@@ -139,8 +141,16 @@ function bootGame() {
     shadowStage: document.getElementById('shadow-stage'),
     opSunAngle: document.getElementById('op-sun-angle'),
     opShadowLength: document.getElementById('op-shadow-length'),
+    // Element gone from the co-op markup: the Operator locks by radio now —
+    // kept guarded so the binding never crashes if solo-style markup returns.
     btnLockSun: document.getElementById('btn-lock-sun'),
     btnResetSun: document.getElementById('btn-reset-sun'),
+    // Shadow round handoff (levels 11-13): Guide-side live readouts + lock.
+    guideShadowOps: document.getElementById('guide-shadow-ops'),
+    btnGuideLockSun: document.getElementById('btn-guide-lock-sun'),
+    gSunAngle: document.getElementById('g-sun-angle'),
+    gShadowLength: document.getElementById('g-shadow-length'),
+    gShadowDiff: document.getElementById('g-shadow-diff'),
     modalStatsBox: document.getElementById('modal-stats-box'),
     opSurfaceName: document.getElementById('op-surface-name'),
     opFrictionCoeff: document.getElementById('op-friction-coeff'),
@@ -586,15 +596,18 @@ function bootGame() {
 
     // Rebuild the engine + canvases so no stale listeners/physics survive a level change
     sfx.stopFriction();
+    state.lastShadowPacket = null; // the Guide's lock must wait for fresh footage
     const authority = state.role === 'operator';
     const levelType = level.level_type || 'physics';
     if (levelType === 'shadow') {
-      // Sun missions share no state with the force engine: both players build
-      // the shadow engine — the Operator drags the sun, the Guide's CRT feed
-      // animates from the streamed shadow_update packets (both roles render).
+      // Sun missions share no state with the force engine. Both players build
+      // the shadow engine with asymmetric sight: the Operator drags BLIND
+      // (no flag/pad on canvas — they can't finish the mission alone), while
+      // the Guide's screen is the only one that draws the target pad and the
+      // Guide alone holds the lock button. Server still judges.
       if (state.physicsEngine) { state.physicsEngine.destroy(); state.physicsEngine = null; }
       window.destroyShadowEngine();
-      state.shadowEngine = window.createShadowEngine(authority);
+      state.shadowEngine = window.createShadowEngine(authority, { showTarget: !authority });
       state.shadowEngine.setLevelData(level);
       wireShadowEngine();
     } else {
@@ -662,25 +675,16 @@ function bootGame() {
     span.textContent = isShadow ? 'Reset Mission' : span.dataset.defaultLabel;
   }
 
-  // Live shadow HUD on the Operator's stage header (elevation + tip length),
-  // coloured by the zone: amber short / sage inside / terracotta long.
+  // Live shadow HUD on the Operator's stage header (elevation + tip length).
+  // Co-op figures stay NEUTRAL on purpose: no zone colouring, no "inside"
+  // snap cue — the flag, the pad and the success state are the Guide's
+  // knowledge, so a solo-minded Operator cannot finish a shadow mission that
+  // never tells them where the flag stands.
   function updateShadowReadouts() {
     const eng = state.shadowEngine;
     if (!eng) return;
-    const elevation = Math.round(eng.elevationDeg());
-    const length = Math.round(eng.shadowLength());
-    const zone = eng.zoneForSun();
-    [el.opSunAngle, el.opShadowLength].forEach((node) => {
-      if (!node) return;
-      node.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
-      node.classList.add(`shadow-${zone}`);
-    });
-    if (el.opSunAngle) el.opSunAngle.textContent = `${elevation}°`;
-    if (el.opShadowLength) el.opShadowLength.textContent = `${length} px`;
-    if (state.lastShadowZone !== zone) {
-      if (zone === 'inside') sfx.playTargetSnap();
-      state.lastShadowZone = zone;
-    }
+    if (el.opSunAngle) el.opSunAngle.textContent = `${Math.round(eng.elevationDeg())}°`;
+    if (el.opShadowLength) el.opShadowLength.textContent = `${Math.round(eng.shadowLength())} px`;
   }
 
   // Engine has already been built in level_start (both roles need one: the
@@ -702,8 +706,8 @@ function bootGame() {
     const presets = {
       increase: '"Move the sun higher!"',
       decrease: '"Move the sun lower!"',
-      pull_right: '"The sun must be on the other side!"',
-      ready: '"Lock the sun in now, over!"'
+      pull_right: '"Push the sun the other way!"',
+      ready: '"Hold it there — locking in now, over!"'
     };
     document.querySelectorAll('.radio-preset-btn').forEach((btn) => {
       if (!btn.dataset.defaultLabel) btn.dataset.defaultLabel = btn.textContent;
@@ -791,6 +795,30 @@ function bootGame() {
     // Shadow rounds DO stream footage (the Operator's sun drag), so the CRT
     // monitor stays on for them — the deck below is only force-specific.
     if (el.guideMonitorFrame) el.guideMonitorFrame.classList.toggle('hidden', lvlType === 'quiz');
+
+    // Guide's shadow panel: visible only for levels 11-13, disarmed until the
+    // first Operator packet streams in (no confirming a sun never seen).
+    if (el.guideShadowOps) el.guideShadowOps.classList.toggle('hidden', !isShadow);
+    if (isShadow) {
+      state.lastShadowPacket = null;
+      if (el.btnGuideLockSun) el.btnGuideLockSun.disabled = true;
+      if (el.gSunAngle) el.gSunAngle.textContent = '--';
+      if (el.gShadowLength) {
+        el.gShadowLength.textContent = '-- px';
+        el.gShadowLength.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
+        el.gShadowLength.classList.add('shadow-inside');
+      }
+      if (el.gShadowDiff) {
+        el.gShadowDiff.textContent = 'AWAITING FEED';
+        el.gShadowDiff.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
+        el.gShadowDiff.classList.add('shadow-inside');
+      }
+      addGuideLogItem('system', `Shadow feed live: only YOU see the flag. Read its distance to the Operator, over!`);
+    } else {
+      state.lastShadowPacket = null;
+      if (el.btnGuideLockSun) el.btnGuideLockSun.disabled = true;
+    }
+
     if (lvlType === 'quiz' || isShadow) {
       el.opPhysicsStage.classList.add('hidden');
       el.quizStage.classList.add('hidden');
@@ -886,15 +914,58 @@ function bootGame() {
   });
 
   // Shadow missions: the Operator's sun position streams into the Guide's CRT
-  // feed (the shadow engine LERPs toward the packet), and the telemetry bar
-  // tracks the sun elevation instead of a force dial.
+  // feed (the shadow engine LERPs toward the packet), the telemetry bar tracks
+  // the sun elevation instead of a force dial, and the Guide's shadow panel
+  // turns the raw packet into radio-ready words: how many px the tip is short
+  // or long of the flag, or ON THE PAD — plus the snap cue when it lands.
   socket.on('shadow_update', (telemetry) => {
     if (state.role !== 'guide' || !state.shadowEngine) return;
     state.shadowEngine.pushTelemetry(telemetry);
+
     const elevLabel = `${Math.round(telemetry.elevation)}°`;
     const statusLabel = telemetry.isDragging ? 'Moving Sun' : 'Ready';
     if (el.miniForceLabel.textContent !== elevLabel) el.miniForceLabel.textContent = elevLabel;
     if (el.miniStatusLabel.textContent !== statusLabel) el.miniStatusLabel.textContent = statusLabel;
+
+    // GUIDE-ONLY live meters. The Operator's payload says nothing about where
+    // the flag is; this panel is the Guide's portable know-all, fed by the
+    // streamed tip compared against the local (true) pad geometry.
+    state.lastShadowPacket = telemetry;
+    const eng = state.shadowEngine;
+    const tipX = telemetry.tipX != null ? telemetry.tipX : eng.shadowTipX();
+    const t = eng.state.target;
+    const leftEdge = t.x - t.width / 2;
+    const rightEdge = t.x + t.width / 2;
+
+    let diffText = 'ON THE PAD!';
+    let diffClass = 'shadow-inside';
+    if (tipX < leftEdge) {
+      diffText = `${Math.round(leftEdge - tipX)} PX SHORT`;
+      diffClass = 'shadow-short';
+    } else if (tipX > rightEdge) {
+      diffText = `${Math.round(tipX - rightEdge)} PX LONG`;
+      diffClass = 'shadow-long';
+    }
+
+    if (el.gShadowDiff) {
+      if (el.gShadowDiff.textContent !== diffText) el.gShadowDiff.textContent = diffText;
+      el.gShadowDiff.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
+      el.gShadowDiff.classList.add(diffClass);
+    }
+    if (el.gSunAngle) el.gSunAngle.textContent = elevLabel;
+    if (el.gShadowLength) {
+      const len = Math.round(Math.abs(tipX - eng.state.pole.x));
+      if (el.gShadowLength.textContent !== `${len} px`) el.gShadowLength.textContent = `${len} px`;
+    }
+
+    // Live footage is flowing: the Guide may confirm a lock.
+    if (el.btnGuideLockSun) el.btnGuideLockSun.disabled = false;
+
+    // Snap cue when the tip enters the pad — the Guide's "that's the spot".
+    if (state.lastShadowZone !== diffClass) {
+      if (diffClass === 'shadow-inside' && !telemetry.isDragging) sfx.playTargetSnap();
+      state.lastShadowZone = diffClass;
+    }
   });
 
   // ==================== SLIDER & CANVAS SYNC ====================
@@ -978,17 +1049,36 @@ function bootGame() {
     emitPartnerStatus('idle');
   });
 
-  // ==================== SHADOW OPERATOR CONTROLS ====================
+  // ==================== SHADOW CONTROLS ====================
   // Locking the sun is instant (no crate animation): the server judges with
   // shadow-eval.js and emits evaluation_result with mode 'shadow', which both
   // players show like a quiz report.
-  el.btnLockSun.addEventListener('click', () => {
+  //
+  // Co-op role split: the Operator's LOCK button no longer exists (their panel
+  // shows only Reset). The Guide confirms from their panel, using the raw
+  // coordinates of the Operator's last streamed packet — the exact sun the
+  // server clamps and judges, so screens and verdict cannot disagree.
+  if (el.btnLockSun) el.btnLockSun.addEventListener('click', () => {
     const eng = state.shadowEngine;
     if (!eng) return;
     sfx.playRogerBeep();
     emitPartnerStatus('simulating');
     socket.emit('submit_sun', { sunX: eng.state.sun.x, sunY: eng.state.sun.y });
   });
+
+  if (el.btnGuideLockSun) {
+    el.btnGuideLockSun.addEventListener('click', () => {
+      const packet = state.lastShadowPacket;
+      if (!packet) {
+        addGuideLogItem('system', 'No telemetry yet — ask the Operator to move the sun first, over!');
+        return;
+      }
+      sfx.playRogerBeep();
+      emitPartnerStatus('simulating');
+      addGuideLogItem('guide', 'Confirming the shadow line... locking the sun, over!');
+      socket.emit('submit_sun', { sunX: packet.sunX, sunY: packet.sunY });
+    });
+  }
 
   el.btnResetSun.addEventListener('click', () => {
     if (!state.shadowEngine) return;
@@ -1101,10 +1191,13 @@ function bootGame() {
     return { stamp: 'SHORT SHADOW', title: 'Shadow Too Short!', svg: svgTooLowStall };
   }
 
-  // Non-success shadow reports open with the numbers of the attempt, then the
-  // radio feedback — the modal is where the measurement becomes readable.
+  // Non-success shadow reports: the radio feedback stands on its own for the
+  // blind Operator (numbers would leak how far to travel next), while the
+  // Guide — who sees the flag and reads the brief — gets the measured figures
+  // to relay aloud over the radio.
   function buildShadowFeedback(evaluation) {
     if (evaluation.mode !== 'shadow') return evaluation.feedbackText;
+    if (state.role !== 'guide') return evaluation.feedbackText;
     const stats = `Sun at ${evaluation.sunElevation}°, shadow ${evaluation.shadowLength} px.`;
     return `${stats} ${evaluation.feedbackText || ''}`.trim();
   }
@@ -1118,7 +1211,8 @@ function bootGame() {
 
     if (isQuiz || isShadow) {
       // No force figures in a shadow/exam round: the feedback text is the
-      // report (shadow reports open with the measured sun/length numbers).
+      // report (for shadow rounds the measured numbers appear on the Guide's
+      // copy only — the blind Operator gets the plain radio feedback).
       el.modalStatsBox.classList.add('hidden');
       el.modalMessage.textContent = evalResult.outcome === 'success'
         ? [evalResult.feedbackText, evalResult.explanation].filter(Boolean).join(' ')
@@ -1236,6 +1330,7 @@ function bootGame() {
 
     state.levelSelectShown = true;   // skip the dashboard; jump straight into the level
     state.levelErrors = 0;
+    state.lastShadowPacket = null;
     sfx.stopFriction();
 
     // The partner's feedback modal belongs to the old role — close it, otherwise
@@ -1253,7 +1348,9 @@ function bootGame() {
     if (swapLevelType === 'shadow') {
       if (state.physicsEngine) { state.physicsEngine.destroy(); state.physicsEngine = null; }
       window.destroyShadowEngine();
-      state.shadowEngine = window.createShadowEngine(state.role === 'operator');
+      // Same asymmetric sight as level_start: the new Operator is blind, the
+      // new Guide sees the pad and holds the lock.
+      state.shadowEngine = window.createShadowEngine(state.role === 'operator', { showTarget: state.role !== 'operator' });
       state.shadowEngine.setLevelData(data.level);
       wireShadowEngine();
     } else {
