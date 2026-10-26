@@ -17,6 +17,17 @@
   verilir; sunucu da aynı modülü kullandığı için ekrandaki gölge ile "başarılı" kararı her
   zaman aynıdır. Solo modda her şey görünür ve kilitleme yereldir.
 
+## Görev atlayışı (test modu)
+
+Kampanyayı sıfırdan oynamadan herhangi bir göreve başlamak için:
+
+- **Tek kişilik mod:** `solo.html?level=13` URL'si doğrudan 13. görevi başlatır
+  (`?level=` 1–13 arası her numara çalışır; ilerleme kalıcı dosyaya da yazılır).
+  Arşiv ekranındaki **OPEN ALL MISSIONS · TEST** düğmesi de o oturumluk tüm görevleri açar.
+- **Çift kişilik mod:** `index.html?level=11` (oyunculardan herhangi birinde) odayı doğrudan
+  o göreve bağlar; görev arşiv ekranındaki **OPEN ALL MISSIONS · TEST** düğmesi tüm görevleri
+  oturumluk açar (sunucu `select_level { force: true }` bayrağını kabul eder).
+
 ## Nasıl çalıştırılır
 
 Node.js 18 veya üzeri gerekir (https://nodejs.org → LTS sürüm).

@@ -319,7 +319,10 @@ io.on('connection', (socket) => {
       socket.emit('select_level_error', { message: 'That mission frequency does not exist.' });
       return;
     }
-    if (requested > room.unlockedLevels) {
+    // Test override: the OPEN ALL button (and the ?level= jump) passes force so
+    // a demonstrator can enter any mission without replaying the campaign.
+    const force = !!(data && data.force);
+    if (!force && requested > room.unlockedLevels) {
       socket.emit('select_level_error', {
         message: `Level ${requested} is locked. Complete earlier missions first!`
       });

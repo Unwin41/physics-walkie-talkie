@@ -56,8 +56,21 @@ function bootGame() {
     shadowEngine: null,
     lastShadowZone: null,
     // Latest Operator shadow_update packet (Guide's lock uses its raw coords)
-    lastShadowPacket: null
+    lastShadowPacket: null,
+    // Test helpers: ?level=N jumps straight there after the room opens, the
+    // OPEN ALL button unlocks the whole campaign grid for this session.
+    startLevelOverride: null,
+    openAllLevels: false,
+    levelListData: null
   };
+
+  // Demo jump: index.html?level=N skips the dashboard and dials that mission
+  // as soon as the room is open. Range itself is final-checked server-side;
+  // a bad value just surfaces the normal select_level_error toast.
+  const urlLevel = parseInt(new URLSearchParams(window.location.search).get('level'), 10);
+  if (Number.isInteger(urlLevel) && urlLevel >= 1) {
+    state.startLevelOverride = urlLevel;
+  }
 
   // socket.io hands us a new id after every reconnect, so keep the old one to
   // claim our seat back. Without this the player is silently locked out.
@@ -183,7 +196,8 @@ function bootGame() {
     btnCloseNotebook: document.getElementById('btn-close-notebook'),
     swapOverlay: document.getElementById('swap-overlay'),
     levelSelectGrid: document.getElementById('level-select-grid'),
-    btnSkipLevelSelect: document.getElementById('btn-skip-level-select')
+    btnSkipLevelSelect: document.getElementById('btn-skip-level-select'),
+    btnOpenAllLevels: document.getElementById('btn-open-all-levels')
   };
 
   // ==================== VIEW MANAGEMENT ====================
@@ -342,11 +356,15 @@ function bootGame() {
   });
 
   // ==================== LEVEL SELECT DASHBOARD ====================
+  // The OPEN ALL button is a session-only test override: cards stay labelled
+  // but every frequency becomes dialable — the server accepts the force flag
+  // so a demonstrator can jump into level 11 without the campaign grind.
   function populateLevelGrid(data) {
     if (!el.levelSelectGrid) return;
+    state.levelListData = data;
     el.levelSelectGrid.innerHTML = '';
     (data.levels || []).forEach((lvl) => {
-      const unlocked = lvl.level_number <= data.unlockedLevels;
+      const unlocked = state.openAllLevels || lvl.level_number <= data.unlockedLevels;
       const stars = (data.levelStars && data.levelStars[lvl.level_number]) || 0;
       const card = document.createElement('button');
       card.className = `level-card elastic-btn ${unlocked ? 'unlocked' : 'locked'} ${lvl.level_number === state.currentLevelNumber ? 'current' : ''}`;
@@ -363,7 +381,7 @@ function bootGame() {
       `;
       if (unlocked) {
         card.addEventListener('click', () => {
-          socket.emit('select_level', { level_number: lvl.level_number });
+          socket.emit('select_level', { level_number: lvl.level_number, force: state.openAllLevels });
         });
       } else {
         card.addEventListener('click', () => showNotification(`Level ${lvl.level_number} is locked. Complete earlier missions first!`));
@@ -387,6 +405,17 @@ function bootGame() {
   socket.on('level_list_data', (data) => {
     populateLevelGrid(data);
   });
+
+  // Session-wide test override on the mission dashboard: repaint every card
+  // unlocked; the force flag keeps the server accepting the dial-ins.
+  if (el.btnOpenAllLevels) {
+    el.btnOpenAllLevels.addEventListener('click', () => {
+      state.openAllLevels = true;
+      if (state.levelListData) populateLevelGrid(state.levelListData); // repaint from the cached list
+      showNotification('TEST MODE: every mission frequency is open for this session.');
+      sfx.playRogerBeep();
+    });
+  }
 
   socket.on('select_level_error', (data) => {
     sfx.playErrorThud();
@@ -572,10 +601,18 @@ function bootGame() {
     renderProgressTracker(level.level_number, level.total_levels);
     // Show the mission dashboard once per room session before the first dispatch
     if (!state.levelSelectShown) {
+      state.levelSelectShown = true;
+      // ?level=N demo jump: skip the dashboard and dial straight into the
+      // requested frequency (the select_level force flag clears the lock).
+      if (state.startLevelOverride) {
+        const target = state.startLevelOverride;
+        state.startLevelOverride = null;
+        socket.emit('select_level', { level_number: target, force: true });
+        return;
+      }
       state.levelData = level;
       state.currentLevelNumber = level.level_number;
       state.totalLevels = level.total_levels;
-      state.levelSelectShown = true;
       requestLevelList();
       showView('level-select');
       return;

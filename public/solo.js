@@ -25,6 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
     btnOpenArchive: document.getElementById('btn-open-archive'),
     levelSelectGrid: document.getElementById('level-select-grid'),
     btnSkipLevelSelect: document.getElementById('btn-skip-level-select'),
+    btnOpenAllLevels: document.getElementById('btn-open-all-levels'),
     levelTag: document.getElementById('level-tag'),
     surfaceTag: document.getElementById('surface-tag'),
     displayLevelNumber: document.getElementById('display-level-number'),
@@ -101,7 +102,9 @@ document.addEventListener('DOMContentLoaded', () => {
     quizLocked: false,
     // Sun & shadow missions (levels 11-13)
     shadowEngine: null,
-    lastShadowZone: null
+    lastShadowZone: null,
+    // Test override: the OPEN ALL button unlocks the archive for this session
+    unlockAll: false
   };
 
   const sfx = new window.SoundFX(() => state.audioEnabled);
@@ -749,12 +752,14 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // ==================== MISSION ARCHIVE ====================
+  // The OPEN ALL button is a session-only test override: the archive paints
+  // every card unlocked so a demonstrator can walk into level 11 in one step.
   function populateLevelGrid() {
     if (!el.levelSelectGrid) return;
     el.levelSelectGrid.innerHTML = '';
     state.levels.forEach((level, index) => {
       const levelNumber = index + 1;
-      const unlocked = levelNumber <= state.unlocked;
+      const unlocked = state.unlockAll || levelNumber <= state.unlocked;
       const stars = state.stars[levelNumber] || 0;
       const card = document.createElement('button');
       const label = level.level_type === 'quiz'
@@ -829,6 +834,17 @@ document.addEventListener('DOMContentLoaded', () => {
     startMission(resumeIndex);
   });
 
+  // Session-wide test override on the archive — lasts until the page reloads,
+  // so earned campaigns keep their gates on normal visits.
+  if (el.btnOpenAllLevels) {
+    el.btnOpenAllLevels.addEventListener('click', () => {
+      state.unlockAll = true;
+      populateLevelGrid();
+      showNotification('TEST MODE: every mission is open for this session.');
+      sfx.playRogerBeep();
+    });
+  }
+
   // ==================== BOOT ====================
   // levels.json is the same catalog the co-op server reads, so both builds
   // always offer the same missions. A page opened from file:// cannot fetch(),
@@ -847,6 +863,19 @@ document.addEventListener('DOMContentLoaded', () => {
       loadProgress();
       state.index = Math.min(state.index, state.unlocked - 1);
       populateLevelGrid();
+
+      // Demo jump: solo.html?level=N unlocks the campaign up to N, persists
+      // it (progress only ever grows) and starts the mission right away —
+      // the fast lane for testing levels 11-13 without replaying 1-10.
+      const urlLevel = parseInt(new URLSearchParams(window.location.search).get('level'), 10);
+      if (Number.isInteger(urlLevel) && urlLevel >= 1 && urlLevel <= levels.length) {
+        if (urlLevel > state.unlocked) {
+          state.unlocked = urlLevel;
+          saveProgress();
+        }
+        state.cannon = new window.VectorEffectsCannon('effects-canvas');
+        startMission(urlLevel - 1);
+      }
     })
     .catch((err) => {
       console.error('[Solo] mission catalog failed to load:', err);
