@@ -26,6 +26,7 @@ const express = require('express');
 const { Server } = require('socket.io');
 
 const PhysicsEval = require('./public/physics-eval.js');
+const ShadowEval = require('./public/shadow-eval.js');
 const LEVELS = require('./public/levels.json');
 
 const PORT = process.env.PORT || 3000;
@@ -99,6 +100,23 @@ function levelPayload(levelIndex, role) {
       base.guide_data = level.guide_data;
     } else {
       base.quiz_options = level.quiz_data.options.slice();
+    }
+    return base;
+  }
+
+  // Sun & shadow rounds (levels 11-13): the Guide reads the order, the
+  // Operator only receives the stage geometry (everything it shows on canvas
+  // anyway) — the verdict stays on the server.
+  if (levelType === 'shadow') {
+    const sd = level.shadow_data;
+    if (role === 'guide') {
+      base.guide_data = level.guide_data;
+    } else {
+      base.pole_x = sd.pole_x;
+      base.pole_height = sd.pole_height;
+      base.distance = sd.distance;
+      base.target_width = sd.target_width;
+      base.unit = sd.unit || 'px';
     }
     return base;
   }
@@ -426,6 +444,57 @@ io.on('connection', (socket) => {
     io.to(room.id).emit('evaluation_result', evaluation);
   });
 
+  // ---------- sun & shadow missions (levels 11-13) ----------
+
+  /**
+   * The Operator locks in a sun position. Server-side the verdict runs through
+   * public/shadow-eval.js — the same module shadow.js animates with — exactly
+   * like submit_force runs through physics-eval.js, so what the player saw on
+   * screen is always what gets judged. Out-of-sky positions are clamped into
+   * the playable range before judging.
+   */
+  socket.on('submit_sun', (data) => {
+    const seat = seats.get(socket.id);
+    const room = seat && rooms.get(seat.roomId);
+    if (!room) return;
+    if (seat.role !== 'operator') return; // only the Operator moves the sun
+
+    const level = LEVELS[room.levelIndex];
+    if ((level.level_type || 'physics') !== 'shadow') return;
+    const sd = level.shadow_data;
+
+    const sun = ShadowEval.clampSun(data && data.sunX, data && data.sunY);
+    const targetX = sd.pole_x + sd.distance;
+    const outcome = ShadowEval.outcomeFor(
+      sun.x, sun.y,
+      sd.pole_x, sd.pole_height,
+      targetX, sd.target_width
+    );
+    const tip = ShadowEval.shadowTip(sun.x, sun.y, sd.pole_x, sd.pole_height);
+    const elevation = ShadowEval.elevationDeg(sun.x, sun.y, sd.pole_x);
+
+    if (outcome === 'success') {
+      room.unlockedLevels = Math.max(
+        room.unlockedLevels,
+        Math.min(TOTAL_LEVELS, room.levelIndex + 2)
+      );
+    }
+
+    const evaluation = {
+      level_id: level.level_id,
+      level_number: room.levelIndex + 1,
+      mode: 'shadow',
+      outcome,
+      playerSun: sun,
+      sunElevation: Math.round(elevation * 10) / 10,
+      shadowLength: Math.round(tip.length),
+      targetLength: sd.distance,
+      feedbackText: (level.feedback && level.feedback[outcome]) || level.feedback.success
+    };
+
+    io.to(room.id).emit('evaluation_result', evaluation);
+  });
+
   socket.on('report_stars', (data) => {
     const seat = seats.get(socket.id);
     const room = seat && rooms.get(seat.roomId);
@@ -490,6 +559,13 @@ io.on('connection', (socket) => {
     const seat = seats.get(socket.id);
     if (!seat) return;
     socket.to(seat.roomId).emit('physics_update', telemetry);
+  });
+
+  // Shadow missions stream the live sun position for the Guide's CRT feed.
+  socket.on('shadow_update', (telemetry) => {
+    const seat = seats.get(socket.id);
+    if (!seat) return;
+    socket.to(seat.roomId).emit('shadow_update', telemetry);
   });
 
   socket.on('state_request', () => {

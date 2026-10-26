@@ -51,7 +51,10 @@ function bootGame() {
     simStatusSent: false,
     notifyTimer: null,
     // Space exam rounds: one locked answer per attempt
-    quizLocked: false
+    quizLocked: false,
+    // Sun & shadow missions: live feed of the Operator's sun position
+    shadowEngine: null,
+    lastShadowZone: null
   };
 
   // socket.io hands us a new id after every reconnect, so keep the old one to
@@ -124,6 +127,7 @@ function bootGame() {
     guideBtnSendRadio: document.getElementById('guide-btn-send-radio'),
     miniSurfaceLabel: document.getElementById('mini-surface-label'),
     miniForceLabel: document.getElementById('mini-force-label'),
+    miniForceCaption: document.getElementById('mini-force-caption'),
     miniStatusLabel: document.getElementById('mini-status-label'),
     guideLogStream: document.getElementById('guide-log-stream'),
     operatorRadioSender: document.getElementById('operator-radio-sender'),
@@ -132,6 +136,11 @@ function bootGame() {
     quizStage: document.getElementById('quiz-stage'),
     quizOptions: document.getElementById('quiz-options'),
     quizCount: document.getElementById('quiz-count'),
+    shadowStage: document.getElementById('shadow-stage'),
+    opSunAngle: document.getElementById('op-sun-angle'),
+    opShadowLength: document.getElementById('op-shadow-length'),
+    btnLockSun: document.getElementById('btn-lock-sun'),
+    btnResetSun: document.getElementById('btn-reset-sun'),
     modalStatsBox: document.getElementById('modal-stats-box'),
     opSurfaceName: document.getElementById('op-surface-name'),
     opFrictionCoeff: document.getElementById('op-friction-coeff'),
@@ -269,7 +278,7 @@ function bootGame() {
   // ==================== PARTNER STATUS ====================
   // High-frequency statuses (force dragging) are coalesced so the room does not
   // get a broadcast on every input event; state changes go out immediately.
-  const THROTTLED_STATUSES = new Set(['adjusting_force']);
+  const THROTTLED_STATUSES = new Set(['adjusting_force', 'adjusting_sun']);
 
   function emitPartnerStatus(status, value) {
     const now = performance.now();
@@ -283,6 +292,7 @@ function bootGame() {
     const roleLabel = data.role === 'guide' ? 'Guide' : 'Operator';
     const statusMap = {
       'adjusting_force': `${roleLabel} is setting force...`,
+      'adjusting_sun': `${roleLabel} is moving the sun...`,
       'reading_prompt': `${roleLabel} is reading prompt...`,
       'idle': `${roleLabel} is ready`,
       'simulating': `${roleLabel} is simulating...`
@@ -332,7 +342,9 @@ function bootGame() {
       card.className = `level-card elastic-btn ${unlocked ? 'unlocked' : 'locked'} ${lvl.level_number === state.currentLevelNumber ? 'current' : ''}`;
       const label = lvl.level_type === 'quiz'
         ? 'SPACE EXAM'
-        : String(lvl.surface_type || '').toUpperCase();
+        : lvl.level_type === 'shadow'
+          ? 'SHADOW'
+          : String(lvl.surface_type || '').toUpperCase();
       card.innerHTML = `
         <span class="level-card-num">${lvl.level_number}</span>
         <span class="level-card-surface">${unlocked ? label : 'LOCKED'}</span>
@@ -575,13 +587,30 @@ function bootGame() {
     // Rebuild the engine + canvases so no stale listeners/physics survive a level change
     sfx.stopFriction();
     const authority = state.role === 'operator';
-    state.physicsEngine = window.createPhysicsEngine(authority);
-    wireEngineAudio();
+    const levelType = level.level_type || 'physics';
+    if (levelType === 'shadow') {
+      // Sun missions share no state with the force engine: both players build
+      // the shadow engine — the Operator drags the sun, the Guide's CRT feed
+      // animates from the streamed shadow_update packets (both roles render).
+      if (state.physicsEngine) { state.physicsEngine.destroy(); state.physicsEngine = null; }
+      window.destroyShadowEngine();
+      state.shadowEngine = window.createShadowEngine(authority);
+      state.shadowEngine.setLevelData(level);
+      wireShadowEngine();
+    } else {
+      window.destroyShadowEngine();
+      state.shadowEngine = null;
+      state.physicsEngine = window.createPhysicsEngine(authority);
+      wireEngineAudio();
+    }
+    setRestartButtonLabel(levelType === 'shadow');
     if (state.role === 'guide') renderGuideHUD(level);
     else if (state.role === 'operator') {
-      if (level.level_type === 'quiz') renderQuizHUD(level);
+      if (levelType === 'quiz') renderQuizHUD(level);
+      else if (levelType === 'shadow') renderShadowHUD(level);
       else renderOperatorHUD(level);
     }
+    applyGuideShadowPresets(levelType === 'shadow');
     refreshIcons();
 
     // Ask the Operator to replay telemetry into the freshly built feed.
@@ -606,6 +635,81 @@ function bootGame() {
         state.simStatusSent = false;
       }
     };
+  }
+
+  // ==================== SHADOW ENGINE & HUD ====================
+  // Mirror of wireEngineAudio: the Operator's sun drag streams a 30 FPS
+  // shadow_update packet (change-detected in the engine) plus a throttled
+  // partner status, while the local readouts re-render per packet.
+  function wireShadowEngine() {
+    if (!state.shadowEngine) return;
+    state.lastShadowZone = null;
+    state.shadowEngine.onShadowUpdate = (telemetry) => {
+      if (state.role === 'operator') {
+        socket.emit('shadow_update', telemetry);
+        if (telemetry.isDragging) emitPartnerStatus('adjusting_sun');
+      }
+      if (el.opSunAngle || el.opShadowLength) updateShadowReadouts();
+    };
+  }
+
+  // The top strip's reset button restarts the mission for every stage; for
+  // shadow rounds "Reset Crate" would read nonsense, so swap the label.
+  function setRestartButtonLabel(isShadow) {
+    const span = el.btnRestartLevel ? el.btnRestartLevel.querySelector('span') : null;
+    if (!span) return;
+    if (!span.dataset.defaultLabel) span.dataset.defaultLabel = span.textContent;
+    span.textContent = isShadow ? 'Reset Mission' : span.dataset.defaultLabel;
+  }
+
+  // Live shadow HUD on the Operator's stage header (elevation + tip length),
+  // coloured by the zone: amber short / sage inside / terracotta long.
+  function updateShadowReadouts() {
+    const eng = state.shadowEngine;
+    if (!eng) return;
+    const elevation = Math.round(eng.elevationDeg());
+    const length = Math.round(eng.shadowLength());
+    const zone = eng.zoneForSun();
+    [el.opSunAngle, el.opShadowLength].forEach((node) => {
+      if (!node) return;
+      node.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
+      node.classList.add(`shadow-${zone}`);
+    });
+    if (el.opSunAngle) el.opSunAngle.textContent = `${elevation}°`;
+    if (el.opShadowLength) el.opShadowLength.textContent = `${length} px`;
+    if (state.lastShadowZone !== zone) {
+      if (zone === 'inside') sfx.playTargetSnap();
+      state.lastShadowZone = zone;
+    }
+  }
+
+  // Engine has already been built in level_start (both roles need one: the
+  // Operator drags, the Guide animates the feed); this only swaps the HUD.
+  function renderShadowHUD(level) {
+    el.operatorHud.classList.remove('hidden');
+    el.guideHud.classList.add('hidden');
+    el.opPhysicsStage.classList.add('hidden');
+    el.quizStage.classList.add('hidden');
+    el.shadowStage.classList.remove('hidden');
+    setRestartButtonLabel(true);
+    state.lastShadowZone = null;
+    updateShadowReadouts();
+  }
+
+  // Guides keep force orders preset-deck; for shadow rounds the radio presets
+  // become sun orders so the quick transmit buttons stay useful.
+  function applyGuideShadowPresets(isShadow) {
+    const presets = {
+      increase: '"Move the sun higher!"',
+      decrease: '"Move the sun lower!"',
+      pull_right: '"The sun must be on the other side!"',
+      ready: '"Lock the sun in now, over!"'
+    };
+    document.querySelectorAll('.radio-preset-btn').forEach((btn) => {
+      if (!btn.dataset.defaultLabel) btn.dataset.defaultLabel = btn.textContent;
+      if (isShadow) btn.textContent = presets[btn.getAttribute('data-preset')] || btn.textContent;
+      else btn.textContent = btn.dataset.defaultLabel;
+    });
   }
 
   // ==================== GUIDE HUD ====================
@@ -643,28 +747,37 @@ function bootGame() {
       });
     }
 
-    // Sync the surveillance feed's night-vision palette with the real surface
-    if (state.physicsEngine && state.physicsEngine.state && state.physicsEngine.state.surface) {
-      state.physicsEngine.state.surface.type = level.surface_type || 'ice';
-      if (level.friction_coefficient != null) {
-        state.physicsEngine.state.surface.frictionCoeff = level.friction_coefficient;
+    const lvlType = level.level_type || 'physics';
+    const isShadow = lvlType === 'shadow';
+    if (!isShadow) {
+      // Sync the surveillance feed's night-vision palette with the real surface
+      if (state.physicsEngine && state.physicsEngine.state && state.physicsEngine.state.surface) {
+        state.physicsEngine.state.surface.type = level.surface_type || 'ice';
+        if (level.friction_coefficient != null) {
+          state.physicsEngine.state.surface.frictionCoeff = level.friction_coefficient;
+        }
+      }
+
+      // The stage header badges are shared markup driven by renderOperatorHUD,
+      // so the Guide's feed would show the previous level's surface forever.
+      // Physics rounds carry those fields in the payload; exam + shadow rounds
+      // hide the stage entirely, so they only need the deck swap below.
+      if (lvlType !== 'quiz' && level.surface_type) {
+        const sName = level.surface_type.charAt(0).toUpperCase() + level.surface_type.slice(1);
+        el.opSurfaceName.querySelector('span').textContent = `Surface: ${sName}`;
+        el.opFrictionCoeff.textContent = `Friction Coeff (μ): ${level.friction_coefficient.toFixed(2)}`;
       }
     }
 
-    // The stage header badges are shared markup driven by renderOperatorHUD,
-    // so the Guide's feed would show the previous level's surface forever.
-    // Physics rounds carry those fields in the payload; exam rounds hide the
-    // stage entirely, so they only need the deck swap below.
-    if (level.level_type !== 'quiz' && level.surface_type) {
-      const sName = level.surface_type.charAt(0).toUpperCase() + level.surface_type.slice(1);
-      el.opSurfaceName.querySelector('span').textContent = `Surface: ${sName}`;
-      el.opFrictionCoeff.textContent = `Friction Coeff (μ): ${level.friction_coefficient.toFixed(2)}`;
-    }
-
-    const sTitle = level.level_type === 'quiz' ? 'SPACE EXAM' : level.surface_type.toUpperCase() + ' SURFACE';
+    const sTitle = lvlType === 'quiz' ? 'SPACE EXAM' : isShadow ? 'SHADOW MISSION' : level.surface_type.toUpperCase() + ' SURFACE';
     el.miniSurfaceLabel.textContent = sTitle;
-    el.miniForceLabel.textContent = '0.0 N';
+    el.miniForceLabel.textContent = isShadow ? '--' : '0.0 N';
     el.miniStatusLabel.textContent = 'Standby';
+    if (el.miniForceCaption) {
+      // Shadow rounds stream the sun elevation under the force slot.
+      if (!el.miniForceCaption.dataset.defaultLabel) el.miniForceCaption.dataset.defaultLabel = el.miniForceCaption.textContent;
+      el.miniForceCaption.textContent = isShadow ? 'SUN ELEVATION:' : el.miniForceCaption.dataset.defaultLabel;
+    }
 
     if (el.btnOpenNotebook) el.btnOpenNotebook.classList.remove('hidden');
 
@@ -675,14 +788,18 @@ function bootGame() {
     // monitor (a frozen previous-level feed with flickering scanlines looks
     // broken) and keep the question in the radio panel where it belongs. The
     // exam deck lives in the Operator's panel, so the Guide's side stays clean.
-    if (el.guideMonitorFrame) el.guideMonitorFrame.classList.toggle('hidden', level.level_type === 'quiz');
-    if (level.level_type === 'quiz') {
+    // Shadow rounds DO stream footage (the Operator's sun drag), so the CRT
+    // monitor stays on for them — the deck below is only force-specific.
+    if (el.guideMonitorFrame) el.guideMonitorFrame.classList.toggle('hidden', lvlType === 'quiz');
+    if (lvlType === 'quiz' || isShadow) {
       el.opPhysicsStage.classList.add('hidden');
       el.quizStage.classList.add('hidden');
+      el.shadowStage.classList.add('hidden');
       return;
     }
     el.opPhysicsStage.classList.remove('hidden');
     el.quizStage.classList.add('hidden');
+    el.shadowStage.classList.add('hidden');
   }
 
   // ==================== OPERATOR HUD ====================
@@ -691,6 +808,7 @@ function bootGame() {
     el.guideHud.classList.add('hidden');
     el.opPhysicsStage.classList.remove('hidden');
     el.quizStage.classList.add('hidden');
+    el.shadowStage.classList.add('hidden');
 
     const sName = level.surface_type.charAt(0).toUpperCase() + level.surface_type.slice(1);
     el.opSurfaceName.querySelector('span').textContent = `Surface: ${sName}`;
@@ -720,6 +838,7 @@ function bootGame() {
     el.guideHud.classList.add('hidden');
     el.opPhysicsStage.classList.add('hidden');
     el.quizStage.classList.remove('hidden');
+    el.shadowStage.classList.add('hidden');
 
     const options = level.quiz_options || [];
     state.quizLocked = false;
@@ -763,6 +882,18 @@ function bootGame() {
     const forceLabel = `${telemetry.appliedForce.toFixed(1)} N`;
     const statusLabel = telemetry.isSimulating ? 'In Motion' : (telemetry.simFinished ? 'Stopped' : 'Ready');
     if (el.miniForceLabel.textContent !== forceLabel) el.miniForceLabel.textContent = forceLabel;
+    if (el.miniStatusLabel.textContent !== statusLabel) el.miniStatusLabel.textContent = statusLabel;
+  });
+
+  // Shadow missions: the Operator's sun position streams into the Guide's CRT
+  // feed (the shadow engine LERPs toward the packet), and the telemetry bar
+  // tracks the sun elevation instead of a force dial.
+  socket.on('shadow_update', (telemetry) => {
+    if (state.role !== 'guide' || !state.shadowEngine) return;
+    state.shadowEngine.pushTelemetry(telemetry);
+    const elevLabel = `${Math.round(telemetry.elevation)}°`;
+    const statusLabel = telemetry.isDragging ? 'Moving Sun' : 'Ready';
+    if (el.miniForceLabel.textContent !== elevLabel) el.miniForceLabel.textContent = elevLabel;
     if (el.miniStatusLabel.textContent !== statusLabel) el.miniStatusLabel.textContent = statusLabel;
   });
 
@@ -847,6 +978,31 @@ function bootGame() {
     emitPartnerStatus('idle');
   });
 
+  // ==================== SHADOW OPERATOR CONTROLS ====================
+  // Locking the sun is instant (no crate animation): the server judges with
+  // shadow-eval.js and emits evaluation_result with mode 'shadow', which both
+  // players show like a quiz report.
+  el.btnLockSun.addEventListener('click', () => {
+    const eng = state.shadowEngine;
+    if (!eng) return;
+    sfx.playRogerBeep();
+    emitPartnerStatus('simulating');
+    socket.emit('submit_sun', { sunX: eng.state.sun.x, sunY: eng.state.sun.y });
+  });
+
+  el.btnResetSun.addEventListener('click', () => {
+    if (!state.shadowEngine) return;
+    state.shadowEngine.resetSun();
+    state.lastShadowZone = null;
+    updateShadowReadouts();
+    emitPartnerStatus('idle');
+  });
+
+  window.addEventListener('shadowSunMove', (e) => {
+    if (!state.shadowEngine) return;
+    sfx.playSpringTension(300 + (260 - e.detail.sunY) * 4);
+  });
+
   el.btnRestartLevel.addEventListener('click', () => {
     socket.emit('restart_level');
   });
@@ -884,8 +1040,12 @@ function bootGame() {
       state.levelErrors++;
     }
 
-    // Exam rounds have no crate to animate: both players get the verdict now.
-    if (evaluation.mode === 'quiz') {
+    // Shadow + exam rounds have no crate to animate: both players get the
+    // verdict now. The Operator's sun keeps its verdict ring via applyOutcome.
+    if (evaluation.mode === 'quiz' || evaluation.mode === 'shadow') {
+      if (evaluation.mode === 'shadow' && state.role === 'operator' && state.shadowEngine) {
+        state.shadowEngine.applyOutcome(evaluation.outcome);
+      }
       showEvaluationModal(evaluation);
       return;
     }
@@ -929,19 +1089,40 @@ function bootGame() {
       <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
     </svg>`;
 
+  // Shadow verdict banner data: stamp text, heading and report icon per
+  // shadow-eval outcome (success never reaches here).
+  function shadowVerdictKind(outcome) {
+    if (outcome === 'too_long') {
+      return { stamp: 'LONG SHADOW', title: 'Shadow Too Long!', svg: svgTooHighCrash };
+    }
+    if (outcome === 'wrong_side') {
+      return { stamp: 'WRONG SIDE', title: 'Wrong Direction!', svg: svgTooLowStall };
+    }
+    return { stamp: 'SHORT SHADOW', title: 'Shadow Too Short!', svg: svgTooLowStall };
+  }
+
+  // Non-success shadow reports open with the numbers of the attempt, then the
+  // radio feedback — the modal is where the measurement becomes readable.
+  function buildShadowFeedback(evaluation) {
+    if (evaluation.mode !== 'shadow') return evaluation.feedbackText;
+    const stats = `Sun at ${evaluation.sunElevation}°, shadow ${evaluation.shadowLength} px.`;
+    return `${stats} ${evaluation.feedbackText || ''}`.trim();
+  }
+
   // ==================== EVALUATION MODAL ====================
   function showEvaluationModal(evalResult) {
     const isQuiz = evalResult.mode === 'quiz';
+    const isShadow = evalResult.mode === 'shadow';
     const timerResult = stopMissionTimer();
     el.statTimeTaken.textContent = timerResult.formatted;
 
-    if (isQuiz) {
-      // No force figures in an exam round. The explanation only follows a
-      // correct answer so a retry still has to reason.
+    if (isQuiz || isShadow) {
+      // No force figures in a shadow/exam round: the feedback text is the
+      // report (shadow reports open with the measured sun/length numbers).
       el.modalStatsBox.classList.add('hidden');
       el.modalMessage.textContent = evalResult.outcome === 'success'
         ? [evalResult.feedbackText, evalResult.explanation].filter(Boolean).join(' ')
-        : evalResult.feedbackText;
+        : buildShadowFeedback(evalResult);
     } else {
       el.modalStatsBox.classList.remove('hidden');
       el.statAppliedForce.textContent = `${evalResult.appliedForce.toFixed(1)} N`;
@@ -985,6 +1166,19 @@ function bootGame() {
       el.modalStampBadge.textContent = 'WRONG PLANET';
       el.modalTitle.textContent = 'Wrong Answer!';
       el.modalIcon.innerHTML = svgTooHighCrash;
+      el.btnModalRetry.classList.remove('hidden');
+      el.btnModalNext.classList.add('hidden');
+      if (el.btnModalSwapRoles) el.btnModalSwapRoles.classList.add('hidden');
+    } else if (isShadow) {
+      // Shadow verdict banners reuse the force report icons — the stamp +
+      // title carry the shadow wording ("did not reach" vs "overshoot").
+      const kind = shadowVerdictKind(evalResult.outcome);
+      sfx.playErrorThud();
+      if (el.modalStarsBox) el.modalStarsBox.classList.add('hidden');
+      el.modalContentCard.className = 'modal-card notebook-sheet';
+      el.modalStampBadge.textContent = kind.stamp;
+      el.modalTitle.textContent = kind.title;
+      el.modalIcon.innerHTML = kind.svg;
       el.btnModalRetry.classList.remove('hidden');
       el.btnModalNext.classList.add('hidden');
       if (el.btnModalSwapRoles) el.btnModalSwapRoles.classList.add('hidden');
@@ -1055,20 +1249,35 @@ function bootGame() {
 
     // The old engine keeps its previous authority flag, so the player who just
     // became Operator would not be able to grab the vector handle at all.
-    state.physicsEngine = window.createPhysicsEngine(state.role === 'operator');
-    wireEngineAudio();
+    const swapLevelType = data.level ? (data.level.level_type || 'physics') : 'physics';
+    if (swapLevelType === 'shadow') {
+      if (state.physicsEngine) { state.physicsEngine.destroy(); state.physicsEngine = null; }
+      window.destroyShadowEngine();
+      state.shadowEngine = window.createShadowEngine(state.role === 'operator');
+      state.shadowEngine.setLevelData(data.level);
+      wireShadowEngine();
+    } else {
+      window.destroyShadowEngine();
+      state.shadowEngine = null;
+      state.physicsEngine = window.createPhysicsEngine(state.role === 'operator');
+      wireEngineAudio();
+    }
+    setRestartButtonLabel(swapLevelType === 'shadow');
 
     if (data.level) {
       state.levelData = data.level;
       state.currentLevelNumber = data.level.level_number;
       if (state.role === 'guide') renderGuideHUD(data.level);
-      else if (data.level.level_type === 'quiz') {
+      else if (swapLevelType === 'quiz') {
         // Quiz payloads carry no physics fields — routing them through
         // renderOperatorHUD would crash on surface_type and leave the new
         // Operator staring at the previous round's stage forever.
         renderQuizHUD(data.level);
+      } else if (swapLevelType === 'shadow') {
+        renderShadowHUD(data.level);
       } else renderOperatorHUD(data.level);
     }
+    applyGuideShadowPresets(swapLevelType === 'shadow');
     refreshIcons();
 
     if (state.role === 'guide') socket.emit('state_request');

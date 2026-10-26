@@ -8,6 +8,11 @@
 - **6–10. görevler uzay sınavıdır:** kasa yerine çoktan seçmeli gezegen soruları gelir
   ("en büyük gezegen hangisi?", "en sıcak gezegen?" gibi). Guide soruyu İngilizce okur,
   Operator dört gezegenden birini seçer; doğru cevap yıldız kazandırır.
+- **11–13. görevler gölge laboratuvarıdır:** Operator gökyüzünde Güneş'i sürükler;
+  dikili çubuğun (gnomon) gölge ucu bayrağa denk gelirse görev tamamlanır. Alçak
+  güneş uzun gölge, yüksek güneş kısa gölge yapar; gölge her zaman Güneş'in ters
+  tarafına düşer. Karar `public/shadow-eval.js` ile verilir; sunucu da aynı modülü
+  kullandığı için ekrandaki gölge ile "başarılı" kararı her zaman aynıdır.
 
 ## Nasıl çalıştırılır
 
@@ -45,7 +50,9 @@ project/
     ├── solo.html / solo.js# tek kişilik çevrimdışı mod
     ├── physics.js         # kasa fiziği, canvas, telemetri
     ├── physics-eval.js    # iniş hesabı (tarayıcı ve sunucu aynı modülü kullanır)
-    ├── levels.json        # 10 görev: 1–5 kuvvet/sürtünme, 6–10 gezegen sınavı
+    ├── shadow.js          # gölge görevleri (11-13): Güneş sürükleme motoru
+    ├── shadow-eval.js     # gölge kararı (tarayıcı ve sunucu aynı modülü kullanır)
+    ├── levels.json        # 13 görev: 1-5 kuvvet/sürtünme, 6-10 gezegen sınavı, 11-13 gölge
     ├── sfx.js             # WebAudio ses efektleri
     ├── icons.js           # gömülü Pixelarticons ikonları
     ├── style.css          # defter / telsiz teması

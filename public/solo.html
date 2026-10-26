@@ -301,6 +301,48 @@
           <div id="quiz-options" class="quiz-options-grid"></div>
         </div>
 
+        <!-- Sun & Shadow stage: levels 11-13 drag the sun and judge the shadow -->
+        <div id="shadow-stage" class="operator-lab-stage notebook-sheet shadow-stage hidden">
+          <div class="stage-header">
+            <div class="stage-info">
+              <span class="surface-badge">
+                <iconify-icon icon="pixelarticons:sun" class="badge-icon"></iconify-icon>
+                <span>SUN &amp; SHADOW LAB</span>
+              </span>
+              <span class="friction-badge">LIGHT TRAVELS IN STRAIGHT LINES</span>
+            </div>
+            <div class="dynamometer-readout">
+              <iconify-icon icon="pixelarticons:speed-medium" class="dyn-icon"></iconify-icon>
+              <span class="dyn-label">SUN:</span>
+              <span class="dyn-value" id="op-sun-angle">--</span>
+              <span class="dyn-label">SHADOW:</span>
+              <span class="dyn-value" id="op-shadow-length">-- px</span>
+            </div>
+          </div>
+
+          <div class="physics-canvas-container" id="shadow-canvas-container">
+            <canvas id="shadow-canvas" width="880" height="380"></canvas>
+          </div>
+
+          <div class="stage-controls">
+            <div class="instruction-callout">
+              <iconify-icon icon="pixelarticons:info-box" class="callout-icon"></iconify-icon>
+              <span>Drag the <strong>SUN</strong> anywhere in the sky: higher sun = shorter shadow, lower sun = longer shadow. The shadow always falls on the side <strong>away</strong> from the sun!</span>
+            </div>
+
+            <div class="action-buttons-group">
+              <button id="btn-lock-sun" class="btn btn-terracotta btn-large elastic-btn">
+                <iconify-icon icon="pixelarticons:check" class="btn-icon"></iconify-icon>
+                <span>LOCK IN SUN (GÜNEŞİ KİLİTLE)</span>
+              </button>
+              <button id="btn-reset-sun" class="btn btn-danger elastic-btn">
+                <iconify-icon icon="pixelarticons:reload" class="btn-icon"></iconify-icon>
+                <span>Reset Sun</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- CLIL Field Notes (hints + vocabulary) -->
         <div id="clil-panel" class="clil-intel-section notebook-sheet solo-clil-panel hidden">
           <div class="clil-tab-title">
@@ -390,8 +432,10 @@
   <canvas id="effects-canvas" class="effects-layer" pointer-events="none"></canvas>
 
   <script src="physics-eval.js"></script>
+  <script src="shadow-eval.js"></script>
   <script src="sfx.js"></script>
   <script src="physics.js"></script>
+  <script src="shadow.js"></script>
   <script src="planets.js"></script>
   <script src="solo.js"></script>
 </body>

@@ -48,6 +48,11 @@ document.addEventListener('DOMContentLoaded', () => {
     quizStage: document.getElementById('quiz-stage'),
     quizOptions: document.getElementById('quiz-options'),
     quizCount: document.getElementById('quiz-count'),
+    shadowStage: document.getElementById('shadow-stage'),
+    opSunAngle: document.getElementById('op-sun-angle'),
+    opShadowLength: document.getElementById('op-shadow-length'),
+    btnLockSun: document.getElementById('btn-lock-sun'),
+    btnResetSun: document.getElementById('btn-reset-sun'),
     modalStatsBox: document.getElementById('modal-stats-box'),
     opSurfaceName: document.getElementById('op-surface-name'),
     opFrictionCoeff: document.getElementById('op-friction-coeff'),
@@ -93,7 +98,10 @@ document.addEventListener('DOMContentLoaded', () => {
     lastDynWhole: 0,
     onSimulationComplete: null,
     running: false,
-    quizLocked: false
+    quizLocked: false,
+    // Sun & shadow missions (levels 11-13)
+    shadowEngine: null,
+    lastShadowZone: null
   };
 
   const sfx = new window.SoundFX(() => state.audioEnabled);
@@ -221,6 +229,37 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // The top strip's reset button restarts the mission for every stage; for
+  // shadow rounds "Reset Crate" would read nonsense, so swap the label.
+  function setRestartButtonLabel(isShadow) {
+    const span = el.btnRestartLevel ? el.btnRestartLevel.querySelector('span') : null;
+    if (!span) return;
+    if (!span.dataset.defaultLabel) span.dataset.defaultLabel = span.textContent;
+    span.textContent = isShadow ? 'Reset Mission' : span.dataset.defaultLabel;
+  }
+
+  // Live shadow HUD: sun elevation in degrees + shadow length in px, coloured
+  // by the zone the shadow tip would land in (amber short / sage inside /
+  // terracotta long). The snap cue fires only on entering the target band.
+  function updateShadowReadouts() {
+    const eng = state.shadowEngine;
+    if (!eng) return;
+    const elevation = Math.round(eng.elevationDeg());
+    const length = Math.round(eng.shadowLength());
+    const zone = eng.zoneForSun();
+    [el.opSunAngle, el.opShadowLength].forEach((node) => {
+      if (!node) return;
+      node.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
+      node.classList.add(`shadow-${zone}`);
+    });
+    if (el.opSunAngle) el.opSunAngle.textContent = `${elevation}°`;
+    if (el.opShadowLength) el.opShadowLength.textContent = `${length} px`;
+    if (state.lastShadowZone !== zone) {
+      if (zone === 'inside') sfx.playTargetSnap();
+      state.lastShadowZone = zone;
+    }
+  }
+
   // The zone colour comes from where the crate will actually STOP
   // (physics-eval.js), so a green dial is always a real success.
   function applyForceZoneUI(force) {
@@ -252,21 +291,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const total = state.levels.length;
     const levelNumber = index + 1;
-    const isQuiz = level.level_type === 'quiz';
-    const data = level.operator_data || {};
+    const levelType = level.level_type || 'physics';
+    const isQuiz = levelType === 'quiz';
+    const isShadow = levelType === 'shadow';
+    const data = level.shadow_data || level.operator_data || {};
 
     el.levelCounterDisplay.textContent = `Level ${levelNumber} of ${total}`;
     el.levelConceptDisplay.textContent = level.physics_concept;
     renderProgressTracker(levelNumber, total);
     el.displayLevelNumber.textContent = String(levelNumber);
-    el.displaySurfaceName.textContent = isQuiz ? 'SPACE EXAM' : String(data.surface_type || '').toUpperCase();
+    el.displaySurfaceName.textContent = isQuiz ? 'SPACE EXAM' : isShadow ? 'SHADOW LAB' : String(data.surface_type || '').toUpperCase();
     el.levelTag.classList.remove('hidden');
     el.surfaceTag.classList.remove('hidden');
     el.btnOpenNotebook.classList.remove('hidden');
+    setRestartButtonLabel(isShadow);
 
-    // Levels 6-10 are planet quizzes: no crate, no dial, just the answer deck.
-    el.opPhysicsStage.classList.toggle('hidden', isQuiz);
+    // Levels with their own stage swap the physics deck out for their own:
+    // 6-10 are planet quizzes (answer deck), 11-13 are sun & shadow rounds.
+    el.opPhysicsStage.classList.toggle('hidden', isQuiz || isShadow);
     el.quizStage.classList.toggle('hidden', !isQuiz);
+    el.shadowStage.classList.toggle('hidden', !isShadow);
 
     sfx.stopFriction();
     if (isQuiz) {
@@ -274,8 +318,26 @@ document.addEventListener('DOMContentLoaded', () => {
         state.engine.destroy();
         state.engine = null;
       }
+      window.destroyShadowEngine();
+      state.shadowEngine = null;
       renderQuizStage(level);
+    } else if (isShadow) {
+      if (state.engine) {
+        state.engine.destroy();
+        state.engine = null;
+      }
+      // Fresh shadow engine + canvas so no stale sun or listeners survive.
+      state.lastShadowZone = null;
+      state.shadowEngine = window.createShadowEngine(true);
+      state.shadowEngine.setLevelData(data);
+      // Readouts + live zone colouring through the engine's 30 FPS packets.
+      state.shadowEngine.onShadowUpdate = () => updateShadowReadouts();
+      updateShadowReadouts();
     } else {
+      window.destroyShadowEngine();
+      state.shadowEngine = null;
+      state.lastShadowZone = null;
+
       const surfaceName = data.surface_type.charAt(0).toUpperCase() + data.surface_type.slice(1);
       el.opSurfaceName.querySelector('span').textContent = `Surface: ${surfaceName}`;
       el.opFrictionCoeff.textContent = `Friction Coeff (μ): ${data.friction_coefficient.toFixed(2)}`;
@@ -457,6 +519,51 @@ document.addEventListener('DOMContentLoaded', () => {
     applyForceZoneUI(0);
   });
 
+  // ==================== SHADOW MISSION INPUT ====================
+  // The verdict is instant (no crate to animate): evaluate the locked sun with
+  // shadow-eval.js — the exact module the co-op server uses — and jump to the
+  // modal, exactly like a quiz round.
+  el.btnLockSun.addEventListener('click', () => {
+    const eng = state.shadowEngine;
+    if (!eng || !state.running) return;
+    const level = state.levels[state.index];
+    if (!level || level.level_type !== 'shadow') return;
+
+    const data = level.shadow_data;
+    const targetX = data.pole_x + data.distance;
+    const outcome = window.ShadowEval.outcomeFor(
+      eng.state.sun.x, eng.state.sun.y,
+      data.pole_x, data.pole_height,
+      targetX, data.target_width
+    );
+    if (outcome !== 'success') state.errors++;
+
+    sfx.playRogerBeep();
+    eng.applyOutcome(outcome);
+    showEvaluationModal({
+      mode: 'shadow',
+      outcome,
+      sunElevation: Math.round(eng.elevationDeg() * 10) / 10,
+      shadowLength: Math.round(eng.shadowLength()),
+      targetLength: data.distance,
+      feedbackText: level.feedback[outcome] || level.feedback.success,
+      level_id: level.level_id
+    });
+  });
+
+  el.btnResetSun.addEventListener('click', () => {
+    if (!state.shadowEngine) return;
+    state.shadowEngine.resetSun();
+    state.lastShadowZone = null;
+    updateShadowReadouts();
+  });
+
+  // Drag feedback sound while the sun moves (frequency tracks elevation).
+  window.addEventListener('shadowSunMove', (e) => {
+    if (!state.shadowEngine) return;
+    sfx.playSpringTension(300 + (260 - e.detail.sunY) * 4);
+  });
+
   // Same mission, fresh timer — mirrors the co-op "Try Again" button.
   el.btnRestartLevel.addEventListener('click', () => {
     sfx.stopFriction();
@@ -491,18 +598,38 @@ document.addEventListener('DOMContentLoaded', () => {
       <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
     </svg>`;
 
+  // Shadow verdict banner data: stamp text, heading and report icon per
+  // shadow-eval outcome (success never reaches here). The "did not reach"
+  // icon is the blocked circle, "overshot" gets the crash triangle.
+  function shadowVerdictKind(outcome) {
+    if (outcome === 'too_long') {
+      return { stamp: 'LONG SHADOW', title: 'Shadow Too Long!', svg: svgTooHighCrash };
+    }
+    if (outcome === 'wrong_side') {
+      return { stamp: 'WRONG SIDE', title: 'Wrong Direction!', svg: svgTooLowStall };
+    }
+    return { stamp: 'SHORT SHADOW', title: 'Shadow Too Short!', svg: svgTooLowStall };
+  }
+
+  // Non-success shadow reports open with the numbers of the attempt, then the
+  // radio feedback — the modal is where the measurement becomes readable.
+  function buildShadowFeedback(evaluation) {
+    if (evaluation.mode !== 'shadow') return evaluation.feedbackText;
+    const stats = `Sun at ${evaluation.sunElevation}°, shadow ${evaluation.shadowLength} px.`;
+    return `${stats} ${evaluation.feedbackText || ''}`.trim();
+  }
+
   function showEvaluationModal(evaluation) {
     const isQuiz = evaluation.mode === 'quiz';
+    const isShadow = evaluation.mode === 'shadow';
     const timerResult = stopMissionTimer();
     el.statTimeTaken.textContent = timerResult.formatted;
-    if (isQuiz) {
-      // No force figures in an exam round: the answer is the report. The
-      // explanation only appears once the answer is right, so a retry after a
-      // miss still has to reason instead of copying the solution.
+    if (isQuiz || isShadow) {
+      // No force figures in these rounds: the feedback text is the report.
       el.modalStatsBox.classList.add('hidden');
       el.modalMessage.textContent = evaluation.outcome === 'success'
         ? [evaluation.feedbackText, evaluation.explanation].filter(Boolean).join(' ')
-        : evaluation.feedbackText;
+        : buildShadowFeedback(evaluation);
     } else {
       el.modalStatsBox.classList.remove('hidden');
       el.statAppliedForce.textContent = `${evaluation.appliedForce.toFixed(1)} N`;
@@ -544,6 +671,18 @@ document.addEventListener('DOMContentLoaded', () => {
       el.modalStampBadge.textContent = 'WRONG PLANET';
       el.modalTitle.textContent = 'Wrong Answer!';
       el.modalIcon.innerHTML = svgTooHighCrash;
+      el.btnModalRetry.classList.remove('hidden');
+      el.btnModalNext.classList.add('hidden');
+    } else if (isShadow) {
+      // Shadow verdicts reuse the force report icons (blocked circle = did not
+      // reach, crash = overshot) — the stamp + title carry the shadow wording.
+      const kind = shadowVerdictKind(evaluation.outcome);
+      sfx.playErrorThud();
+      el.modalStarsBox.classList.add('hidden');
+      el.modalContentCard.className = 'modal-card notebook-sheet';
+      el.modalStampBadge.textContent = kind.stamp;
+      el.modalTitle.textContent = kind.title;
+      el.modalIcon.innerHTML = kind.svg;
       el.btnModalRetry.classList.remove('hidden');
       el.btnModalNext.classList.add('hidden');
     } else if (evaluation.outcome === 'too_high') {
@@ -620,7 +759,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const card = document.createElement('button');
       const label = level.level_type === 'quiz'
         ? 'SPACE EXAM'
-        : String((level.operator_data && level.operator_data.surface_type) || '').toUpperCase();
+        : level.level_type === 'shadow'
+          ? 'SHADOW'
+          : String((level.operator_data && level.operator_data.surface_type) || '').toUpperCase();
       card.className = `level-card elastic-btn ${unlocked ? 'unlocked' : 'locked'} ${levelNumber === state.index + 1 ? 'current' : ''}`;
       card.innerHTML = `
         <span class="level-card-num">${levelNumber}</span>
