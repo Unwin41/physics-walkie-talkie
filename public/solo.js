@@ -54,6 +54,11 @@ document.addEventListener('DOMContentLoaded', () => {
     opShadowLength: document.getElementById('op-shadow-length'),
     btnLockSun: document.getElementById('btn-lock-sun'),
     btnResetSun: document.getElementById('btn-reset-sun'),
+    mirrorStage: document.getElementById('mirror-stage'),
+    opMirrorAngle: document.getElementById('op-mirror-angle'),
+    opBeamReach: document.getElementById('op-beam-reach'),
+    btnLockMirror: document.getElementById('btn-lock-mirror'),
+    btnResetMirror: document.getElementById('btn-reset-mirror'),
     modalStatsBox: document.getElementById('modal-stats-box'),
     opSurfaceName: document.getElementById('op-surface-name'),
     opFrictionCoeff: document.getElementById('op-friction-coeff'),
@@ -103,6 +108,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Sun & shadow missions (levels 11-13)
     shadowEngine: null,
     lastShadowZone: null,
+    // Light & mirror missions (levels 16-20)
+    mirrorEngine: null,
+    lastMirrorZone: null,
     // Test override: the OPEN ALL button unlocks the archive for this session
     unlockAll: false
   };
@@ -263,6 +271,30 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // Live mirror HUD: strip tilt in degrees + ground reach in px, coloured by
+  // the zone the reflected spot would land in. Solo mode has full information
+  // (no co-op asymmetry), so the numbers carry the zone colours like a force
+  // dial does, and the snap cue fires on entering the receiver band.
+  function updateMirrorReadouts() {
+    const eng = state.mirrorEngine;
+    if (!eng) return;
+    const zone = eng.zoneForBeam();
+    [el.opMirrorAngle, el.opBeamReach].forEach((node) => {
+      if (!node) return;
+      node.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
+      node.classList.add(`shadow-${zone}`);
+    });
+    if (el.opMirrorAngle) el.opMirrorAngle.textContent = `${Math.round(eng.angleDeg())}°`;
+    if (el.opBeamReach) {
+      const tip = eng.beamTip();
+      el.opBeamReach.textContent = tip.landed ? `${Math.round(eng.beamReach())} px` : 'OFF';
+    }
+    if (state.lastMirrorZone !== zone) {
+      if (zone === 'inside') sfx.playTargetSnap();
+      state.lastMirrorZone = zone;
+    }
+  }
+
   // The zone colour comes from where the crate will actually STOP
   // (physics-eval.js), so a green dial is always a real success.
   function applyForceZoneUI(force) {
@@ -297,23 +329,26 @@ document.addEventListener('DOMContentLoaded', () => {
     const levelType = level.level_type || 'physics';
     const isQuiz = levelType === 'quiz';
     const isShadow = levelType === 'shadow';
-    const data = level.shadow_data || level.operator_data || {};
+    const isMirror = levelType === 'mirror';
+    const data = level.shadow_data || level.mirror_data || level.operator_data || {};
 
     el.levelCounterDisplay.textContent = `Level ${levelNumber} of ${total}`;
     el.levelConceptDisplay.textContent = level.physics_concept;
     renderProgressTracker(levelNumber, total);
     el.displayLevelNumber.textContent = String(levelNumber);
-    el.displaySurfaceName.textContent = isQuiz ? 'SPACE EXAM' : isShadow ? 'SHADOW LAB' : String(data.surface_type || '').toUpperCase();
+    el.displaySurfaceName.textContent = isQuiz ? 'SPACE EXAM' : isShadow ? 'SHADOW LAB' : isMirror ? 'LIGHT & MIRROR LAB' : String(data.surface_type || '').toUpperCase();
     el.levelTag.classList.remove('hidden');
     el.surfaceTag.classList.remove('hidden');
     el.btnOpenNotebook.classList.remove('hidden');
-    setRestartButtonLabel(isShadow);
+    setRestartButtonLabel(isShadow || isMirror);
 
     // Levels with their own stage swap the physics deck out for their own:
-    // 6-10 are planet quizzes (answer deck), 11-13 are sun & shadow rounds.
-    el.opPhysicsStage.classList.toggle('hidden', isQuiz || isShadow);
+    // 6-10 are planet quizzes (answer deck), 11-15 sun & shadow rounds and
+    // 16-20 the light & mirror lab.
+    el.opPhysicsStage.classList.toggle('hidden', isQuiz || isShadow || isMirror);
     el.quizStage.classList.toggle('hidden', !isQuiz);
     el.shadowStage.classList.toggle('hidden', !isShadow);
+    el.mirrorStage.classList.toggle('hidden', !isMirror);
 
     sfx.stopFriction();
     if (isQuiz) {
@@ -323,12 +358,16 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       window.destroyShadowEngine();
       state.shadowEngine = null;
+      window.destroyMirrorEngine();
+      state.mirrorEngine = null;
       renderQuizStage(level);
     } else if (isShadow) {
       if (state.engine) {
         state.engine.destroy();
         state.engine = null;
       }
+      window.destroyMirrorEngine();
+      state.mirrorEngine = null;
       // Fresh shadow engine + canvas so no stale sun or listeners survive.
       state.lastShadowZone = null;
       state.shadowEngine = window.createShadowEngine(true);
@@ -336,10 +375,27 @@ document.addEventListener('DOMContentLoaded', () => {
       // Readouts + live zone colouring through the engine's 30 FPS packets.
       state.shadowEngine.onShadowUpdate = () => updateShadowReadouts();
       updateShadowReadouts();
+    } else if (isMirror) {
+      if (state.engine) {
+        state.engine.destroy();
+        state.engine = null;
+      }
+      window.destroyShadowEngine();
+      state.shadowEngine = null;
+      // Fresh mirror engine + canvas so no stale tilt or listeners survive.
+      state.lastMirrorZone = null;
+      state.mirrorEngine = window.createMirrorEngine(true);
+      state.mirrorEngine.setLevelData(data);
+      // Readouts + live zone colouring through the engine's 30 FPS packets.
+      state.mirrorEngine.onMirrorUpdate = () => updateMirrorReadouts();
+      updateMirrorReadouts();
     } else {
       window.destroyShadowEngine();
       state.shadowEngine = null;
       state.lastShadowZone = null;
+      window.destroyMirrorEngine();
+      state.mirrorEngine = null;
+      state.lastMirrorZone = null;
 
       const surfaceName = data.surface_type.charAt(0).toUpperCase() + data.surface_type.slice(1);
       el.opSurfaceName.querySelector('span').textContent = `Surface: ${surfaceName}`;
@@ -567,6 +623,54 @@ document.addEventListener('DOMContentLoaded', () => {
     sfx.playSpringTension(300 + (260 - e.detail.sunY) * 4);
   });
 
+  // ==================== MIRROR MISSION INPUT ====================
+  // Same instant verdict as the shadow rounds: evaluate the locked tilt with
+  // mirror-eval.js — the exact module the co-op server uses — and jump to the
+  // modal, quiz-style. The reflected beam angle doubles the strip tilt.
+  el.btnLockMirror.addEventListener('click', () => {
+    const eng = state.mirrorEngine;
+    if (!eng || !state.running) return;
+    const level = state.levels[state.index];
+    if (!level || level.level_type !== 'mirror') return;
+
+    const data = level.mirror_data;
+    const targetX = data.pivot_x + data.distance;
+    const outcome = window.MirrorEval.outcomeFor(
+      eng.angleDeg(),
+      data.pivot_x, data.pivot_y,
+      targetX, data.target_width
+    );
+    if (outcome !== 'success') state.errors++;
+
+    sfx.playRogerBeep();
+    eng.applyOutcome(outcome);
+
+    const tip = window.MirrorEval.beamTip(data.pivot_x, data.pivot_y, eng.angleDeg());
+    showEvaluationModal({
+      mode: 'mirror',
+      outcome,
+      playerAngle: eng.angleDeg(),
+      beamAngle: window.MirrorEval.outgoingAngleRad(eng.angleDeg()) * 180 / Math.PI,
+      beamLanded: tip.landed,
+      beamLength: tip.landed ? Math.round(window.MirrorEval.beamReach(data.pivot_x, data.pivot_y, eng.angleDeg())) : 0,
+      feedbackText: level.feedback[outcome] || level.feedback.success,
+      level_id: level.level_id
+    });
+  });
+
+  el.btnResetMirror.addEventListener('click', () => {
+    if (!state.mirrorEngine) return;
+    state.mirrorEngine.resetMirror();
+    state.lastMirrorZone = null;
+    updateMirrorReadouts();
+  });
+
+  // Drag feedback sound while the strip tilts (frequency tracks the tilt).
+  window.addEventListener('mirrorMove', (e) => {
+    if (!state.mirrorEngine) return;
+    sfx.playSpringTension(300 + (e.detail.angle + 84) * 4);
+  });
+
   // Same mission, fresh timer — mirrors the co-op "Try Again" button.
   el.btnRestartLevel.addEventListener('click', () => {
     sfx.stopFriction();
@@ -614,7 +718,20 @@ document.addEventListener('DOMContentLoaded', () => {
     return { stamp: 'SHORT SHADOW', title: 'Shadow Too Short!', svg: svgTooLowStall };
   }
 
-  // Non-success shadow reports open with the numbers of the attempt, then the
+  // Mirror verdict banner data — same icon language, optics wording. The
+  // wrong_side outcome covers both "flew past vertical" (no landing) and
+  // "bounced back west" (landed behind the mirror).
+  function mirrorVerdictKind(outcome) {
+    if (outcome === 'too_long') {
+      return { stamp: 'LONG REACH', title: 'Light Too Far!', svg: svgTooHighCrash };
+    }
+    if (outcome === 'wrong_side') {
+      return { stamp: 'OFF COURSE', title: 'The Light Never Landed!', svg: svgTooLowStall };
+    }
+    return { stamp: 'SHORT REACH', title: 'Light Too Short!', svg: svgTooLowStall };
+  }
+
+  // Non-success light reports open with the numbers of the attempt, then the
   // radio feedback — the modal is where the measurement becomes readable.
   function buildShadowFeedback(evaluation) {
     if (evaluation.mode !== 'shadow') return evaluation.feedbackText;
@@ -622,17 +739,25 @@ document.addEventListener('DOMContentLoaded', () => {
     return `${stats} ${evaluation.feedbackText || ''}`.trim();
   }
 
+  function buildMirrorFeedback(evaluation) {
+    if (evaluation.mode !== 'mirror') return evaluation.feedbackText;
+    const stats = `Mirror at ${evaluation.playerAngle}°, beam ${evaluation.beamLength} px.`;
+    return `${stats} ${evaluation.feedbackText || ''}`.trim();
+  }
+
   function showEvaluationModal(evaluation) {
     const isQuiz = evaluation.mode === 'quiz';
     const isShadow = evaluation.mode === 'shadow';
+    const isMirror = evaluation.mode === 'mirror';
+    const isLight = isShadow || isMirror;
     const timerResult = stopMissionTimer();
     el.statTimeTaken.textContent = timerResult.formatted;
-    if (isQuiz || isShadow) {
+    if (isQuiz || isLight) {
       // No force figures in these rounds: the feedback text is the report.
       el.modalStatsBox.classList.add('hidden');
       el.modalMessage.textContent = evaluation.outcome === 'success'
         ? [evaluation.feedbackText, evaluation.explanation].filter(Boolean).join(' ')
-        : buildShadowFeedback(evaluation);
+        : isMirror ? buildMirrorFeedback(evaluation) : buildShadowFeedback(evaluation);
     } else {
       el.modalStatsBox.classList.remove('hidden');
       el.statAppliedForce.textContent = `${evaluation.appliedForce.toFixed(1)} N`;
@@ -680,6 +805,18 @@ document.addEventListener('DOMContentLoaded', () => {
       // Shadow verdicts reuse the force report icons (blocked circle = did not
       // reach, crash = overshot) — the stamp + title carry the shadow wording.
       const kind = shadowVerdictKind(evaluation.outcome);
+      sfx.playErrorThud();
+      el.modalStarsBox.classList.add('hidden');
+      el.modalContentCard.className = 'modal-card notebook-sheet';
+      el.modalStampBadge.textContent = kind.stamp;
+      el.modalTitle.textContent = kind.title;
+      el.modalIcon.innerHTML = kind.svg;
+      el.btnModalRetry.classList.remove('hidden');
+      el.btnModalNext.classList.add('hidden');
+    } else if (isMirror) {
+      // Mirror verdicts: same icons, optics wording ("short/long reach",
+      // "off course" for beams that never touched the ground).
+      const kind = mirrorVerdictKind(evaluation.outcome);
       sfx.playErrorThud();
       el.modalStarsBox.classList.add('hidden');
       el.modalContentCard.className = 'modal-card notebook-sheet';
@@ -766,7 +903,9 @@ document.addEventListener('DOMContentLoaded', () => {
         ? 'SPACE EXAM'
         : level.level_type === 'shadow'
           ? 'SHADOW'
-          : String((level.operator_data && level.operator_data.surface_type) || '').toUpperCase();
+          : level.level_type === 'mirror'
+            ? 'MIRROR'
+            : String((level.operator_data && level.operator_data.surface_type) || '').toUpperCase();
       card.className = `level-card elastic-btn ${unlocked ? 'unlocked' : 'locked'} ${levelNumber === state.index + 1 ? 'current' : ''}`;
       card.innerHTML = `
         <span class="level-card-num">${levelNumber}</span>

@@ -27,6 +27,7 @@ const { Server } = require('socket.io');
 
 const PhysicsEval = require('./public/physics-eval.js');
 const ShadowEval = require('./public/shadow-eval.js');
+const MirrorEval = require('./public/mirror-eval.js');
 const LEVELS = require('./public/levels.json');
 
 const PORT = process.env.PORT || 3000;
@@ -117,6 +118,26 @@ function levelPayload(levelIndex, role) {
     base.distance = sd.distance;
     base.target_width = sd.target_width;
     base.unit = sd.unit || 'px';
+    if (role === 'guide') {
+      base.guide_data = level.guide_data;
+    }
+    return base;
+  }
+
+  // Light & mirror rounds (levels 16-20): same asymmetric split — the
+  // Operator tilts the mirror blind, the Guide reads the pad's coordinates
+  // from the brief and holds the lock. Both seats get the scene geometry so
+  // the Guide's CRT feed draws the true mirror/laser layout.
+  if (levelType === 'mirror') {
+    const md = level.mirror_data;
+    base.emitter_x = md.emitter_x;
+    base.emitter_y = md.emitter_y;
+    base.pivot_x = md.pivot_x;
+    base.pivot_y = md.pivot_y;
+    base.angle_start = md.angle_start;
+    base.distance = md.distance;
+    base.target_width = md.target_width;
+    base.unit = md.unit || 'px';
     if (role === 'guide') {
       base.guide_data = level.guide_data;
     }
@@ -505,6 +526,54 @@ io.on('connection', (socket) => {
     io.to(room.id).emit('evaluation_result', evaluation);
   });
 
+  /**
+   * The Guide confirms the mirror verdict the same way: the Operator tilts
+   * blind, the Guide locks. `angle` arrives from the Operator's own relayed
+   * mirror_update packet, so the judged tilt is always the tilt on screen.
+   * Server-side verdict runs through public/mirror-eval.js — the same module
+   * mirror.js animates with. Out-of-range tilts are clamped before judging.
+   */
+  socket.on('submit_mirror', (data) => {
+    const seat = seats.get(socket.id);
+    const room = seat && rooms.get(seat.roomId);
+    if (!room) return;
+    if (seat.role !== 'guide') return; // Guide confirms, Operator just tilts
+
+    const level = LEVELS[room.levelIndex];
+    if ((level.level_type || 'physics') !== 'mirror') return;
+    const md = level.mirror_data;
+
+    const angle = MirrorEval.clampAngle(data && data.angle);
+    const targetX = md.pivot_x + md.distance;
+    const outcome = MirrorEval.outcomeFor(
+      angle, md.pivot_x, md.pivot_y, targetX, md.target_width
+    );
+    const tip = MirrorEval.beamTip(md.pivot_x, md.pivot_y, angle);
+
+    if (outcome === 'success') {
+      room.unlockedLevels = Math.max(
+        room.unlockedLevels,
+        Math.min(TOTAL_LEVELS, room.levelIndex + 2)
+      );
+    }
+
+    const evaluation = {
+      level_id: level.level_id,
+      level_number: room.levelIndex + 1,
+      mode: 'mirror',
+      outcome,
+      playerAngle: angle,
+      beamAngle: MirrorEval.outgoingAngleRad(angle) * 180 / Math.PI,
+      beamLanded: tip.landed,
+      beamLength: tip.landed ? Math.round(MirrorEval.beamReach(md.pivot_x, md.pivot_y, angle)) : 0,
+      // NOTE: no target figures in the payload — the pad's position is the
+      // Guide's knowledge (see the shadow verdict for the same reasoning).
+      feedbackText: (level.feedback && level.feedback[outcome]) || level.feedback.success
+    };
+
+    io.to(room.id).emit('evaluation_result', evaluation);
+  });
+
   socket.on('report_stars', (data) => {
     const seat = seats.get(socket.id);
     const room = seat && rooms.get(seat.roomId);
@@ -576,6 +645,13 @@ io.on('connection', (socket) => {
     const seat = seats.get(socket.id);
     if (!seat) return;
     socket.to(seat.roomId).emit('shadow_update', telemetry);
+  });
+
+  // Mirror missions stream the live strip tilt for the Guide's CRT feed.
+  socket.on('mirror_update', (telemetry) => {
+    const seat = seats.get(socket.id);
+    if (!seat) return;
+    socket.to(seat.roomId).emit('mirror_update', telemetry);
   });
 
   socket.on('state_request', () => {

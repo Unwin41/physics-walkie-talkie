@@ -347,6 +347,48 @@
           </div>
         </div>
 
+          <!-- Light & Mirror stage: levels 16-20 tilt the reflected beam onto the receiver -->
+          <div id="mirror-stage" class="operator-lab-stage notebook-sheet shadow-stage hidden">
+            <div class="stage-header">
+              <div class="stage-info">
+                <span class="surface-badge">
+                  <iconify-icon icon="pixelarticons:copy" class="badge-icon"></iconify-icon>
+                  <span>LIGHT &amp; MIRROR LAB</span>
+                </span>
+                <span class="friction-badge">ANGLE BOUNCED IN = ANGLE BOUNCED OUT</span>
+              </div>
+              <div class="dynamometer-readout">
+                <iconify-icon icon="pixelarticons:speed-medium" class="dyn-icon"></iconify-icon>
+                <span class="dyn-label">MIRROR:</span>
+                <span class="dyn-value" id="op-mirror-angle">--</span>
+                <span class="dyn-label">REACH:</span>
+                <span class="dyn-value" id="op-beam-reach">-- px</span>
+              </div>
+            </div>
+
+            <div class="physics-canvas-container" id="mirror-canvas-container">
+              <canvas id="mirror-canvas" width="880" height="380"></canvas>
+            </div>
+
+            <div class="stage-controls">
+              <div class="instruction-callout">
+                <iconify-icon icon="pixelarticons:info-box" class="callout-icon"></iconify-icon>
+                <span>Drag the <strong>MIRROR</strong> strip to tilt it: a flat mirror throws the light FAR, a steep mirror drops it CLOSE, past 45° the bounce flips sides! Land the reflected beam exactly on the <strong>RECEIVER</strong> pad, then lock it in!</span>
+              </div>
+
+              <div class="action-buttons-group">
+                <button id="btn-lock-mirror" class="btn btn-terracotta btn-large elastic-btn">
+                  <iconify-icon icon="pixelarticons:check" class="btn-icon"></iconify-icon>
+                  <span>LOCK IN TILT (AÇIYI KİLİTLE)</span>
+                </button>
+                <button id="btn-reset-mirror" class="btn btn-danger elastic-btn">
+                  <iconify-icon icon="pixelarticons:reload" class="btn-icon"></iconify-icon>
+                  <span>Reset Mirror</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
         <!-- CLIL Field Notes (hints + vocabulary) -->
         <div id="clil-panel" class="clil-intel-section notebook-sheet solo-clil-panel hidden">
           <div class="clil-tab-title">
@@ -437,9 +479,11 @@
 
   <script src="physics-eval.js"></script>
   <script src="shadow-eval.js"></script>
+  <script src="mirror-eval.js"></script>
   <script src="sfx.js"></script>
   <script src="physics.js"></script>
   <script src="shadow.js"></script>
+  <script src="mirror.js"></script>
   <script src="planets.js"></script>
   <script src="solo.js"></script>
 </body>

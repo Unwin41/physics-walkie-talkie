@@ -390,6 +390,30 @@
                 </button>
               </div>
 
+              <!-- Light & mirror rounds (16-20): the Guide sees the receiver on
+                   the CRT feed, reads its distance/direction from the radio
+                   brief, and holds the only LOCK button. -->
+              <div id="guide-mirror-ops" class="hidden">
+                <div class="telemetry-bar guide-shadow-telemetry">
+                  <div class="telemetry-item">
+                    <span class="t-label">MIRROR:</span>
+                    <span class="t-val highlight" id="g-mirror-angle">--</span>
+                  </div>
+                  <div class="telemetry-item">
+                    <span class="t-label">REACH:</span>
+                    <span class="t-val highlight shadow-inside" id="g-beam-reach">-- px</span>
+                  </div>
+                  <div class="telemetry-item">
+                    <span class="t-label">PAD:</span>
+                    <span class="t-val shadow-inside" id="g-beam-diff">AWAITING FEED</span>
+                  </div>
+                </div>
+                <button id="btn-guide-lock-mirror" class="btn btn-terracotta btn-large elastic-btn guide-lock-btn" disabled>
+                  <iconify-icon icon="pixelarticons:check" class="btn-icon"></iconify-icon>
+                  <span>CONFIRM &amp; LOCK TILT (KİLİTLE)</span>
+                </button>
+              </div>
+
             <!-- Guide Activity Log -->
             <div class="radio-log-feed" id="guide-radio-log">
               <div class="log-title">
@@ -549,6 +573,48 @@
             </div>
           </div>
 
+          <!-- Light & Mirror stage: levels 16-20 tilt the reflected beam onto the receiver -->
+          <div id="mirror-stage" class="operator-lab-stage notebook-sheet shadow-stage hidden">
+            <div class="stage-header">
+              <div class="stage-info">
+                <span class="surface-badge">
+                  <iconify-icon icon="pixelarticons:copy" class="badge-icon"></iconify-icon>
+                  <span>LIGHT &amp; MIRROR LAB</span>
+                </span>
+                <span class="friction-badge">ANGLE BOUNCED IN = ANGLE BOUNCED OUT</span>
+              </div>
+              <div class="dynamometer-readout">
+                <iconify-icon icon="pixelarticons:speed-medium" class="dyn-icon"></iconify-icon>
+                <span class="dyn-label">MIRROR:</span>
+                <span class="dyn-value" id="op-mirror-angle">--</span>
+                <span class="dyn-label">REACH:</span>
+                <span class="dyn-value" id="op-beam-reach">-- px</span>
+              </div>
+            </div>
+
+            <!-- Canvas Container -->
+            <div class="physics-canvas-container" id="mirror-canvas-container">
+              <canvas id="mirror-canvas" width="880" height="380"></canvas>
+            </div>
+
+            <!-- Operator Action Controls. The LOCK button lives on the Guide's
+                 screen: the Operator only tilts (the pad is hidden) and waits
+                 for the Guide's spoken confirmation. -->
+            <div class="stage-controls">
+              <div class="instruction-callout">
+                <iconify-icon icon="pixelarticons:info-box" class="callout-icon"></iconify-icon>
+                <span>Drag the <strong>MIRROR</strong> strip to tilt it: a flat mirror throws the light FAR, a steep mirror drops it CLOSE, past 45° the bounce flips sides! You can't see the receiver — <strong>your Guide</strong> has the pad on their screen. Follow their radio orders, then they lock the tilt in.</span>
+              </div>
+
+              <div class="action-buttons-group">
+                <button id="btn-reset-mirror" class="btn btn-danger elastic-btn">
+                  <iconify-icon icon="pixelarticons:reload" class="btn-icon"></iconify-icon>
+                  <span>Reset Mirror</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
         </div>
 
       </div>
@@ -674,9 +740,11 @@
 
   <script src="physics-eval.js"></script>
   <script src="shadow-eval.js"></script>
+  <script src="mirror-eval.js"></script>
   <script src="sfx.js"></script>
   <script src="physics.js"></script>
   <script src="shadow.js"></script>
+  <script src="mirror.js"></script>
   <!-- app.js is injected by the loader in <head> once Socket.IO is available. -->
 </body>
 </html>

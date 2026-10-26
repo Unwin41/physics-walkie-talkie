@@ -61,7 +61,11 @@ function bootGame() {
     // OPEN ALL button unlocks the whole campaign grid for this session.
     startLevelOverride: null,
     openAllLevels: false,
-    levelListData: null
+    levelListData: null,
+    // Light & mirror missions: live strip tilt feed + packet for the lock
+    mirrorEngine: null,
+    lastMirrorPacket: null,
+    lastMirrorZone: null
   };
 
   // Demo jump: index.html?level=N skips the dashboard and dials that mission
@@ -164,6 +168,16 @@ function bootGame() {
     gSunAngle: document.getElementById('g-sun-angle'),
     gShadowLength: document.getElementById('g-shadow-length'),
     gShadowDiff: document.getElementById('g-shadow-diff'),
+    // Light & mirror rounds (16-20): same asymmetric split, mirror flavor.
+    mirrorStage: document.getElementById('mirror-stage'),
+    opMirrorAngle: document.getElementById('op-mirror-angle'),
+    opBeamReach: document.getElementById('op-beam-reach'),
+    btnResetMirror: document.getElementById('btn-reset-mirror'),
+    guideMirrorOps: document.getElementById('guide-mirror-ops'),
+    btnGuideLockMirror: document.getElementById('btn-guide-lock-mirror'),
+    gMirrorAngle: document.getElementById('g-mirror-angle'),
+    gBeamReach: document.getElementById('g-beam-reach'),
+    gBeamDiff: document.getElementById('g-beam-diff'),
     modalStatsBox: document.getElementById('modal-stats-box'),
     opSurfaceName: document.getElementById('op-surface-name'),
     opFrictionCoeff: document.getElementById('op-friction-coeff'),
@@ -372,7 +386,9 @@ function bootGame() {
         ? 'SPACE EXAM'
         : lvl.level_type === 'shadow'
           ? 'SHADOW'
-          : String(lvl.surface_type || '').toUpperCase();
+          : lvl.level_type === 'mirror'
+            ? 'MIRROR'
+            : String(lvl.surface_type || '').toUpperCase();
       card.innerHTML = `
         <span class="level-card-num">${lvl.level_number}</span>
         <span class="level-card-surface">${unlocked ? label : 'LOCKED'}</span>
@@ -642,25 +658,40 @@ function bootGame() {
       // (no flag/pad on canvas — they can't finish the mission alone), while
       // the Guide's screen is the only one that draws the target pad and the
       // Guide alone holds the lock button. Server still judges.
-      if (state.physicsEngine) { state.physicsEngine.destroy(); state.physicsEngine = null; }
+      window.destroyMirrorEngine();
+      state.mirrorEngine = null;
+      state.physicsEngine = null;
       window.destroyShadowEngine();
       state.shadowEngine = window.createShadowEngine(authority, { showTarget: !authority });
       state.shadowEngine.setLevelData(level);
       wireShadowEngine();
+    } else if (levelType === 'mirror') {
+      // Mirror rounds mirror the same co-op rule: the Operator tilts blind,
+      // only the Guide's screen draws the receiver pad, the Guide locks.
+      window.destroyShadowEngine();
+      state.shadowEngine = null;
+      state.physicsEngine = null;
+      window.destroyMirrorEngine();
+      state.mirrorEngine = window.createMirrorEngine(authority, { showTarget: !authority });
+      state.mirrorEngine.setLevelData(level);
+      wireMirrorEngine();
     } else {
       window.destroyShadowEngine();
       state.shadowEngine = null;
+      window.destroyMirrorEngine();
+      state.mirrorEngine = null;
       state.physicsEngine = window.createPhysicsEngine(authority);
       wireEngineAudio();
     }
-    setRestartButtonLabel(levelType === 'shadow');
+    setRestartButtonLabel(levelType === 'shadow' || levelType === 'mirror');
     if (state.role === 'guide') renderGuideHUD(level);
     else if (state.role === 'operator') {
       if (levelType === 'quiz') renderQuizHUD(level);
       else if (levelType === 'shadow') renderShadowHUD(level);
+      else if (levelType === 'mirror') renderMirrorHUD(level);
       else renderOperatorHUD(level);
     }
-    applyGuideShadowPresets(levelType === 'shadow');
+    applyGuideShadowPresets(levelType);
     refreshIcons();
 
     // Ask the Operator to replay telemetry into the freshly built feed.
@@ -703,6 +734,47 @@ function bootGame() {
     };
   }
 
+  // ==================== MIRROR round wiring ====================
+  // Mirror twin of the shadow wiring: the Operator tilts (30 FPS change
+  // detection packets), the Guide's panels turn packets into radio-ready px
+  // diffs against the pad that only their engine draws.
+  function wireMirrorEngine() {
+    if (!state.mirrorEngine) return;
+    state.lastMirrorPacket = null;
+    state.mirrorEngine.onMirrorUpdate = (telemetry) => {
+      if (state.role === 'operator') {
+        socket.emit('mirror_update', telemetry);
+        if (telemetry.isDragging) emitPartnerStatus('adjusting_mirror');
+      }
+      updateMirrorReadouts();
+    };
+  }
+
+  // Live mirror HUD on the Operator's stage header (tilt + ground reach).
+  // Neutral on purpose, exactly like the shadow readouts: no zone colouring,
+  // no snap cue — the receiver pad lives on the Guide's screen only.
+  function updateMirrorReadouts() {
+    const eng = state.mirrorEngine;
+    if (!eng) return;
+    if (el.opMirrorAngle) el.opMirrorAngle.textContent = `${Math.round(eng.angleDeg())}°`;
+    if (el.opBeamReach) {
+      const tip = eng.beamTip();
+      el.opBeamReach.textContent = tip.landed ? `${Math.round(eng.beamReach())} px` : 'OFF';
+    }
+  }
+
+  function renderMirrorHUD(level) {
+    el.operatorHud.classList.remove('hidden');
+    el.guideHud.classList.add('hidden');
+    el.opPhysicsStage.classList.add('hidden');
+    el.quizStage.classList.add('hidden');
+    el.shadowStage.classList.add('hidden');
+    el.mirrorStage.classList.remove('hidden');
+    setRestartButtonLabel(true);
+    state.lastMirrorZone = null;
+    updateMirrorReadouts();
+  }
+
   // The top strip's reset button restarts the mission for every stage; for
   // shadow rounds "Reset Crate" would read nonsense, so swap the label.
   function setRestartButtonLabel(isShadow) {
@@ -731,25 +803,37 @@ function bootGame() {
     el.guideHud.classList.add('hidden');
     el.opPhysicsStage.classList.add('hidden');
     el.quizStage.classList.add('hidden');
+    el.mirrorStage.classList.add('hidden');
     el.shadowStage.classList.remove('hidden');
     setRestartButtonLabel(true);
     state.lastShadowZone = null;
     updateShadowReadouts();
   }
 
-  // Guides keep force orders preset-deck; for shadow rounds the radio presets
-  // become sun orders so the quick transmit buttons stay useful.
-  function applyGuideShadowPresets(isShadow) {
-    const presets = {
+  // Guides keep force orders preset-deck; for the light stages the quick
+  // transmit buttons swap to the orders that stage actually needs.
+  function applyGuideShadowPresets(levelType) {
+    const isShadow = levelType === 'shadow';
+    const isMirror = levelType === 'mirror';
+    const presets = isMirror ? {
+      increase: '"Flatten the mirror!"',
+      decrease: '"Steepen the mirror!"',
+      pull_right: '"Bounce it past 45 — flip the light!"',
+      ready: '"Hold that tilt — locking in now, over!"'
+    } : isShadow ? {
       increase: '"Move the sun higher!"',
       decrease: '"Move the sun lower!"',
       pull_right: '"Push the sun the other way!"',
       ready: '"Hold it there — locking in now, over!"'
+    } : {
+      increase: '"Increase the force!"',
+      decrease: '"Decrease the force!"',
+      pull_right: '"Pull towards the right!"',
+      ready: '"Apply the force now, over!"'
     };
     document.querySelectorAll('.radio-preset-btn').forEach((btn) => {
       if (!btn.dataset.defaultLabel) btn.dataset.defaultLabel = btn.textContent;
-      if (isShadow) btn.textContent = presets[btn.getAttribute('data-preset')] || btn.textContent;
-      else btn.textContent = btn.dataset.defaultLabel;
+      btn.textContent = presets[btn.getAttribute('data-preset')] || btn.dataset.defaultLabel;
     });
   }
 
@@ -790,7 +874,8 @@ function bootGame() {
 
     const lvlType = level.level_type || 'physics';
     const isShadow = lvlType === 'shadow';
-    if (!isShadow) {
+    const isMirror = lvlType === 'mirror';
+    if (!isShadow && !isMirror) {
       // Sync the surveillance feed's night-vision palette with the real surface
       if (state.physicsEngine && state.physicsEngine.state && state.physicsEngine.state.surface) {
         state.physicsEngine.state.surface.type = level.surface_type || 'ice';
@@ -810,14 +895,17 @@ function bootGame() {
       }
     }
 
-    const sTitle = lvlType === 'quiz' ? 'SPACE EXAM' : isShadow ? 'SHADOW MISSION' : level.surface_type.toUpperCase() + ' SURFACE';
+    const sTitle = lvlType === 'quiz' ? 'SPACE EXAM'
+      : isShadow ? 'SHADOW MISSION'
+      : isMirror ? 'LIGHT & MIRROR'
+      : level.surface_type ? level.surface_type.toUpperCase() + ' SURFACE' : 'FIELD MISSION';
     el.miniSurfaceLabel.textContent = sTitle;
-    el.miniForceLabel.textContent = isShadow ? '--' : '0.0 N';
+    el.miniForceLabel.textContent = isShadow || isMirror ? '--' : '0.0 N';
     el.miniStatusLabel.textContent = 'Standby';
     if (el.miniForceCaption) {
-      // Shadow rounds stream the sun elevation under the force slot.
+      // Light stages stream their own live figure under the force slot.
       if (!el.miniForceCaption.dataset.defaultLabel) el.miniForceCaption.dataset.defaultLabel = el.miniForceCaption.textContent;
-      el.miniForceCaption.textContent = isShadow ? 'SUN ELEVATION:' : el.miniForceCaption.dataset.defaultLabel;
+      el.miniForceCaption.textContent = isShadow ? 'SUN ELEVATION:' : isMirror ? 'MIRROR TILT:' : el.miniForceCaption.dataset.defaultLabel;
     }
 
     if (el.btnOpenNotebook) el.btnOpenNotebook.classList.remove('hidden');
@@ -856,15 +944,39 @@ function bootGame() {
       if (el.btnGuideLockSun) el.btnGuideLockSun.disabled = true;
     }
 
-    if (lvlType === 'quiz' || isShadow) {
+    // Guide's mirror panel: the same rules for levels 16-20.
+    if (el.guideMirrorOps) el.guideMirrorOps.classList.toggle('hidden', !isMirror);
+    if (isMirror) {
+      state.lastMirrorPacket = null;
+      if (el.btnGuideLockMirror) el.btnGuideLockMirror.disabled = true;
+      if (el.gMirrorAngle) el.gMirrorAngle.textContent = '--';
+      if (el.gBeamReach) {
+        el.gBeamReach.textContent = '-- px';
+        el.gBeamReach.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
+        el.gBeamReach.classList.add('shadow-inside');
+      }
+      if (el.gBeamDiff) {
+        el.gBeamDiff.textContent = 'AWAITING FEED';
+        el.gBeamDiff.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
+        el.gBeamDiff.classList.add('shadow-inside');
+      }
+      addGuideLogItem('system', 'Mirror feed live: only YOU see the receiver pad. Read its distance to the Operator, over!');
+    } else {
+      state.lastMirrorPacket = null;
+      if (el.btnGuideLockMirror) el.btnGuideLockMirror.disabled = true;
+    }
+
+    if (lvlType === 'quiz' || isShadow || isMirror) {
       el.opPhysicsStage.classList.add('hidden');
       el.quizStage.classList.add('hidden');
       el.shadowStage.classList.add('hidden');
+      el.mirrorStage.classList.add('hidden');
       return;
     }
     el.opPhysicsStage.classList.remove('hidden');
     el.quizStage.classList.add('hidden');
     el.shadowStage.classList.add('hidden');
+    el.mirrorStage.classList.add('hidden');
   }
 
   // ==================== OPERATOR HUD ====================
@@ -874,6 +986,7 @@ function bootGame() {
     el.opPhysicsStage.classList.remove('hidden');
     el.quizStage.classList.add('hidden');
     el.shadowStage.classList.add('hidden');
+    el.mirrorStage.classList.add('hidden');
 
     const sName = level.surface_type.charAt(0).toUpperCase() + level.surface_type.slice(1);
     el.opSurfaceName.querySelector('span').textContent = `Surface: ${sName}`;
@@ -904,6 +1017,7 @@ function bootGame() {
     el.opPhysicsStage.classList.add('hidden');
     el.quizStage.classList.remove('hidden');
     el.shadowStage.classList.add('hidden');
+    el.mirrorStage.classList.add('hidden');
 
     const options = level.quiz_options || [];
     state.quizLocked = false;
@@ -1002,6 +1116,64 @@ function bootGame() {
     if (state.lastShadowZone !== diffClass) {
       if (diffClass === 'shadow-inside' && !telemetry.isDragging) sfx.playTargetSnap();
       state.lastShadowZone = diffClass;
+    }
+  });
+
+  // Mirror missions: the Operator's strip tilt streams into the Guide's CRT
+  // feed, and the Guide's panel wordifies it: how many px of ground the light
+  // is short/long of the receiver, OFF COURSE when it never lands, plus the
+  // snap cue when the spot finds the pad.
+  socket.on('mirror_update', (telemetry) => {
+    if (state.role !== 'guide' || !state.mirrorEngine) return;
+    state.mirrorEngine.pushTelemetry(telemetry);
+
+    const angleLabel = `${Math.round(telemetry.angle)}°`;
+    const statusLabel = telemetry.isDragging ? 'Tilting Mirror' : 'Ready';
+    if (el.miniForceLabel.textContent !== angleLabel) el.miniForceLabel.textContent = angleLabel;
+    if (el.miniStatusLabel.textContent !== statusLabel) el.miniStatusLabel.textContent = statusLabel;
+
+    // GUIDE-ONLY live meters, packet-driven: the tilt compares against the
+    // local (true) pad geometry.
+    state.lastMirrorPacket = telemetry;
+    const eng = state.mirrorEngine;
+    const t = eng.state.target;
+    const leftEdge = t.x - t.width / 2;
+    const rightEdge = t.x + t.width / 2;
+
+    let diffText = 'OFF COURSE';
+    let diffClass = 'shadow-long';
+    if (telemetry.tipX > 0) {
+      if (telemetry.tipX < leftEdge) {
+        diffText = `${Math.round(leftEdge - telemetry.tipX)} PX SHORT`;
+        diffClass = 'shadow-short';
+      } else if (telemetry.tipX > rightEdge) {
+        diffText = `${Math.round(telemetry.tipX - rightEdge)} PX LONG`;
+        diffClass = 'shadow-long';
+      } else {
+        diffText = 'ON THE PAD!';
+        diffClass = 'shadow-inside';
+      }
+    }
+
+    if (el.gBeamDiff) {
+      if (el.gBeamDiff.textContent !== diffText) el.gBeamDiff.textContent = diffText;
+      el.gBeamDiff.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
+      el.gBeamDiff.classList.add(diffClass);
+    }
+    if (el.gMirrorAngle) el.gMirrorAngle.textContent = angleLabel;
+    if (el.gBeamReach) {
+      const reach = telemetry.tipX > 0 ? Math.abs(telemetry.tipX - eng.state.pivot.x) : 0;
+      const reachLabel = telemetry.tipX > 0 ? `${reach} px` : 'OFF';
+      if (el.gBeamReach.textContent !== reachLabel) el.gBeamReach.textContent = reachLabel;
+    }
+
+    // Live footage is flowing: the Guide may confirm a lock.
+    if (el.btnGuideLockMirror) el.btnGuideLockMirror.disabled = false;
+
+    // Snap cue when the spot enters the pad.
+    if (state.lastMirrorZone !== diffClass) {
+      if (diffClass === 'shadow-inside' && !telemetry.isDragging) sfx.playTargetSnap();
+      state.lastMirrorZone = diffClass;
     }
   });
 
@@ -1117,17 +1289,49 @@ function bootGame() {
     });
   }
 
-  el.btnResetSun.addEventListener('click', () => {
+  window.addEventListener('shadowSunMove', (e) => {
     if (!state.shadowEngine) return;
+    sfx.playSpringTension(300 + (260 - e.detail.sunY) * 4);
+  });
+
+  // Clicking reset only makes sense where a stage engine is live; the guard
+  // also keeps a Guide misclick from wobbling their feed's local state.
+  el.btnResetSun.addEventListener('click', () => {
+    if (!state.shadowEngine || !state.shadowEngine.isAuthority) return;
     state.shadowEngine.resetSun();
     state.lastShadowZone = null;
     updateShadowReadouts();
     emitPartnerStatus('idle');
   });
 
-  window.addEventListener('shadowSunMove', (e) => {
-    if (!state.shadowEngine) return;
-    sfx.playSpringTension(300 + (260 - e.detail.sunY) * 4);
+  // Guide-side CONFIRM & LOCK for mirror rounds — same radio-confirmation
+  // flow as the shadow lock, fed by the Operator's last relayed tilt packet.
+  if (el.btnGuideLockMirror) {
+    el.btnGuideLockMirror.addEventListener('click', () => {
+      const packet = state.lastMirrorPacket;
+      if (!packet) {
+        addGuideLogItem('system', 'No telemetry yet — ask the Operator to tilt the mirror, over!');
+        return;
+      }
+      sfx.playRogerBeep();
+      emitPartnerStatus('simulating');
+      addGuideLogItem('guide', 'Confirming the bounce line... locking the tilt, over!');
+      socket.emit('submit_mirror', { angle: packet.angle });
+    });
+  }
+
+  el.btnResetMirror.addEventListener('click', () => {
+    if (!state.mirrorEngine || !state.mirrorEngine.isAuthority) return;
+    state.mirrorEngine.resetMirror();
+    state.lastMirrorZone = null;
+    updateMirrorReadouts();
+    emitPartnerStatus('idle');
+  });
+
+  // Drag feedback sound while the strip tilts (frequency tracks the tilt).
+  window.addEventListener('mirrorMove', (e) => {
+    if (!state.mirrorEngine) return;
+    sfx.playSpringTension(300 + (e.detail.angle + 84) * 4);
   });
 
   el.btnRestartLevel.addEventListener('click', () => {
@@ -1167,11 +1371,15 @@ function bootGame() {
       state.levelErrors++;
     }
 
-    // Shadow + exam rounds have no crate to animate: both players get the
-    // verdict now. The Operator's sun keeps its verdict ring via applyOutcome.
-    if (evaluation.mode === 'quiz' || evaluation.mode === 'shadow') {
+    // Shadow, mirror + exam rounds have no crate to animate: both players get
+    // the verdict now. The Operator's sun/strip keeps its verdict ring via
+    // applyOutcome.
+    if (evaluation.mode === 'quiz' || evaluation.mode === 'shadow' || evaluation.mode === 'mirror') {
       if (evaluation.mode === 'shadow' && state.role === 'operator' && state.shadowEngine) {
         state.shadowEngine.applyOutcome(evaluation.outcome);
+      }
+      if (evaluation.mode === 'mirror' && state.role === 'operator' && state.mirrorEngine) {
+        state.mirrorEngine.applyOutcome(evaluation.outcome);
       }
       showEvaluationModal(evaluation);
       return;
@@ -1228,10 +1436,21 @@ function bootGame() {
     return { stamp: 'SHORT SHADOW', title: 'Shadow Too Short!', svg: svgTooLowStall };
   }
 
-  // Non-success shadow reports: the radio feedback stands on its own for the
-  // blind Operator (numbers would leak how far to travel next), while the
-  // Guide — who sees the flag and reads the brief — gets the measured figures
-  // to relay aloud over the radio.
+  // Mirror verdict banner data — same icon language, optics wording.
+  function mirrorVerdictKind(outcome) {
+    if (outcome === 'too_long') {
+      return { stamp: 'LONG REACH', title: 'Light Too Far!', svg: svgTooHighCrash };
+    }
+    if (outcome === 'wrong_side') {
+      return { stamp: 'OFF COURSE', title: 'The Light Never Landed!', svg: svgTooLowStall };
+    }
+    return { stamp: 'SHORT REACH', title: 'Light Too Short!', svg: svgTooLowStall };
+  }
+
+  // Non-success reports for the light rounds: the radio feedback stands on its
+  // own for the blind Operator (numbers would leak how far to travel next),
+  // while the Guide — who sees the pad and reads the brief — gets the measured
+  // figures to relay aloud over the radio.
   function buildShadowFeedback(evaluation) {
     if (evaluation.mode !== 'shadow') return evaluation.feedbackText;
     if (state.role !== 'guide') return evaluation.feedbackText;
@@ -1239,21 +1458,30 @@ function bootGame() {
     return `${stats} ${evaluation.feedbackText || ''}`.trim();
   }
 
+  function buildMirrorFeedback(evaluation) {
+    if (evaluation.mode !== 'mirror') return evaluation.feedbackText;
+    if (state.role !== 'guide') return evaluation.feedbackText;
+    const stats = `Mirror at ${evaluation.playerAngle}°, beam ${evaluation.beamLength} px.`;
+    return `${stats} ${evaluation.feedbackText || ''}`.trim();
+  }
+
   // ==================== EVALUATION MODAL ====================
   function showEvaluationModal(evalResult) {
     const isQuiz = evalResult.mode === 'quiz';
     const isShadow = evalResult.mode === 'shadow';
+    const isMirror = evalResult.mode === 'mirror';
+    const isLight = isShadow || isMirror;
     const timerResult = stopMissionTimer();
     el.statTimeTaken.textContent = timerResult.formatted;
 
-    if (isQuiz || isShadow) {
-      // No force figures in a shadow/exam round: the feedback text is the
-      // report (for shadow rounds the measured numbers appear on the Guide's
-      // copy only — the blind Operator gets the plain radio feedback).
+    if (isQuiz || isLight) {
+      // No force figures in a shadow/mirror/exam round: the feedback text is
+      // the report (for light rounds the measured numbers appear on the
+      // Guide's copy only — the blind Operator gets the plain radio feedback).
       el.modalStatsBox.classList.add('hidden');
       el.modalMessage.textContent = evalResult.outcome === 'success'
         ? [evalResult.feedbackText, evalResult.explanation].filter(Boolean).join(' ')
-        : buildShadowFeedback(evalResult);
+        : isMirror ? buildMirrorFeedback(evalResult) : buildShadowFeedback(evalResult);
     } else {
       el.modalStatsBox.classList.remove('hidden');
       el.statAppliedForce.textContent = `${evalResult.appliedForce.toFixed(1)} N`;
@@ -1300,10 +1528,10 @@ function bootGame() {
       el.btnModalRetry.classList.remove('hidden');
       el.btnModalNext.classList.add('hidden');
       if (el.btnModalSwapRoles) el.btnModalSwapRoles.classList.add('hidden');
-    } else if (isShadow) {
-      // Shadow verdict banners reuse the force report icons — the stamp +
-      // title carry the shadow wording ("did not reach" vs "overshoot").
-      const kind = shadowVerdictKind(evalResult.outcome);
+    } else if (isLight) {
+      // Light-round verdict banners reuse the force report icons — the stamp +
+      // title carry the wording ("did not reach" vs "overshoot") per topic.
+      const kind = isMirror ? mirrorVerdictKind(evalResult.outcome) : shadowVerdictKind(evalResult.outcome);
       sfx.playErrorThud();
       if (el.modalStarsBox) el.modalStarsBox.classList.add('hidden');
       el.modalContentCard.className = 'modal-card notebook-sheet';
@@ -1368,6 +1596,7 @@ function bootGame() {
     state.levelSelectShown = true;   // skip the dashboard; jump straight into the level
     state.levelErrors = 0;
     state.lastShadowPacket = null;
+    state.lastMirrorPacket = null;
     sfx.stopFriction();
 
     // The partner's feedback modal belongs to the old role — close it, otherwise
@@ -1382,8 +1611,20 @@ function bootGame() {
     // The old engine keeps its previous authority flag, so the player who just
     // became Operator would not be able to grab the vector handle at all.
     const swapLevelType = data.level ? (data.level.level_type || 'physics') : 'physics';
-    if (swapLevelType === 'shadow') {
+    if (swapLevelType === 'mirror') {
+      // Mirror twin of the shadow rebuild: the new Operator tilts blind, the
+      // new Guide sees the pad and holds the lock — with mirrored geometry.
       if (state.physicsEngine) { state.physicsEngine.destroy(); state.physicsEngine = null; }
+      window.destroyShadowEngine();
+      state.shadowEngine = null;
+      window.destroyMirrorEngine();
+      state.mirrorEngine = window.createMirrorEngine(state.role === 'operator', { showTarget: state.role !== 'operator' });
+      state.mirrorEngine.setLevelData(data.level);
+      wireMirrorEngine();
+    } else if (swapLevelType === 'shadow') {
+      if (state.physicsEngine) { state.physicsEngine.destroy(); state.physicsEngine = null; }
+      window.destroyMirrorEngine();
+      state.mirrorEngine = null;
       window.destroyShadowEngine();
       // Same asymmetric sight as level_start: the new Operator is blind, the
       // new Guide sees the pad and holds the lock.
@@ -1393,10 +1634,12 @@ function bootGame() {
     } else {
       window.destroyShadowEngine();
       state.shadowEngine = null;
+      window.destroyMirrorEngine();
+      state.mirrorEngine = null;
       state.physicsEngine = window.createPhysicsEngine(state.role === 'operator');
       wireEngineAudio();
     }
-    setRestartButtonLabel(swapLevelType === 'shadow');
+    setRestartButtonLabel(swapLevelType === 'shadow' || swapLevelType === 'mirror');
 
     if (data.level) {
       state.levelData = data.level;
@@ -1409,9 +1652,11 @@ function bootGame() {
         renderQuizHUD(data.level);
       } else if (swapLevelType === 'shadow') {
         renderShadowHUD(data.level);
+      } else if (swapLevelType === 'mirror') {
+        renderMirrorHUD(data.level);
       } else renderOperatorHUD(data.level);
     }
-    applyGuideShadowPresets(swapLevelType === 'shadow');
+    applyGuideShadowPresets(swapLevelType);
     refreshIcons();
 
     if (state.role === 'guide') socket.emit('state_request');
