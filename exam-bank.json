@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "instrument": "Physics Walkie-Talkie CLIL pre/post test",
+  "note": "Same instrument for PRE and POST phases (standard pre/post design). Fixed question and option order on purpose: identical instrument before and after the campaign is what makes the gain comparable. Scoring is server-side only; this file must never be sent to a student with correct_index or explanation.",
+  "questions": [
+    {
+      "id": "c01",
+      "type": "concept",
+      "topic": "friction",
+      "question": "A crate slides on ice (mu = 0.05) and on carpet (mu = 0.6) with the same starting speed. On which surface does it stop in the SHORTER distance?",
+      "options": ["On the ice", "On the carpet", "The same on both", "It never stops"],
+      "correct_index": 1,
+      "explanation": "A bigger friction coefficient means bigger deceleration, so the carpet stops the crate in a shorter distance."
+    },
+    {
+      "id": "c02",
+      "type": "concept",
+      "topic": "force",
+      "question": "A crate slides at CONSTANT velocity. The applied force is ______ the friction force.",
+      "options": ["greater than", "smaller than", "equal to", "independent of"],
+      "correct_index": 2,
+      "explanation": "Constant velocity means zero net force: the push and the friction are balanced, so they are equal."
+    },
+    {
+      "id": "c03",
+      "type": "concept",
+      "topic": "shadow",
+      "question": "Near sunset the sun sits LOW in the sky. The shadow of a pole is ______ at that time.",
+      "options": ["very short", "very long", "invisible", "pointing at the sun"],
+      "correct_index": 1,
+      "explanation": "Shadow length L = height x (sun distance / sun height). A low sun means a small height, so the shadow grows very long."
+    },
+    {
+      "id": "c04",
+      "type": "concept",
+      "topic": "shadow",
+      "question": "The sun hangs in the WEST. The shadow of a pole points ______.",
+      "options": ["west", "east", "north", "straight down"],
+      "correct_index": 1,
+      "explanation": "Light travels in straight lines, so the shadow always falls on the side OPPOSITE the sun: sun west, shadow east."
+    },
+    {
+      "id": "c05",
+      "type": "concept",
+      "topic": "optics",
+      "question": "The law of reflection says: the angle of incidence equals ______.",
+      "options": ["the angle of refraction", "the angle of reflection", "half the beam angle", "90 degrees"],
+      "correct_index": 1,
+      "explanation": "Reflection bounces the beam symmetrically: incoming angle = outgoing angle, measured from the surface normal."
+    },
+    {
+      "id": "c06",
+      "type": "concept",
+      "topic": "optics",
+      "question": "You tilt a mirror by 10 degrees. The reflected beam rotates by ______.",
+      "options": ["5 degrees", "10 degrees", "20 degrees", "90 degrees"],
+      "correct_index": 2,
+      "explanation": "The beam turns by DOUBLE the tilt: both the incoming and the outgoing ray rotate 10 degrees each, 20 degrees in total."
+    },
+    {
+      "id": "c07",
+      "type": "concept",
+      "topic": "ramp",
+      "question": "A cart is released from the SAME height, but on a steeper ramp. Its stopping distance on the flat ground becomes ______.",
+      "options": ["shorter", "longer, up to the ceiling H / mu_ground", "zero", "random"],
+      "correct_index": 1,
+      "explanation": "A steeper ramp wastes less distance fighting ramp friction, so the flat run grows — but never beyond the ceiling H / mu_ground."
+    },
+    {
+      "id": "c08",
+      "type": "concept",
+      "topic": "ramp",
+      "question": "The ramp tilt is BELOW the critical angle, where tan(theta_c) = mu_ramp. What happens to the cart?",
+      "options": ["It slides down slowly", "It never starts moving", "It flies off the ramp", "It stops at once"],
+      "correct_index": 1,
+      "explanation": "Below the critical angle static friction wins: the cart stays parked on the ramp (the game judges it too_shallow)."
+    },
+    {
+      "id": "c09",
+      "type": "concept",
+      "topic": "planets",
+      "question": "Which planet is the LARGEST in our Solar System?",
+      "options": ["Earth", "Saturn", "Jupiter", "Neptune"],
+      "correct_index": 2,
+      "explanation": "Jupiter is the giant of the Solar System — more than twice the mass of all the other planets combined."
+    },
+    {
+      "id": "c10",
+      "type": "concept",
+      "topic": "planets",
+      "question": "Which planet has the HOTTEST surface?",
+      "options": ["Mercury", "Venus", "Mars", "Jupiter"],
+      "correct_index": 1,
+      "explanation": "Venus, about 465 C: its thick carbon-dioxide atmosphere traps heat (a runaway greenhouse), beating Mercury even though Mercury is closer to the Sun."
+    },
+    {
+      "id": "v01",
+      "type": "vocab",
+      "topic": "friction",
+      "question": "Which Turkish meaning matches the English word FRICTION?",
+      "options": ["sürtünme", "yüzey", "gölge", "eğim"],
+      "correct_index": 0,
+      "explanation": "friction = sürtünme. The mission radio uses it for every surface: 'friction fights gravity'."
+    },
+    {
+      "id": "v02",
+      "type": "vocab",
+      "topic": "force",
+      "question": "Which Turkish meaning matches the English word SURFACE?",
+      "options": ["sürtünme", "yüzey", "hedef", "yansıma"],
+      "correct_index": 1,
+      "explanation": "surface = yüzey. Ice, sand and wood are the three surfaces of the crate missions."
+    },
+    {
+      "id": "v03",
+      "type": "vocab",
+      "topic": "shadow",
+      "question": "Which Turkish meaning matches the English word SHADOW?",
+      "options": ["ışık", "gölge", "güneş", "batı"],
+      "correct_index": 1,
+      "explanation": "shadow = gölge. 'The flag is 240 steps to the WEST' — the shadow tip is your aiming tool in missions 11-15."
+    },
+    {
+      "id": "v04",
+      "type": "vocab",
+      "topic": "shadow",
+      "question": "Which Turkish meaning matches the English word ELEVATION (sun elevation)?",
+      "options": ["mesafe", "yükseklik açısı", "derinlik", "genişlik"],
+      "correct_index": 1,
+      "explanation": "elevation = yükseklik açısı: the sun's angle above the horizon. Low elevation casts long shadows."
+    },
+    {
+      "id": "v05",
+      "type": "vocab",
+      "topic": "optics",
+      "question": "Which Turkish meaning matches the English word REFLECTION?",
+      "options": ["kırılma", "yansıma", "yutulma", "dokunma"],
+      "correct_index": 1,
+      "explanation": "reflection = yansıma. The laser in missions 16-20 reaches the receiver pad by reflection."
+    },
+    {
+      "id": "v06",
+      "type": "vocab",
+      "topic": "ramp",
+      "question": "Which Turkish meaning matches the English word INCLINE (slope)?",
+      "options": ["eğim", "hız", "kütle", "süre"],
+      "correct_index": 0,
+      "explanation": "incline / slope = eğim. 'Steepen the ramp!' — the Operator's drag changes the incline."
+    },
+    {
+      "id": "v07",
+      "type": "vocab",
+      "topic": "ramp",
+      "question": "Which Turkish meaning matches the English word RELEASE (verb, a cart)?",
+      "options": ["bırakmak", "itmek", "çekmek", "tutmak"],
+      "correct_index": 0,
+      "explanation": "release = bırakmak. 'LOCK IN RELEASE' — the cart is released from rest at the top of the ramp."
+    },
+    {
+      "id": "v08",
+      "type": "vocab",
+      "topic": "ramp",
+      "question": "Which Turkish meaning matches the English phrase TO COAST (a cart on the ground)?",
+      "options": ["serbestçe kaymak", "sıçramak", "dönmek", "parlamak"],
+      "correct_index": 0,
+      "explanation": "to coast = serbestçe kaymak: moving without pushing after leaving the ramp, until friction stops it."
+    },
+    {
+      "id": "v09",
+      "type": "vocab",
+      "topic": "force",
+      "question": "Which Turkish meaning matches the English word TARGET?",
+      "options": ["hedef", "başlangıç", "çizgi", "duvar"],
+      "correct_index": 0,
+      "explanation": "target = hedef. Every mission brief names a target: the pad, the flag, the receiver."
+    },
+    {
+      "id": "v10",
+      "type": "vocab",
+      "topic": "force",
+      "question": "Which Turkish meaning matches the English word CONSTANT (a speed)?",
+      "options": ["sabit", "değişken", "hızlı", "boş"],
+      "correct_index": 0,
+      "explanation": "constant = sabit. 'Constant velocity' is the balanced-force state the crate missions aim for."
+    }
+  ]
+}

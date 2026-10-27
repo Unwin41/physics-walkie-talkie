@@ -291,6 +291,66 @@
       font-size: 16px;
     }
 
+    /* ---- ön / son test bölümü ---- */
+    .t-exams {
+      background: var(--color-paper-card);
+      border: 2px solid var(--color-charcoal);
+      border-radius: 12px;
+      box-shadow: var(--shadow-card);
+      padding: 16px 18px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: relative;
+      overflow: hidden;
+    }
+    .t-exams::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 6px;
+      background: var(--color-chalk-yellow);
+      border-bottom: 1px solid var(--color-charcoal);
+    }
+    .t-exam-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+    .t-exam-title { font-family: 'Press Start 2P', monospace; font-size: 13px; letter-spacing: 1px; }
+    .t-exam-sub { font-size: 17px; color: var(--color-slate-muted); margin-top: 6px; max-width: 560px; line-height: 1.35; }
+
+    .t-table-wrap { overflow-x: auto; }
+    .t-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 17px;
+      background: var(--color-paper);
+      border: 2px solid var(--color-charcoal);
+      border-radius: 8px;
+    }
+    .t-table th, .t-table td {
+      border: 1px solid var(--color-charcoal);
+      padding: 6px 10px;
+      text-align: left;
+      white-space: nowrap;
+    }
+    .t-table th {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
+      letter-spacing: 1px;
+      background: var(--color-paper-shade);
+      color: var(--color-charcoal);
+    }
+    .t-table td.t-num, .t-table th.t-num { text-align: right; font-family: 'Space Mono', monospace; font-size: 15px; }
+    .t-table td.t-gain-plus { color: var(--color-sage-dark); font-weight: bold; }
+    .t-table td.t-gain-minus { color: var(--color-terracotta-dark); font-weight: bold; }
+    .t-table .t-chip { font-size: 7px; padding: 4px 7px; }
+    .t-table-note { font-size: 15px; color: var(--color-slate-muted); margin-top: 8px; }
+
     /* ---- anahtar istemi ---- */
     .t-key-overlay {
       position: fixed;
@@ -356,6 +416,26 @@
       <h2>YAYINDA FREKANS YOK</h2>
       <p>Henüz hiç oda açılmamış. Öğrencilerin <code>index.html</code> sayfasından bir oda
       kurmasını bekleyin; frekanslar açılır açılmaz burada listelenir.</p>
+    </section>
+
+    <section class="t-exams" id="t-exam-section" hidden>
+      <div class="t-exam-head">
+        <div>
+          <div class="t-exam-title">ÖN / SON TEST</div>
+          <div class="t-exam-sub">20 soruluk CLIL ölçme aracı — aynı test kampanya öncesi (PRE) ve
+          sonrasında (POST). Öğrenciler <code>/test</code> sayfasından girer; puanlama sunucuda
+          yapılır, cevap anahtarı test bitmeden öğrenciye asla gitmez. ÖN↔SON eşleştirme oda kodu
+          + çağrı adına göre yapılır.</div>
+        </div>
+        <div class="t-header-actions">
+          <button class="t-btn" id="t-btn-csv-rooms" title="Görev sonuçlarını CSV olarak indir">CSV: GÖREVLER</button>
+          <button class="t-btn" id="t-btn-csv-exams" title="Ön/son test sonuçlarını CSV olarak indir">CSV: TESTLER</button>
+        </div>
+      </div>
+      <section class="t-summary" id="t-exam-stats"></section>
+      <div class="t-table-wrap" id="t-exam-table"></div>
+      <div class="t-table-wrap" id="t-exam-unpaired"></div>
+      <div class="t-table-note" id="t-exam-note"></div>
     </section>
   </main>
 

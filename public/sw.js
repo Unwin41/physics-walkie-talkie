@@ -17,18 +17,26 @@
  */
 'use strict';
 
-const CACHE_NAME = 'pwt-v1';
+// Bumped to v2: the CLIL research layer joined the shell (test.html + test.js).
+// The exam bank (exam-bank.json) is deliberately NOT precached: it lives at
+// the project root outside public/ precisely so it is not a static file, and
+// the sanitized copy the student sees always comes from /api/exam/bank (in
+// PASS_THROUGH below — the instrument must never be answered from a stale
+// offline snapshot).
+const CACHE_NAME = 'pwt-v2';
 const PASS_THROUGH = [/^\/socket\.io(?:\/|$)/, /^\/api\//];
 
 const CORE = [
   'index.html',
   'solo.html',
   'teacher.html',
+  'test.html',
   'manifest.webmanifest',
   'config.js',
   'app.js',
   'solo.js',
   'teacher.js',
+  'test.js',
   'style.css',
   'levels.json',
   'planets.js',

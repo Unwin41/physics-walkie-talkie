@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pre &amp; Post Test // Physics Walkie-Talkie</title>
+  <!-- Student-facing CLIL instrument page. Only style.css is shared with the
+       game (paper palette + pixel fonts); every class here carries the "x-"
+       prefix so nothing can collide with the game's HUD classes. -->
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body.test-theme {
+      background-color: var(--color-paper);
+      background-image:
+        linear-gradient(var(--color-dot-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--color-dot-grid) 1px, transparent 1px);
+      background-size: 16px 16px, 16px 16px;
+      color: var(--color-charcoal);
+      font-family: 'VT323', 'Space Mono', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    .x-header {
+      background-color: var(--color-paper-shade);
+      border-bottom: 2px solid var(--color-charcoal);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: 0 10px 24px -14px rgba(43, 53, 57, 0.5);
+      flex-wrap: wrap;
+    }
+    .x-header-left { display: flex; align-items: center; gap: 14px; }
+    .x-rings { display: flex; gap: 7px; }
+    .x-rings span {
+      width: 12px; height: 20px;
+      background: var(--color-charcoal);
+      border-radius: 5px;
+      box-shadow: inset 1px 1px 2px rgba(255, 255, 255, 0.35);
+    }
+    .x-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 15px;
+      line-height: 1.4;
+      letter-spacing: 1px;
+    }
+    .x-title small {
+      display: block;
+      font-family: 'VT323', monospace;
+      font-size: 17px;
+      color: var(--color-slate-muted);
+      letter-spacing: 0.5px;
+      margin-top: 3px;
+    }
+    .x-phase-chip {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 10px;
+      padding: 8px 12px;
+      border: 2px solid var(--color-charcoal);
+      border-radius: 999px;
+      background: var(--color-chalk-yellow);
+      letter-spacing: 1px;
+    }
+    .x-phase-chip[data-phase='post'] { background: var(--color-sage); color: #FAF8F4; }
+
+    .x-main {
+      flex: 1;
+      width: 100%;
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 26px 20px 60px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .x-screen { display: none; flex-direction: column; gap: 18px; }
+    .x-screen.x-active { display: flex; }
+
+    .x-card {
+      background: var(--color-paper-card);
+      border: 2px solid var(--color-charcoal);
+      border-radius: 12px;
+      box-shadow: var(--shadow-card);
+      padding: 20px 22px;
+      position: relative;
+      overflow: hidden;
+    }
+    .x-card::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 6px;
+      background: var(--color-tape);
+      border-bottom: 1px solid var(--color-charcoal);
+    }
+
+    .x-stamp {
+      display: inline-block;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 9px;
+      letter-spacing: 2px;
+      padding: 6px 10px;
+      border: 2px solid var(--color-terracotta-dark);
+      border-radius: 6px;
+      color: var(--color-terracotta-dark);
+      transform: rotate(-2deg);
+      margin: 8px 0 10px;
+    }
+    .x-heading { font-family: 'Press Start 2P', monospace; font-size: 14px; line-height: 1.5; margin-bottom: 10px; }
+    .x-desc { font-size: 19px; line-height: 1.45; color: var(--color-charcoal); }
+    .x-muted { color: var(--color-slate-muted); }
+    .x-desc + .x-desc { margin-top: 6px; }
+
+    /* ---- start form ---- */
+    .x-phase-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+    .x-phase-btn {
+      flex: 1 1 200px;
+      text-align: left;
+      background: var(--color-paper);
+      border: 2px solid var(--color-charcoal);
+      border-radius: 10px;
+      box-shadow: 2px 2px 0px var(--color-charcoal);
+      padding: 12px 14px;
+      cursor: pointer;
+      font-family: 'VT323', monospace;
+      color: var(--color-charcoal);
+    }
+    .x-phase-btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0px var(--color-charcoal); }
+    .x-phase-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0px var(--color-charcoal); }
+    .x-phase-btn[data-on='true'] { background: var(--color-sage); color: #FAF8F4; }
+    .x-phase-btn .x-phase-name { font-family: 'Press Start 2P', monospace; font-size: 11px; display: block; margin-bottom: 6px; }
+    .x-phase-btn .x-phase-hint { font-size: 17px; line-height: 1.3; }
+
+    .x-field { margin-top: 14px; }
+    .x-label {
+      display: block;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 9px;
+      letter-spacing: 1px;
+      color: var(--color-slate-muted);
+      margin-bottom: 6px;
+    }
+    .x-input {
+      width: 100%;
+      font-family: 'Space Mono', monospace;
+      font-size: 18px;
+      padding: 10px 12px;
+      border: 2px solid var(--color-charcoal);
+      border-radius: 8px;
+      background: var(--color-paper);
+      color: var(--color-charcoal);
+      outline: none;
+    }
+    .x-input:focus { box-shadow: var(--glow-sage); }
+    .x-input.x-code { text-transform: uppercase; letter-spacing: 6px; max-width: 200px; }
+
+    .x-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 18px; }
+    .x-btn {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 11px;
+      padding: 12px 18px;
+      background: var(--color-paper-card);
+      color: var(--color-charcoal);
+      border: 2px solid var(--color-charcoal);
+      border-radius: 8px;
+      box-shadow: 2px 2px 0px var(--color-charcoal);
+      cursor: pointer;
+    }
+    .x-btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0px var(--color-charcoal); }
+    .x-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0px var(--color-charcoal); }
+    .x-btn-primary { background: var(--color-sage); color: #FAF8F4; }
+    .x-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+    .x-btn[disabled]:hover, .x-btn[disabled]:active { transform: none; box-shadow: 2px 2px 0px var(--color-charcoal); }
+
+    .x-error { color: var(--color-terracotta-dark); font-size: 17px; min-height: 20px; margin-top: 10px; }
+
+    /* ---- quiz screen ---- */
+    .x-progress-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 18px;
+      color: var(--color-slate-muted);
+    }
+    .x-counter { font-family: 'Press Start 2P', monospace; font-size: 11px; color: var(--color-charcoal); }
+    .x-bar {
+      height: 14px;
+      border: 2px solid var(--color-charcoal);
+      border-radius: 999px;
+      background: var(--color-paper-shade);
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .x-bar-fill { height: 100%; background: var(--color-sage); transition: width 0.3s var(--elastic-bounce); }
+
+    .x-q-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .x-chip {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
+      padding: 5px 8px;
+      border: 2px solid var(--color-charcoal);
+      border-radius: 999px;
+      letter-spacing: 1px;
+      background: var(--color-paper-shade);
+      white-space: nowrap;
+    }
+    .x-chip-concept { background: rgba(224, 109, 83, 0.22); }
+    .x-chip-vocab { background: rgba(74, 124, 89, 0.24); }
+
+    .x-question { font-size: 23px; line-height: 1.4; }
+
+    .x-options { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+    .x-option {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      text-align: left;
+      font-family: 'VT323', monospace;
+      font-size: 20px;
+      line-height: 1.3;
+      color: var(--color-charcoal);
+      background: var(--color-paper);
+      border: 2px solid var(--color-charcoal);
+      border-radius: 10px;
+      box-shadow: 2px 2px 0px var(--color-charcoal);
+      padding: 11px 14px;
+      cursor: pointer;
+    }
+    .x-option:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0px var(--color-charcoal); }
+    .x-option:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0px var(--color-charcoal); }
+    .x-option[data-on='true'] { background: var(--color-chalk-yellow); }
+    .x-option-letter {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 10px;
+      flex: none;
+      width: 26px;
+      height: 26px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid var(--color-charcoal);
+      border-radius: 6px;
+      background: var(--color-paper-card);
+      align-self: center;
+    }
+
+    /* ---- result screen ---- */
+    .x-score-row { display: flex; gap: 14px; flex-wrap: wrap; }
+    .x-score {
+      flex: 1 1 140px;
+      background: var(--color-paper);
+      border: 2px solid var(--color-charcoal);
+      border-radius: 10px;
+      box-shadow: var(--shadow-card-sm);
+      padding: 12px 16px 10px;
+    }
+    .x-score-label {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 9px;
+      color: var(--color-slate-muted);
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+    .x-score-value { font-size: 34px; line-height: 1; }
+    .x-score-value .x-sub { font-size: 18px; color: var(--color-slate-muted); }
+
+    .x-review { display: flex; flex-direction: column; gap: 12px; }
+    .x-review-item {
+      background: var(--color-paper);
+      border: 2px solid var(--color-charcoal);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 18px;
+      line-height: 1.4;
+    }
+    .x-review-item.x-wrong { border-color: var(--color-terracotta-dark); background: rgba(224, 109, 83, 0.10); }
+    .x-review-item.x-right { border-color: var(--color-sage-dark); background: rgba(74, 124, 89, 0.10); }
+    .x-review-q { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px; }
+    .x-review-num { font-family: 'Press Start 2P', monospace; font-size: 10px; flex: none; }
+    .x-review-ans { margin-top: 4px; }
+    .x-review-ans b { font-family: 'Space Mono', monospace; font-size: 15px; }
+    .x-review-expl { color: var(--color-slate-muted); margin-top: 4px; }
+
+    .x-footnote {
+      text-align: center;
+      font-size: 16px;
+      color: var(--color-slate-muted);
+      padding-bottom: 12px;
+    }
+    .x-footnote a { color: var(--color-slate-muted); }
+  </style>
+</head>
+<body class="test-theme">
+
+  <header class="x-header">
+    <div class="x-header-left">
+      <div class="x-rings"><span></span><span></span><span></span></div>
+      <div class="x-title">
+        PRE &amp; POST TEST
+        <small>Physics Walkie-Talkie // CLIL research instrument</small>
+      </div>
+    </div>
+    <div class="x-phase-chip" id="x-phase-chip" data-phase="pre">PRE-TEST</div>
+  </header>
+
+  <main class="x-main">
+
+    <!-- Screen 1: choose phase, sign in -->
+    <section class="x-screen x-active" id="x-screen-start">
+      <div class="x-card">
+        <div class="x-stamp">RESEARCH PROTOCOL</div>
+        <h2 class="x-heading">BEFORE YOU PLAY — OR AFTER</h2>
+        <p class="x-desc">
+          This is the same 20-question test your class takes <b>before</b> and <b>after</b>
+          the Physics Walkie-Talkie campaign. Answer in English — it is part of the CLIL
+          experiment, not a school grade.
+        </p>
+        <p class="x-desc x-muted">
+          10 physics questions + 10 mission vocabulary words · one answer per question ·
+          scored on the server · you see the correct answers only AFTER you submit.
+        </p>
+
+        <div class="x-phase-row" id="x-phase-row">
+          <button class="x-phase-btn" type="button" data-phase="pre" data-on="true">
+            <span class="x-phase-name">1 · PRE-TEST</span>
+            <span class="x-phase-hint">Take this BEFORE the campaign starts. Do not study for it — it measures what you already know.</span>
+          </button>
+          <button class="x-phase-btn" type="button" data-phase="post" data-on="false">
+            <span class="x-phase-name">2 · POST-TEST</span>
+            <span class="x-phase-hint">Take this AFTER your class finishes the 25 missions. Same questions — that is what makes the comparison fair.</span>
+          </button>
+        </div>
+
+        <div class="x-field">
+          <label class="x-label" for="x-name-input">YOUR NAME / CALL SIGN</label>
+          <input class="x-input" id="x-name-input" maxlength="24" autocomplete="off" placeholder="e.g. Nova">
+        </div>
+        <div class="x-field">
+          <label class="x-label" for="x-code-input">MISSION ROOM CODE — OPTIONAL</label>
+          <input class="x-input x-code" id="x-code-input" maxlength="4" autocomplete="off" placeholder="A7X2">
+          <p class="x-desc x-muted" style="margin-top:6px">
+            The 4-character frequency of your co-op room. It links your test to your
+            teammate — leave empty if you have none.
+          </p>
+        </div>
+
+        <div class="x-actions">
+          <button class="x-btn x-btn-primary" id="x-btn-start">START THE TEST</button>
+        </div>
+        <div class="x-error" id="x-start-error"></div>
+      </div>
+    </section>
+
+    <!-- Screen 2: one question at a time -->
+    <section class="x-screen" id="x-screen-quiz">
+      <div class="x-card">
+        <div class="x-progress-head">
+          <span class="x-counter" id="x-counter">QUESTION 1/20</span>
+          <span id="x-topic-line" class="x-muted"></span>
+        </div>
+        <div class="x-bar"><div class="x-bar-fill" id="x-bar-fill" style="width:0%"></div></div>
+
+        <div class="x-q-meta" id="x-q-meta" style="margin-top:16px"></div>
+        <div class="x-question" id="x-question"></div>
+        <div class="x-options" id="x-options"></div>
+
+        <div class="x-actions">
+          <button class="x-btn" id="x-btn-prev" disabled>&lt; BACK</button>
+          <button class="x-btn x-btn-primary" id="x-btn-next" disabled>NEXT &gt;</button>
+          <button class="x-btn x-btn-primary" id="x-btn-submit" hidden>LOCK IN &amp; SUBMIT</button>
+          <span class="x-muted" id="x-answered-note"></span>
+        </div>
+        <div class="x-error" id="x-quiz-error"></div>
+      </div>
+    </section>
+
+    <!-- Screen 3: score + full key -->
+    <section class="x-screen" id="x-screen-result">
+      <div class="x-card">
+        <div class="x-stamp">TEST COMPLETE</div>
+        <h2 class="x-heading" id="x-result-heading">YOUR RESULT</h2>
+        <div class="x-score-row" id="x-score-row"></div>
+        <p class="x-desc x-muted" id="x-result-note" style="margin-top:12px"></p>
+        <div class="x-actions">
+          <button class="x-btn" id="x-btn-again">TAKE THE OTHER PHASE</button>
+        </div>
+      </div>
+
+      <div class="x-card">
+        <h2 class="x-heading">ANSWER KEY &amp; EXPLANATIONS</h2>
+        <p class="x-desc x-muted" style="margin-bottom:12px">
+          Unlocked now that your attempt is submitted. Read these before the campaign —
+          the same physics is what the radio orders talk about.
+        </p>
+        <div class="x-review" id="x-review"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="x-footnote">
+    Physics Walkie-Talkie · <a href="/">back to the mission radio</a>
+  </footer>
+
+  <script src="test.js"></script>
+</body>
+</html>

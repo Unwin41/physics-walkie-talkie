@@ -8,6 +8,13 @@
  * half of any mission, so a student watching the console learns nothing that
  * would break the information gap.
  *
+ * The same single snapshot carries the CLIL pre/post test attempts (exams +
+ * examQuestionIds). The console pairs PRE<->POST rows by room code + call
+ * sign, shows mean-gain statistics and exports two CSV files (mission
+ * results, exam results with one 1/0 column per question) for the research
+ * report — written client-side, BOM included so Turkish Excel opens it as
+ * UTF-8 with ';' separators.
+ *
  * Turkish UI: the intended reader is the teacher running the CLIL lab, while
  * the game itself stays in English on purpose.
  */
@@ -36,7 +43,14 @@
     keyOverlay: document.getElementById('t-key-overlay'),
     keyForm: document.getElementById('t-key-form'),
     keyInput: document.getElementById('t-key-input'),
-    keyError: document.getElementById('t-key-error')
+    keyError: document.getElementById('t-key-error'),
+    examSection: document.getElementById('t-exam-section'),
+    examStats: document.getElementById('t-exam-stats'),
+    examTable: document.getElementById('t-exam-table'),
+    examUnpaired: document.getElementById('t-exam-unpaired'),
+    examNote: document.getElementById('t-exam-note'),
+    btnCsvRooms: document.getElementById('t-btn-csv-rooms'),
+    btnCsvExams: document.getElementById('t-btn-csv-exams')
   };
 
   var state = {
@@ -233,7 +247,253 @@
         return roomCard(room, data);
       }).join('');
       els.empty.hidden = (data.rooms || []).length > 0;
+      paintExams(data);
     }
+  }
+
+  // ---------- ön / son test (research layer) ----------
+
+  /** Pairing key: room code + case-blind call sign, exactly how the teacher
+   *  matches a student's PRE and POST attempt (no room code = shared pool). */
+  function pairKey(attempt) {
+    return String(attempt.roomCode || '').trim().toUpperCase() + '|' +
+      String(attempt.name || '').trim().toLowerCase();
+  }
+
+  /**
+   * Group the snapshot's exam rows: two entries sharing a key form a PRE->POST
+   * pair, everything else stays a single-phase attempt. The server sends the
+   * rows sorted by submit time, so a (theoretically impossible) duplicate key
+   * would resolve to the latest attempt — same rule as the server's overwrite.
+   */
+  function groupExams(exams) {
+    var byKey = {};
+    var order = [];
+    exams.forEach(function (attempt) {
+      var key = pairKey(attempt);
+      if (!byKey[key]) { byKey[key] = {}; order.push(key); }
+      byKey[key][attempt.phase === 'post' ? 'post' : 'pre'] = attempt;
+    });
+
+    var pairs = [];
+    var singles = [];
+    order.forEach(function (key) {
+      var row = byKey[key];
+      if (row.pre && row.post) pairs.push(row);
+      else singles.push(row.pre || row.post);
+    });
+    return { pairs: pairs, singles: singles };
+  }
+
+  function pct(score, total) {
+    return total ? Math.round(100 * score / total) : 0;
+  }
+
+  function fmt1(value) {
+    return (Math.round(value * 10) / 10).toFixed(1);
+  }
+
+  function signed1(value) {
+    return (value >= 0 ? '+' : '') + fmt1(value);
+  }
+
+  function phaseChip(phase) {
+    return phase === 'post'
+      ? '<span class="t-chip t-chip-mirror">SON</span>'
+      : '<span class="t-chip t-chip-quiz">ÖN</span>';
+  }
+
+  function paintExams(data) {
+    var exams = data.exams || [];
+    if (!exams.length) {
+      els.examSection.hidden = true;
+      return;
+    }
+    els.examSection.hidden = false;
+
+    var groups = groupExams(exams);
+    var pairs = groups.pairs;
+    var total = exams[0].total || 20;
+
+    // Mean-gain statistics over PAIRED students only — the single-submission
+    // rows cannot speak about learning, so they stay out of the means.
+    var sumPre = 0, sumPost = 0, sumConcept = 0, sumVocab = 0;
+    pairs.forEach(function (row) {
+      sumPre += row.pre.score;
+      sumPost += row.post.score;
+      sumConcept += row.post.conceptScore - row.pre.conceptScore;
+      sumVocab += row.post.vocabScore - row.pre.vocabScore;
+    });
+    var n = pairs.length;
+    var meanPre = n ? sumPre / n : 0;
+    var meanPost = n ? sumPost / n : 0;
+
+    els.examStats.innerHTML =
+      statCard('EŞLEŞEN ÖĞRENCİ', n, '') +
+      statCard('ÖN TEST ORT.', pct(meanPre, total), '% puan') +
+      statCard('SON TEST ORT.', pct(meanPost, total), '% puan') +
+      statCard('ORTALAMA KAZANIM', signed1(meanPost - meanPre), 'puan') +
+      statCard('KAVRAM KAZANIMI', signed1(n ? sumConcept / n : 0), 'puan') +
+      statCard('KELİME KAZANIMI', signed1(n ? sumVocab / n : 0), 'puan');
+
+    // Paired table: one row per student, PRE -> POST with the raw gain.
+    var pairRows = pairs.map(function (row) {
+      var gain = row.post.score - row.pre.score;
+      var gainClass = gain > 0 ? 't-gain-plus' : gain < 0 ? 't-gain-minus' : '';
+      return (
+        '<tr>' +
+        '<td>' + escapeHtml(row.pre.name) + '</td>' +
+        '<td>' + escapeHtml(row.pre.roomCode || '—') + '</td>' +
+        '<td class="t-num">' + row.pre.score + '/' + total + '</td>' +
+        '<td class="t-num">' + row.post.score + '/' + total + '</td>' +
+        '<td class="t-num ' + gainClass + '">' + signed1(gain) + '</td>' +
+        '<td>' + escapeHtml(relTime(row.post.submittedAt, data.now)) + '</td>' +
+        '</tr>'
+      );
+    });
+    els.examTable.innerHTML = pairs.length
+      ? '<table class="t-table"><thead><tr>' +
+        '<th>ÖĞRENCİ</th><th>ODA</th><th>ÖN</th><th>SON</th><th>KAZANIM</th><th>SON GİRİŞ</th>' +
+        '</tr></thead><tbody>' + pairRows.join('') + '</tbody></table>'
+      : '<div class="t-table-note">Henüz eşleşen öğrenci yok — aynı öğrenci hem ÖN hem SON testini aynı ' +
+        'oda kodu + adla girince burada listelenir.</div>';
+
+    var singleRows = groups.singles.map(function (attempt) {
+      return (
+        '<tr>' +
+        '<td>' + escapeHtml(attempt.name) + '</td>' +
+        '<td>' + escapeHtml(attempt.roomCode || '—') + '</td>' +
+        '<td>' + phaseChip(attempt.phase) + '</td>' +
+        '<td class="t-num">' + attempt.score + '/' + attempt.total + '</td>' +
+        '<td class="t-num">' + pct(attempt.score, attempt.total) + '%</td>' +
+        '<td>' + escapeHtml(relTime(attempt.submittedAt, data.now)) + '</td>' +
+        '</tr>'
+      );
+    });
+    els.examUnpaired.innerHTML = singles.length
+      ? '<table class="t-table"><thead><tr>' +
+        '<th>ÖĞRENCİ</th><th>ODA</th><th>FAZ</th><th>PUAN</th><th>BAŞARI</th><th>GİRİŞ</th>' +
+        '</tr></thead><tbody>' + singleRows.join('') + '</tbody></table>'
+      : '';
+
+    els.examNote.textContent =
+      'CSV: TESTLER dosyasında her soru için 1 (doğru) / 0 (yanlış) sütunu (q1..q' +
+      (data.examQuestionIds || []).length + ') vardır — madde analizi Excel/Python ile yapılabilir. ' +
+      'Tekrar girişler (mukerrer=1) sunucuda önceki denemenin ÜZERİNE yazar, sınıf ortalaması şişmez.';
+  }
+
+  // ---------- CSV export (client-side, Excel-TR friendly) ----------
+
+  function csvEscape(value) {
+    var s = value === null || value === undefined ? '' : String(value);
+    if (/[",;\n\r]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  /** ';' separated (Turkish Excel's list separator) + BOM + CRLF. */
+  function csvString(head, rows) {
+    var lines = [head.map(csvEscape).join(';')];
+    rows.forEach(function (row) {
+      lines.push(row.map(csvEscape).join(';'));
+    });
+    return '\uFEFF' + lines.join('\r\n');
+  }
+
+  function iso(t) {
+    return new Date(t).toISOString();
+  }
+
+  function fileStamp() {
+    var d = new Date();
+    var pad = function (x) { return (x < 10 ? '0' : '') + x; };
+    return '' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) +
+      '-' + pad(d.getHours()) + pad(d.getMinutes());
+  }
+
+  function downloadCsv(name, text) {
+    var blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 500);
+  }
+
+  /** One row per room: seats, progress, and a stars column per mission. */
+  function buildRoomsCsv(data) {
+    var levelCount = data.totalLevels || 0;
+    var head = ['oda_kodu', 'olusturma', 'son_etkinlik', 'kayitli', 'bitirdi',
+      'rehber', 'operator', 'gorev_no', 'gorev_tipi', 'yuzey', 'acik_gorev', 'toplam_yildiz'];
+    for (var i = 1; i <= levelCount; i++) head.push('gorev' + i + '_yildiz');
+
+    var rows = (data.rooms || []).map(function (room) {
+      var base = [
+        room.id,
+        iso(room.createdAt),
+        iso(room.lastActivity),
+        room.saved ? 1 : 0,
+        room.finished ? 1 : 0,
+        room.guide ? room.guide.name : '',
+        room.operator ? room.operator.name : '',
+        room.levelNumber,
+        room.levelType,
+        room.surfaceType || '',
+        room.unlockedLevels,
+        null
+      ];
+      var stars = 0;
+      var starCols = [];
+      for (var n = 1; n <= levelCount; n++) {
+        var s = room.levelStars[n] || 0;
+        starCols.push(s);
+        stars += s;
+      }
+      base[11] = stars;
+      return base.concat(starCols);
+    });
+    return csvString(head, rows);
+  }
+
+  /**
+   * One row per exam attempt, BOTH phases: identity, score lines, the pairing
+   * verdict and one 1/0 column per question (aligned with examQuestionIds) so
+   * item analysis runs straight off the export. `kazanim` is filled only when
+   * this row's owner has the opposite phase too.
+   */
+  function buildExamsCsv(data) {
+    var qids = data.examQuestionIds || [];
+    var exams = data.exams || [];
+    var groups = groupExams(exams);
+    var gains = {};
+    groups.pairs.forEach(function (row) {
+      gains[pairKey(row.pre)] = row.post.score - row.pre.score;
+    });
+
+    var head = ['faz', 'ogrenci', 'oda_kodu', 'gonderim', 'puan', 'toplam', 'yuzde',
+      'kavram_puan', 'kelime_puan', 'mukerrer', 'eslesti', 'kazanim'];
+    for (var i = 0; i < qids.length; i++) head.push('q' + (i + 1) + '_' + qids[i]);
+
+    var rows = exams.map(function (attempt) {
+      var gain = gains[pairKey(attempt)];
+      return [
+        attempt.phase,
+        attempt.name,
+        attempt.roomCode || '',
+        iso(attempt.submittedAt),
+        attempt.score,
+        attempt.total,
+        pct(attempt.score, attempt.total),
+        attempt.conceptScore,
+        attempt.vocabScore,
+        attempt.retake ? 1 : 0,
+        gain === undefined ? 0 : 1,
+        gain === undefined ? '' : gain
+      ].concat((attempt.items || []).slice(0, qids.length));
+    });
+    return csvString(head, rows);
   }
 
   // ---------- polling ----------
@@ -300,6 +560,16 @@
   });
 
   els.btnRefresh.addEventListener('click', tick);
+
+  els.btnCsvRooms.addEventListener('click', function () {
+    if (!state.data) return;
+    downloadCsv('pwt-gorevler-' + fileStamp() + '.csv', buildRoomsCsv(state.data));
+  });
+
+  els.btnCsvExams.addEventListener('click', function () {
+    if (!state.data) return;
+    downloadCsv('pwt-testler-' + fileStamp() + '.csv', buildExamsCsv(state.data));
+  });
 
   els.keyForm.addEventListener('submit', function (event) {
     event.preventDefault();

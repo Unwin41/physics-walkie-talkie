@@ -73,6 +73,54 @@ başlatırsanız panel anahtar ister (öğretmenin tarayıcısında bir kez sakl
 Ağdaki herkes `/api/teacher/rooms`'a ulaşabilir; okul LAN'ında açık bırakmak
 sorun değil, internette açılırsa mutlaka anahtar kullanın.
 
+## Araştırma modu: ön/son test ve CSV dışa aktarım
+
+Oyunun CLIL iddiasını ölçülebilir kılmak için Araştırma katmanı: aynı ölçme
+aracı kampanyadan **önce (PRE)** ve **sonra (POST)** uygulanır, kazanım
+karşılaştırılır.
+
+**Ölçme aracı — 20 soru, İngilizce:** 10 fizik kavramı + 10 görev kelimesi
+(sürtünme, gölge, yansıma, eğim...), kampanyadaki 5 konu bloğuyla hizalı.
+PRE ve POST aynı soruları sorar — kazanımlar ancak böyle karşılaştırılabilir.
+Havuz kök dizindeki `exam-bank.json`'da durur; dosya cevap anahtarını
+taşıdığı için bilerek `public/` DIŞINDADIR (statik olarak indirilemez).
+
+**Öğrenci sayfası — `http://localhost:3000/test`:** faz seçimi (PRE/POST),
+çağrı adı + opsiyonel 4 karakterlik oda kodu, tek soru/ekran. Puanlama
+sunucuda yapılır; doğru cevap ve açıklama yalnızca gönderimden sonra
+döner. `GET /api/exam/bank` anahtar sızdırılmış soruları verir,
+`POST /api/exam/submit` puanlar ve kaydeder.
+
+**Tek denem politikası:** her (faz, oda kodu, çağrı adı) üçlüsü için tek
+kayıt tutulur (`data/exams.json`, atomik tmp+rename). Aynı öğrenci aynı fazı
+yeniden girerse eski denemenin ÜZERİNE yazılır — tekrar test sınıf
+ortalamasını şişiremez. Ad eşleştirmesi büyük/küçük harf ve boşluk
+körlüdür.
+
+**Öğretmen paneli — ÖN/SON TEST bölümü:** panel aynı snapshot'tan
+(`/api/teacher/rooms` → `exams` + `examQuestionIds`) beslenir. ÖN↔SON
+satırları oda kodu + çağrı adına göre eşleştirilir; yalnızca eşleşen
+öğrenciler üzerinden ortalama kazanım (toplam, kavram, kelime) gösterilir,
+eşleşmemiş tek-faz denemeler ayrı tabloda listelenir.
+
+**CSV dışa aktarım** (panel düğmeleri; UTF-8 BOM + `;` ayraç — Türkçe Excel
+doğrudan açar):
+
+- `pwt-gorevler-*.csv` — oda başına bir satır: koltuklar, görev/tip/yüzey,
+  açılan görev, toplam yıldız ve görev başına yıldız sütunları
+  (`gorev1_yildiz`... `gorev25_yildiz`).
+- `pwt-testler-*.csv` — deneme başına bir satır: faz, öğrenci, oda, puan,
+  yüzde, kavram/kelime puanı, mükerrer (üzerine yazım) bayrağı, eşleşme ve
+  kazanç sütunu + her soru için 1 (doğru) / 0 (yanlış) sütunları
+  (`q1_c01`... `q20_v10`). Madde analizi (güçlü/zayıf soru, güçlü/zayıf
+  öğrenci) bu dosyadan yapılır.
+
+**Çalışma deseni (önerilen):** A sınıfı 25 görevlik kampanyayı oynar, B
+sınıfı (kontrol) aynı konuları geleneksel yöntemle işler. Her iki sınıfa da
+PRE ve POST uygulanır; ortalama kazanç (POST−PRE) iki grup arasında
+karşılaştırılır ve madde analizi ile desteklenir. Sonuç, panelin istatistik
+şeridinde ve iki CSV dosyasında hazır bekler.
+
 ## Kampanya dayanıklılığı ve yıldız otoritesi
 
 - **Kampanya kalıcılığı:** her oda, ilerlemesi (görev indeksi, açılan görevler,
@@ -104,6 +152,8 @@ Ardından tarayıcıda **http://localhost:3000** adresini aç.
 
 - `index.html` → iki kişilik (co-op) mod, Socket.IO sunucusu üzerinden çalışır.
 - `solo.html` → tek kişilik, tamamen çevrimdışı mod (sunucu gerekmez, ilerleme `localStorage`'da tutulur).
+- `/test` → öğrenci ön/son test sayfası (Araştırma modu, aşağıda).
+- `/teacher` → öğretmen konsolu: canlı sınıf izleme + CSV dışa aktarım.
 
 İki oyuncu için iki ayrı tarayıcı sekmesi/pencere açın:
 
@@ -119,14 +169,19 @@ veya `public/config.js` içindeki `window.PHYSICS_WALKIE_SERVER` değeri kullan�
 ```
 project/
 ├── server.js              # Express + Socket.IO co-op sunucusu (oda, rol, hakemlik,
-│                          #   yıldız otoritesi, kalıcılık, öğretmen API)
+│                          #   yıldız otoritesi, kalıcılık, öğretmen + sınav API)
 ├── package.json
-├── data/                  # sunucu çalışırken oluşur: rooms.json (kampanya kaydı)
+├── exam-bank.json         # 20 soruluk ön/son test havuzu + CEVAP ANAHTARI
+│                          #   (bilerek public/ dışında: statik indirilemez)
+├── data/                  # sunucu çalışırken oluşur: rooms.json (kampanya kaydı),
+│                          #   exams.json (ön/son test denemeleri)
 └── public/
     ├── index.html         # co-op lobi + Guide / Operator HUD
     ├── app.js             # co-op istemci denetleyicisi
-    ├── teacher.html       # öğretmen paneli (canlı sınıf izleme)
+    ├── teacher.html       # öğretmen paneli (canlı sınıf izleme + CSV)
     ├── teacher.js         # panel istemcisi (2 sn'de bir snapshot çeker)
+    ├── test.html          # öğrenci ön/son test sayfası (Araştırma modu)
+    ├── test.js            # test istemcisi (banka + puanlama API'si)
     ├── solo.html / solo.js# tek kişilik çevrimdışı mod
     ├── sw.js              # servis çalışanı (taşınabilir kurulum tam çevrimdışı)
     ├── physics.js         # kasa fiziği, canvas, telemetri
