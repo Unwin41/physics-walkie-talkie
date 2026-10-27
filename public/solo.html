@@ -389,6 +389,47 @@
             </div>
           </div>
 
+          <div id="ramp-stage" class="operator-lab-stage notebook-sheet shadow-stage hidden">
+            <div class="stage-header">
+              <div class="stage-info">
+                <span class="surface-badge">
+                  <iconify-icon icon="pixelarticons:database" class="badge-icon"></iconify-icon>
+                  <span>INCLINED RAMP LAB</span>
+                </span>
+                <span class="friction-badge">STEEPER SLOPE, LONGER COAST</span>
+              </div>
+              <div class="dynamometer-readout">
+                <iconify-icon icon="pixelarticons:speed-medium" class="dyn-icon"></iconify-icon>
+                <span class="dyn-label">TILT:</span>
+                <span class="dyn-value" id="op-ramp-angle">--</span>
+                <span class="dyn-label">RUN:</span>
+                <span class="dyn-value" id="op-cart-run">-- px</span>
+              </div>
+            </div>
+
+            <div class="physics-canvas-container" id="ramp-canvas-container">
+              <canvas id="ramp-canvas" width="880" height="380"></canvas>
+            </div>
+
+            <div class="stage-controls">
+              <div class="instruction-callout">
+                <iconify-icon icon="pixelarticons:info-box" class="callout-icon"></iconify-icon>
+                <span>Drag the <strong>CART KNOB</strong> to tilt the ramp: WEST flattens the board — below the critical angle friction wins and the cart <strong>never moves</strong>! EAST steepens it and the cart coasts PAST the pad. Park it exactly on the <strong>LANDING PAD</strong>, then lock the release in!</span>
+              </div>
+
+              <div class="action-buttons-group">
+                <button id="btn-lock-ramp" class="btn btn-terracotta btn-large elastic-btn">
+                  <iconify-icon icon="pixelarticons:check" class="btn-icon"></iconify-icon>
+                  <span>LOCK IN RELEASE (BIRAKIŞI KİLİTLE)</span>
+                </button>
+                <button id="btn-reset-ramp" class="btn btn-danger elastic-btn">
+                  <iconify-icon icon="pixelarticons:reload" class="btn-icon"></iconify-icon>
+                  <span>Reset Ramp</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
         <!-- CLIL Field Notes (hints + vocabulary) -->
         <div id="clil-panel" class="clil-intel-section notebook-sheet solo-clil-panel hidden">
           <div class="clil-tab-title">
@@ -480,10 +521,12 @@
   <script src="physics-eval.js"></script>
   <script src="shadow-eval.js"></script>
   <script src="mirror-eval.js"></script>
+  <script src="ramp-eval.js"></script>
   <script src="sfx.js"></script>
   <script src="physics.js"></script>
   <script src="shadow.js"></script>
   <script src="mirror.js"></script>
+  <script src="ramp.js"></script>
   <script src="planets.js"></script>
   <script src="solo.js"></script>
 </body>

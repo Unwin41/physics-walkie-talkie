@@ -414,6 +414,30 @@
                 </button>
               </div>
 
+              <!-- Inclined-ramp rounds (21-25): the Guide reads the pad
+                   distance from the brief, watches the live cart feed and
+                   holds the only LOCK button. -->
+              <div id="guide-ramp-ops" class="hidden">
+                <div class="telemetry-bar guide-shadow-telemetry">
+                  <div class="telemetry-item">
+                    <span class="t-label">TILT:</span>
+                    <span class="t-val highlight" id="g-ramp-angle">--</span>
+                  </div>
+                  <div class="telemetry-item">
+                    <span class="t-label">RUN:</span>
+                    <span class="t-val highlight shadow-inside" id="g-cart-run">-- px</span>
+                  </div>
+                  <div class="telemetry-item">
+                    <span class="t-label">PAD:</span>
+                    <span class="t-val shadow-inside" id="g-cart-diff">AWAITING FEED</span>
+                  </div>
+                </div>
+                <button id="btn-guide-lock-ramp" class="btn btn-terracotta btn-large elastic-btn guide-lock-btn" disabled>
+                  <iconify-icon icon="pixelarticons:check" class="btn-icon"></iconify-icon>
+                  <span>CONFIRM &amp; LOCK RELEASE (KİLİTLE)</span>
+                </button>
+              </div>
+
             <!-- Guide Activity Log -->
             <div class="radio-log-feed" id="guide-radio-log">
               <div class="log-title">
@@ -615,6 +639,46 @@
             </div>
           </div>
 
+          <div id="ramp-stage" class="operator-lab-stage notebook-sheet shadow-stage hidden">
+            <div class="stage-header">
+              <div class="stage-info">
+                <span class="surface-badge">
+                  <iconify-icon icon="pixelarticons:database" class="badge-icon"></iconify-icon>
+                  <span>INCLINED RAMP LAB</span>
+                </span>
+                <span class="friction-badge">STEEPER SLOPE, LONGER COAST</span>
+              </div>
+              <div class="dynamometer-readout">
+                <iconify-icon icon="pixelarticons:speed-medium" class="dyn-icon"></iconify-icon>
+                <span class="dyn-label">TILT:</span>
+                <span class="dyn-value" id="op-ramp-angle">--</span>
+                <span class="dyn-label">RUN:</span>
+                <span class="dyn-value" id="op-cart-run">-- px</span>
+              </div>
+            </div>
+
+            <!-- Canvas Container -->
+            <div class="physics-canvas-container" id="ramp-canvas-container">
+              <canvas id="ramp-canvas" width="880" height="380"></canvas>
+            </div>
+
+            <!-- Operator Action Controls. The LOCK button lives on the Guide's
+                 screen: the Operator only steers (the pad is hidden). -->
+            <div class="stage-controls">
+              <div class="instruction-callout">
+                <iconify-icon icon="pixelarticons:info-box" class="callout-icon"></iconify-icon>
+                <span>Drag the <strong>CART KNOB</strong> to tilt the ramp: WEST flattens the board (too flat and friction wins — the cart never starts!), EAST steepens it (the cart coasts past the pad!). You can't see the landing pad — <strong>your Guide</strong> has it. Follow their radio orders, then they lock the fold in.</span>
+              </div>
+
+              <div class="action-buttons-group">
+                <button id="btn-reset-ramp" class="btn btn-danger elastic-btn">
+                  <iconify-icon icon="pixelarticons:reload" class="btn-icon"></iconify-icon>
+                  <span>Reset Ramp</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
         </div>
 
       </div>
@@ -741,10 +805,12 @@
   <script src="physics-eval.js"></script>
   <script src="shadow-eval.js"></script>
   <script src="mirror-eval.js"></script>
+  <script src="ramp-eval.js"></script>
   <script src="sfx.js"></script>
   <script src="physics.js"></script>
   <script src="shadow.js"></script>
   <script src="mirror.js"></script>
+  <script src="ramp.js"></script>
   <!-- app.js is injected by the loader in <head> once Socket.IO is available. -->
 </body>
 </html>

@@ -59,6 +59,11 @@ document.addEventListener('DOMContentLoaded', () => {
     opBeamReach: document.getElementById('op-beam-reach'),
     btnLockMirror: document.getElementById('btn-lock-mirror'),
     btnResetMirror: document.getElementById('btn-reset-mirror'),
+    rampStage: document.getElementById('ramp-stage'),
+    opRampAngle: document.getElementById('op-ramp-angle'),
+    opCartRun: document.getElementById('op-cart-run'),
+    btnLockRamp: document.getElementById('btn-lock-ramp'),
+    btnResetRamp: document.getElementById('btn-reset-ramp'),
     modalStatsBox: document.getElementById('modal-stats-box'),
     opSurfaceName: document.getElementById('op-surface-name'),
     opFrictionCoeff: document.getElementById('op-friction-coeff'),
@@ -111,6 +116,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Light & mirror missions (levels 16-20)
     mirrorEngine: null,
     lastMirrorZone: null,
+    // Inclined-ramp missions (levels 21-25)
+    rampEngine: null,
+    lastRampZone: null,
     // Test override: the OPEN ALL button unlocks the archive for this session
     unlockAll: false
   };
@@ -295,6 +303,30 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // Live ramp HUD: board tilt in degrees + coast run in px, coloured by the
+  // zone where the cart's park point would land. Solo mode has full
+  // information (the pad is on-canvas), so the zone colours are live here.
+  // A zero run (below the critical angle) reads STUCK instead of a figure.
+  function updateRampReadouts() {
+    const eng = state.rampEngine;
+    if (!eng) return;
+    const zone = eng.zoneForRun();
+    [el.opRampAngle, el.opCartRun].forEach((node) => {
+      if (!node) return;
+      node.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
+      if (zone) node.classList.add(`shadow-${zone}`);
+    });
+    if (el.opRampAngle) el.opRampAngle.textContent = `${Math.round(eng.angleDeg())}°`;
+    if (el.opCartRun) {
+      const run = eng.cartRun();
+      el.opCartRun.textContent = run > 0 ? `${Math.round(run)} px` : 'STUCK';
+    }
+    if (zone && state.lastRampZone !== zone) {
+      if (zone === 'inside') sfx.playTargetSnap();
+      state.lastRampZone = zone;
+    }
+  }
+
   // The zone colour comes from where the crate will actually STOP
   // (physics-eval.js), so a green dial is always a real success.
   function applyForceZoneUI(force) {
@@ -330,25 +362,27 @@ document.addEventListener('DOMContentLoaded', () => {
     const isQuiz = levelType === 'quiz';
     const isShadow = levelType === 'shadow';
     const isMirror = levelType === 'mirror';
-    const data = level.shadow_data || level.mirror_data || level.operator_data || {};
+    const isRamp = levelType === 'ramp';
+    const data = level.shadow_data || level.mirror_data || level.ramp_data || level.operator_data || {};
 
     el.levelCounterDisplay.textContent = `Level ${levelNumber} of ${total}`;
     el.levelConceptDisplay.textContent = level.physics_concept;
     renderProgressTracker(levelNumber, total);
     el.displayLevelNumber.textContent = String(levelNumber);
-    el.displaySurfaceName.textContent = isQuiz ? 'SPACE EXAM' : isShadow ? 'SHADOW LAB' : isMirror ? 'LIGHT & MIRROR LAB' : String(data.surface_type || '').toUpperCase();
+    el.displaySurfaceName.textContent = isQuiz ? 'SPACE EXAM' : isShadow ? 'SHADOW LAB' : isMirror ? 'LIGHT & MIRROR LAB' : isRamp ? 'INCLINED RAMP LAB' : String(data.surface_type || '').toUpperCase();
     el.levelTag.classList.remove('hidden');
     el.surfaceTag.classList.remove('hidden');
     el.btnOpenNotebook.classList.remove('hidden');
-    setRestartButtonLabel(isShadow || isMirror);
+    setRestartButtonLabel(isShadow || isMirror || isRamp);
 
     // Levels with their own stage swap the physics deck out for their own:
-    // 6-10 are planet quizzes (answer deck), 11-15 sun & shadow rounds and
-    // 16-20 the light & mirror lab.
-    el.opPhysicsStage.classList.toggle('hidden', isQuiz || isShadow || isMirror);
+    // 6-10 are planet quizzes (answer deck), 11-15 sun & shadow rounds,
+    // 16-20 the light & mirror lab and 21-25 the inclined-ramp lab.
+    el.opPhysicsStage.classList.toggle('hidden', isQuiz || isShadow || isMirror || isRamp);
     el.quizStage.classList.toggle('hidden', !isQuiz);
     el.shadowStage.classList.toggle('hidden', !isShadow);
     el.mirrorStage.classList.toggle('hidden', !isMirror);
+    el.rampStage.classList.toggle('hidden', !isRamp);
 
     sfx.stopFriction();
     if (isQuiz) {
@@ -360,6 +394,8 @@ document.addEventListener('DOMContentLoaded', () => {
       state.shadowEngine = null;
       window.destroyMirrorEngine();
       state.mirrorEngine = null;
+      window.destroyRampEngine();
+      state.rampEngine = null;
       renderQuizStage(level);
     } else if (isShadow) {
       if (state.engine) {
@@ -368,6 +404,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       window.destroyMirrorEngine();
       state.mirrorEngine = null;
+      window.destroyRampEngine();
+      state.rampEngine = null;
       // Fresh shadow engine + canvas so no stale sun or listeners survive.
       state.lastShadowZone = null;
       state.shadowEngine = window.createShadowEngine(true);
@@ -382,6 +420,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       window.destroyShadowEngine();
       state.shadowEngine = null;
+      window.destroyRampEngine();
+      state.rampEngine = null;
       // Fresh mirror engine + canvas so no stale tilt or listeners survive.
       state.lastMirrorZone = null;
       state.mirrorEngine = window.createMirrorEngine(true);
@@ -389,6 +429,24 @@ document.addEventListener('DOMContentLoaded', () => {
       // Readouts + live zone colouring through the engine's 30 FPS packets.
       state.mirrorEngine.onMirrorUpdate = () => updateMirrorReadouts();
       updateMirrorReadouts();
+    } else if (isRamp) {
+      if (state.engine) {
+        state.engine.destroy();
+        state.engine = null;
+      }
+      window.destroyShadowEngine();
+      state.shadowEngine = null;
+      window.destroyMirrorEngine();
+      state.mirrorEngine = null;
+      // Fresh ramp engine + canvas so no stale tilt or listeners survive.
+      // Solo hands the pad to the engine (showTarget defaults on) and the
+      // verdict still runs through renderRampLock below.
+      state.lastRampZone = null;
+      state.rampEngine = window.createRampEngine(true);
+      state.rampEngine.setLevelData(data);
+      // Readouts + live zone colouring through the engine's 30 FPS packets.
+      state.rampEngine.onRampUpdate = () => updateRampReadouts();
+      updateRampReadouts();
     } else {
       window.destroyShadowEngine();
       state.shadowEngine = null;
@@ -396,6 +454,9 @@ document.addEventListener('DOMContentLoaded', () => {
       window.destroyMirrorEngine();
       state.mirrorEngine = null;
       state.lastMirrorZone = null;
+      window.destroyRampEngine();
+      state.rampEngine = null;
+      state.lastRampZone = null;
 
       const surfaceName = data.surface_type.charAt(0).toUpperCase() + data.surface_type.slice(1);
       el.opSurfaceName.querySelector('span').textContent = `Surface: ${surfaceName}`;
@@ -671,6 +732,47 @@ document.addEventListener('DOMContentLoaded', () => {
     sfx.playSpringTension(300 + (e.detail.angle + 84) * 4);
   });
 
+  // ==================== RAMP MISSION INPUT ====================
+  // Same instant verdict as the mirror rounds: evaluate the locked release
+  // with ramp-eval.js — the exact module the co-op server uses — and jump to
+  // the modal, quiz-style. Below the critical angle the cart never moves.
+  if (el.btnLockRamp) el.btnLockRamp.addEventListener('click', () => {
+    const eng = state.rampEngine;
+    if (!eng || !state.running) return;
+    const level = state.levels[state.index];
+    if (!level || level.level_type !== 'ramp') return;
+
+    const data = level.ramp_data;
+    const angle = eng.angleDeg();
+    const outcome = window.RampEval.outcomeFor(angle, data);
+    if (outcome !== 'success') state.errors++;
+
+    sfx.playRogerBeep();
+    eng.applyOutcome(outcome);
+
+    showEvaluationModal({
+      mode: 'ramp',
+      outcome,
+      playerAngle: angle,
+      runLength: Math.round(window.RampEval.runOut(angle, data)),
+      feedbackText: level.feedback[outcome] || level.feedback.success,
+      level_id: level.level_id
+    });
+  });
+
+  if (el.btnResetRamp) el.btnResetRamp.addEventListener('click', () => {
+    if (!state.rampEngine) return;
+    state.rampEngine.resetRamp();
+    state.lastRampZone = null;
+    updateRampReadouts();
+  });
+
+  // Drag feedback sound while the board tilts (frequency tracks the tilt).
+  window.addEventListener('rampMove', (e) => {
+    if (!state.rampEngine) return;
+    sfx.playSpringTension(300 + (e.detail.angle + 84) * 4);
+  });
+
   // Same mission, fresh timer — mirrors the co-op "Try Again" button.
   el.btnRestartLevel.addEventListener('click', () => {
     sfx.stopFriction();
@@ -731,6 +833,18 @@ document.addEventListener('DOMContentLoaded', () => {
     return { stamp: 'SHORT REACH', title: 'Light Too Short!', svg: svgTooLowStall };
   }
 
+  // Ramp verdict banner data — the mirror set plus the too_shallow case
+  // where static friction won and the cart never left the board.
+  function rampVerdictKind(outcome) {
+    if (outcome === 'too_long') {
+      return { stamp: 'OVERSHOT', title: 'Cart Too Far!', svg: svgTooHighCrash };
+    }
+    if (outcome === 'too_shallow') {
+      return { stamp: 'TOO SHALLOW', title: 'The Cart Never Started!', svg: svgTooLowStall };
+    }
+    return { stamp: 'SHORT COAST', title: 'Cart Too Short!', svg: svgTooLowStall };
+  }
+
   // Non-success light reports open with the numbers of the attempt, then the
   // radio feedback — the modal is where the measurement becomes readable.
   function buildShadowFeedback(evaluation) {
@@ -745,11 +859,19 @@ document.addEventListener('DOMContentLoaded', () => {
     return `${stats} ${evaluation.feedbackText || ''}`.trim();
   }
 
+  // Ramp twin: the coast run is the cart's own measurable figure.
+  function buildRampFeedback(evaluation) {
+    if (evaluation.mode !== 'ramp') return evaluation.feedbackText;
+    const stats = `Board at ${evaluation.playerAngle}°, coast ${evaluation.runLength} px.`;
+    return `${stats} ${evaluation.feedbackText || ''}`.trim();
+  }
+
   function showEvaluationModal(evaluation) {
     const isQuiz = evaluation.mode === 'quiz';
     const isShadow = evaluation.mode === 'shadow';
     const isMirror = evaluation.mode === 'mirror';
-    const isLight = isShadow || isMirror;
+    const isRamp = evaluation.mode === 'ramp';
+    const isLight = isShadow || isMirror || isRamp;
     const timerResult = stopMissionTimer();
     el.statTimeTaken.textContent = timerResult.formatted;
     if (isQuiz || isLight) {
@@ -757,7 +879,9 @@ document.addEventListener('DOMContentLoaded', () => {
       el.modalStatsBox.classList.add('hidden');
       el.modalMessage.textContent = evaluation.outcome === 'success'
         ? [evaluation.feedbackText, evaluation.explanation].filter(Boolean).join(' ')
-        : isMirror ? buildMirrorFeedback(evaluation) : buildShadowFeedback(evaluation);
+        : isMirror ? buildMirrorFeedback(evaluation)
+          : isRamp ? buildRampFeedback(evaluation)
+            : buildShadowFeedback(evaluation);
     } else {
       el.modalStatsBox.classList.remove('hidden');
       el.statAppliedForce.textContent = `${evaluation.appliedForce.toFixed(1)} N`;
@@ -817,6 +941,18 @@ document.addEventListener('DOMContentLoaded', () => {
       // Mirror verdicts: same icons, optics wording ("short/long reach",
       // "off course" for beams that never touched the ground).
       const kind = mirrorVerdictKind(evaluation.outcome);
+      sfx.playErrorThud();
+      el.modalStarsBox.classList.add('hidden');
+      el.modalContentCard.className = 'modal-card notebook-sheet';
+      el.modalStampBadge.textContent = kind.stamp;
+      el.modalTitle.textContent = kind.title;
+      el.modalIcon.innerHTML = kind.svg;
+      el.btnModalRetry.classList.remove('hidden');
+      el.btnModalNext.classList.add('hidden');
+    } else if (isRamp) {
+      // Ramp verdicts: same icons, ramp wording; too_shallow = static
+      // friction won, the cart never left the board.
+      const kind = rampVerdictKind(evaluation.outcome);
       sfx.playErrorThud();
       el.modalStarsBox.classList.add('hidden');
       el.modalContentCard.className = 'modal-card notebook-sheet';
@@ -905,7 +1041,9 @@ document.addEventListener('DOMContentLoaded', () => {
           ? 'SHADOW'
           : level.level_type === 'mirror'
             ? 'MIRROR'
-            : String((level.operator_data && level.operator_data.surface_type) || '').toUpperCase();
+            : level.level_type === 'ramp'
+              ? 'RAMP'
+              : String((level.operator_data && level.operator_data.surface_type) || '').toUpperCase();
       card.className = `level-card elastic-btn ${unlocked ? 'unlocked' : 'locked'} ${levelNumber === state.index + 1 ? 'current' : ''}`;
       card.innerHTML = `
         <span class="level-card-num">${levelNumber}</span>

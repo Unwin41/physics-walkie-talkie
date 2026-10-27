@@ -1,0 +1,330 @@
+/**
+ * Physics Walkie-Talkie — Teacher Console client.
+ *
+ * Live read-only classroom view: every open room, its two seats, the mission
+ * both players are on and a short activity trail, polled from the server's
+ * /api/teacher/rooms snapshot. The endpoint (like this page) only ever sees
+ * finished facts — names, codes, star counts, outcomes — never the hidden
+ * half of any mission, so a student watching the console learns nothing that
+ * would break the information gap.
+ *
+ * Turkish UI: the intended reader is the teacher running the CLIL lab, while
+ * the game itself stays in English on purpose.
+ */
+'use strict';
+
+(function () {
+  var POLL_MS = 2000;
+  var KEY_STORAGE = 'physics-walkie-teacher-key';
+  var LOG_ROWS = 5;
+
+  var TYPE_META = {
+    physics: { label: 'KUVVET GÖREVİ', cls: 't-chip-physics' },
+    quiz: { label: 'UZAY SINAVI', cls: 't-chip-quiz' },
+    shadow: { label: 'GÖLGE LAB', cls: 't-chip-shadow' },
+    mirror: { label: 'AYNA LAB', cls: 't-chip-mirror' },
+    ramp: { label: 'RAMPA LAB', cls: 't-chip-ramp' }
+  };
+
+  var els = {
+    summary: document.getElementById('t-summary'),
+    status: document.getElementById('t-status'),
+    grid: document.getElementById('t-room-grid'),
+    empty: document.getElementById('t-empty'),
+    btnAuto: document.getElementById('t-btn-auto'),
+    btnRefresh: document.getElementById('t-btn-refresh'),
+    keyOverlay: document.getElementById('t-key-overlay'),
+    keyForm: document.getElementById('t-key-form'),
+    keyInput: document.getElementById('t-key-input'),
+    keyError: document.getElementById('t-key-error')
+  };
+
+  var state = {
+    data: null,
+    lastRenderJson: '',
+    key: localStorage.getItem(KEY_STORAGE) || '',
+    auto: true,
+    timer: null,
+    inFlight: false,
+    error: false,
+    keyPromptOpen: false
+  };
+
+  // ---------- helpers ----------
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
+  function relTime(t, now) {
+    var s = Math.max(0, Math.floor((now - t) / 1000));
+    if (s < 45) return s + ' sn önce';
+    var m = Math.floor(s / 60);
+    if (m < 60) return m + ' dk önce';
+    var h = Math.floor(m / 60);
+    if (h < 24) return h + ' sa önce';
+    return Math.floor(h / 24) + ' gün önce';
+  }
+
+  function clockTime(t) {
+    return new Date(t).toLocaleTimeString('tr-TR', { hour12: false });
+  }
+
+  function typeChip(levelType, surfaceType) {
+    var meta = TYPE_META[levelType] || TYPE_META.physics;
+    var label = meta.label;
+    if (levelType === 'physics' && surfaceType) {
+      label = 'KUVVET · ' + String(surfaceType).toUpperCase();
+    }
+    return '<span class="t-chip ' + meta.cls + '">' + escapeHtml(label) + '</span>';
+  }
+
+  function seatRow(roleLabel, seat, vacantText) {
+    var dot = 't-dot-off';
+    if (seat) dot = seat.connected ? 't-dot-on' : 't-dot-hold';
+    var name = seat ? escapeHtml(seat.name) : '<span class="t-seat-name t-vacant">' + vacantText + '</span>';
+    var title = !seat
+      ? 'Boş koltuk'
+      : seat.connected ? 'Bağlı' : 'Koltuk tutuluyor — 10 sn içinde dönerse devam eder';
+    return (
+      '<div class="t-seat">' +
+      '<span class="t-seat-role">' + roleLabel + '</span>' +
+      '<span class="t-seat-name">' + name + '</span>' +
+      '<span class="t-dot ' + dot + '" title="' + title + '"></span>' +
+      '</div>'
+    );
+  }
+
+  function starsGlyph(n) {
+    return '★★★'.slice(0, n) + '☆☆☆'.slice(0, 3 - n);
+  }
+
+  // ---------- rendering ----------
+
+  function paintSummary(data) {
+    var rooms = data.rooms;
+    var connectedSeats = 0;
+    var totalStars = 0;
+    rooms.forEach(function (room) {
+      if (room.guide && room.guide.connected) connectedSeats += 1;
+      if (room.operator && room.operator.connected) connectedSeats += 1;
+      for (var n in room.levelStars) {
+        if (Object.prototype.hasOwnProperty.call(room.levelStars, n)) {
+          totalStars += room.levelStars[n] || 0;
+        }
+      }
+    });
+    var finished = rooms.filter(function (room) { return room.finished; }).length;
+    els.summary.innerHTML =
+      statCard('AKTİF FREKANS', rooms.length, '') +
+      statCard('BAĞLI ÖĞRENCİ', connectedSeats, '/' + (rooms.length * 2)) +
+      statCard('TOPLAM YILDIZ', totalStars, '/' + (rooms.length * 3 * data.totalLevels)) +
+      statCard('TAMAMLANAN KAMPANYA', finished, '');
+  }
+
+  function statCard(label, value, sub) {
+    return (
+      '<div class="t-stat">' +
+      '<div class="t-stat-label">' + label + '</div>' +
+      '<div class="t-stat-value">' + value +
+      (sub ? '<span class="t-sub">' + escapeHtml(sub) + '</span>' : '') +
+      '</div></div>'
+    );
+  }
+
+  function paintStatus(data) {
+    var left = state.auto
+      ? 'Saniyede yarım kez yenileniyor · ' + data.rooms.length + ' oda'
+      : 'Canlı yenileme kapalı — YENİLE düğmesine basın';
+    var right = data.now ? 'Son güncelleme ' + clockTime(data.now) : '';
+    if (data.teacherKeyRequired) {
+      left += ' · Anahtarlı mod';
+    }
+    var html = '<span>' + escapeHtml(left) + '</span><span>' + escapeHtml(right) + '</span>';
+    if (state.error) {
+      html = '<span class="t-error">Bağlantı koptu — yeniden deneniyor...</span>';
+    }
+    els.status.innerHTML = html;
+  }
+
+  function paintStarGrid(room, totalLevels) {
+    var cells = '';
+    for (var n = 1; n <= totalLevels; n += 1) {
+      var stars = room.levelStars[n] || 0;
+      var locked = n > room.unlockedLevels && !room.finished;
+      cells += (
+        '<div class="t-cell t-s' + stars + (locked ? ' t-locked' : '') + '" ' +
+        'title="Görev ' + n + ' — ' + stars + '/3 yıldız">' +
+        '<span>' + n + '</span>' +
+        '<span class="t-cell-stars">' + starsGlyph(stars) + '</span>' +
+        '</div>'
+      );
+    }
+    return '<div class="t-stars">' + cells + '</div>';
+  }
+
+  function paintLog(room) {
+    var entries = (room.log || []).slice(-LOG_ROWS).reverse();
+    if (!entries.length) {
+      return '<ul class="t-log"><li class="t-log-empty">Henüz etkinlik yok</li></ul>';
+    }
+    var rows = entries.map(function (entry) {
+      return (
+        '<li>' +
+        '<span class="t-log-time">' + clockTime(entry.t) + '</span>' +
+        '<span>' + escapeHtml(entry.msg) + '</span>' +
+        '</li>'
+      );
+    });
+    return '<ul class="t-log">' + rows.join('') + '</ul>';
+  }
+
+  function roomCard(room, data) {
+    var finished = room.finished
+      ? '<span class="t-chip t-chip-done" title="Tüm görevler tamamlandı">KAMPANYA ✓</span>'
+      : '';
+    var savedChip = room.saved
+      ? '<span class="t-chip t-chip-saved" title="Sunucu yeniden başladı — frekans kayıttan devam edebilir">KAYITLI</span>'
+      : '';
+    return (
+      '<article class="t-room">' +
+      '<div class="t-room-head">' +
+      '<div>' +
+      '<div class="t-room-code">' + escapeHtml(room.id) + '</div>' +
+      '<div class="t-room-age">' + escapeHtml(relTime(room.createdAt, data.now)) + ' açıldı</div>' +
+      '</div>' +
+      finished +
+      savedChip +
+      typeChip(room.levelType, room.surfaceType) +
+      '</div>' +
+      seatRow('GUIDE', room.guide, '— boş koltuk —') +
+      seatRow('OPERATÖR', room.operator, '— boş koltuk —') +
+      '<div class="t-mission">' +
+      '<div class="t-mission-head">' +
+      '<span class="t-mission-num">GÖREV ' + room.levelNumber + '/' + data.totalLevels + '</span>' +
+      '<span class="t-concept" title="' + escapeHtml(room.physicsConcept || '') + '">' +
+      escapeHtml(room.physicsConcept || '') + '</span>' +
+      '</div>' +
+      '<div class="t-bar" title="' + room.unlockedLevels + '/' + data.totalLevels + ' görev açık">' +
+      '<div class="t-bar-fill" style="width:' +
+      Math.round(100 * room.unlockedLevels / data.totalLevels) + '%"></div>' +
+      '</div>' +
+      '</div>' +
+      paintStarGrid(room, data.totalLevels) +
+      paintLog(room) +
+      '</article>'
+    );
+  }
+
+  function render() {
+    var data = state.data;
+    if (!data) return;
+    var json = JSON.stringify(data);
+    if (json === state.lastRenderJson) {
+      paintStatus(data); // stamp beat may change even when rooms don't
+    } else {
+      state.lastRenderJson = json;
+      paintSummary(data);
+      paintStatus(data);
+
+      els.grid.innerHTML = (data.rooms || []).map(function (room) {
+        return roomCard(room, data);
+      }).join('');
+      els.empty.hidden = (data.rooms || []).length > 0;
+    }
+  }
+
+  // ---------- polling ----------
+
+  function snapshotUrl() {
+    var url = new URL('api/teacher/rooms', window.location.href);
+    if (state.key) url.searchParams.set('key', state.key);
+    return url;
+  }
+
+  function showKeyPrompt(message) {
+    state.keyPromptOpen = true;
+    els.keyOverlay.classList.add('t-open');
+    els.keyError.textContent = message || '';
+    els.keyInput.focus();
+  }
+
+  function hideKeyPrompt() {
+    state.keyPromptOpen = false;
+    els.keyOverlay.classList.remove('t-open');
+    els.keyError.textContent = '';
+  }
+
+  function tick() {
+    if (state.inFlight) return Promise.resolve();
+    state.inFlight = true;
+    return fetch(snapshotUrl(), { cache: 'no-store' })
+      .then(function (res) {
+        if (res.status === 401) throw { unauthorized: true, res: res };
+        if (!res.ok) throw new Error('http_' + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        state.data = data;
+        state.error = false;
+        if (state.keyPromptOpen) hideKeyPrompt();
+        render();
+      })
+      .catch(function (err) {
+        if (err && err.unauthorized) {
+          if (!state.keyPromptOpen) {
+            state.key = '';
+            localStorage.removeItem(KEY_STORAGE);
+            showKeyPrompt('Anahtar hatalı ya da eksik. Yeniden deneyin.');
+          }
+          return;
+        }
+        if (!state.keyPromptOpen) {
+          state.error = true;
+          if (state.data) paintStatus(state.data);
+        }
+      })
+      .finally(function () {
+        state.inFlight = false;
+      });
+  }
+
+  // ---------- wiring ----------
+
+  els.btnAuto.addEventListener('click', function () {
+    state.auto = !state.auto;
+    els.btnAuto.setAttribute('data-on', state.auto ? 'true' : 'false');
+    render();
+  });
+
+  els.btnRefresh.addEventListener('click', tick);
+
+  els.keyForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var key = els.keyInput.value.trim();
+    if (!key) return;
+    state.key = key;
+    fetch(snapshotUrl(), { cache: 'no-store' })
+      .then(function (res) {
+        if (res.status === 401) {
+          showKeyPrompt('Anahtar kabul edilmedi.');
+          return;
+        }
+        localStorage.setItem(KEY_STORAGE, key);
+        hideKeyPrompt();
+        return tick();
+      });
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && state.auto) tick();
+  });
+
+  state.timer = setInterval(function () {
+    if (state.auto && !document.hidden) tick();
+  }, POLL_MS);
+
+  tick();
+})();

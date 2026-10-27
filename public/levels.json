@@ -688,5 +688,180 @@
       "too_long": "A hair past the band! Raise the tilt by a breath, over!",
       "wrong_side": "The beam escaped the lab without landing! Bring the tilt back into the golden window, over!"
     }
+  },
+  {
+    "level_id": 21,
+    "level_type": "ramp",
+    "physics_concept": "Gentle Incline on the Wet Board (Islak Tahtada Düşük Eğim)",
+    "guide_data": {
+      "radio_prompt": "Ramp mission! The cart sits on top of a gentle wet board ramp. A soft slope gives the cart a short coast. Guide the operator to release it so the cart stops 240 steps down the ramp, over!",
+      "hints": [
+        "Wet board = ıslak tahta (kaygan rampa, cart kolay kayar)",
+        "Gentle = hafif / düşük eğim",
+        "Release = bırakmak (kolu batıya çekmek eğimi azaltır)"
+      ],
+      "vocab": {
+        "incline": "eğim",
+        "slope": "yamaç",
+        "release": "bırakmak",
+        "slippery": "kaygan",
+        "friction": "sürtünme"
+      }
+    },
+    "ramp_data": {
+      "ramp_base_x": 120,
+      "ramp_height": 150,
+      "mu_ramp": 0.18,
+      "mu_ground": 0.3,
+      "distance": 240,
+      "target_width": 64,
+      "angle_start": 14,
+      "unit": "px"
+    },
+    "feedback": {
+      "too_shallow": "The slope was too gentle! The cart never even started sliding — tilt it steeper, over!",
+      "too_short": "Almost there! The cart stopped before the landing pad — give it a steeper board next scan, over!",
+      "too_long": "Too steep! The cart rocketed past the pad! Flatten the board a bit, over!",
+      "success": "Picture-perfect release! The cart kissed the pad and parked right on the mark! Outstanding teamwork!"
+    }
+  },
+  {
+    "level_id": 22,
+    "level_type": "ramp",
+    "physics_concept": "Standard Wooden Ramp (Standart Ahşap Rampa)",
+    "guide_data": {
+      "radio_prompt": "Attention agent! New terrain: a standard wooden ramp, medium slope yields a medium glide. Release the cart so it halts 200 steps from the ramp foot, over!",
+      "hints": [
+        "Wood = ahşap rampa",
+        "Medium slope = orta eğim",
+        "Halt = durdurmak"
+      ],
+      "vocab": {
+        "wooden": "ahşap",
+        "ramp": "rampa / eğik düzlem",
+        "halt": "durdurmak",
+        "gravity": "yerçekimi"
+      }
+    },
+    "ramp_data": {
+      "ramp_base_x": 120,
+      "ramp_height": 170,
+      "mu_ramp": 0.3,
+      "mu_ground": 0.35,
+      "distance": 200,
+      "target_width": 60,
+      "angle_start": 16,
+      "unit": "px"
+    },
+    "feedback": {
+      "too_shallow": "Static friction won — the cart stayed parked on the board! Raise the incline, over!",
+      "too_short": "Not enough angle! Short of the pad by a whisker — steepen the ramp, over!",
+      "too_long": "Whoa! Way past the pad — that was a rollercoaster! Ease up on the tilt, over!",
+      "success": "Bullseye! The wooden ramp delivered the cart exactly where it belongs! Splendid!"
+    }
+  },
+  {
+    "level_id": 23,
+    "level_type": "ramp",
+    "physics_concept": "Rough Carpet Ramp (Pürüzlü Halı Rampa)",
+    "guide_data": {
+      "radio_prompt": "Mission scan: this ramp is covered in rough carpet. Friction bites hard, so only a steep board can push the cart loose from rest. Target halt: 160 steps from the foot, over!",
+      "hints": [
+        "Rough carpet = pürüzlü halı (aksak sürtünme!)",
+        "Steep = dik",
+        "Critical slope = kritik eğim (altında arabacı kımıldamaz)"
+      ],
+      "vocab": {
+        "carpet": "halı",
+        "rough": "pürüzlü",
+        "gravity": "yerçekimi",
+        "critical angle": "kritik açı"
+      }
+    },
+    "ramp_data": {
+      "ramp_base_x": 120,
+      "ramp_height": 140,
+      "mu_ramp": 0.45,
+      "mu_ground": 0.4,
+      "distance": 160,
+      "target_width": 52,
+      "angle_start": 20,
+      "unit": "px"
+    },
+    "feedback": {
+      "too_shallow": "Carpet grabs everything — the cart never broke away! Go steep, way steeper, over!",
+      "too_short": "Still short of the pad! More tilt to beat the carpet, over!",
+      "too_long": "Blasting past the pad! Tame the angle down a notch, over!",
+      "success": "That steep-board read was textbook physics! The cart stopped dead on the pad! Bravo!"
+    }
+  },
+  {
+    "level_id": 24,
+    "level_type": "ramp",
+    "physics_concept": "Long Run-Out Glass Ramp (Uzun Duru Cam Rampa)",
+    "guide_data": {
+      "radio_prompt": "Final-step scan: a glassy ramp over a long slippery ground. The cart glides far, so the correct release angle is modest. Land the cart 300 steps out, over!",
+      "hints": [
+        "Glass = cam (akıcı rampa)",
+        "Long slippery ground = uzun kaygan zemin",
+        "Modest slope = ölçülü eğim"
+      ],
+      "vocab": {
+        "glass": "cam",
+        "slippery": "kaygan",
+        "run-out": "durulma mesafesi",
+        "momentum": "momentum"
+      }
+    },
+    "ramp_data": {
+      "ramp_base_x": 120,
+      "ramp_height": 190,
+      "mu_ramp": 0.25,
+      "mu_ground": 0.28,
+      "distance": 300,
+      "target_width": 72,
+      "angle_start": 18,
+      "unit": "px"
+    },
+    "feedback": {
+      "too_shallow": "Barely a nudge — the cart froze on the glass! Push the angle up, over!",
+      "too_short": "Atoms from the pad! A touch steeper finishes the job, over!",
+      "too_long": "Too much angle! The slick ground carried the cart miles past — calm it down, over!",
+      "success": "Silky run! The glass ramp swung the cart straight onto the pad! Precision flying, over!"
+    }
+  },
+  {
+    "level_id": 25,
+    "level_type": "ramp",
+    "physics_concept": "Steep Gravel Ramp Grand Final (Dik Çakıl Rampa Final)",
+    "guide_data": {
+      "radio_prompt": "Grand finale, agents! Coarse gravel on the ramp BRUTES the friction, so it needs the steepest release of the whole campaign. Park the cart 260 steps from the foot and bring the campaign home, over!",
+      "hints": [
+        "Gravel = çakıl (yüksek sürtünme)",
+        "Steep release = dik bırakış",
+        "Grand final = büyük final!"
+      ],
+      "vocab": {
+        "gravel": "çakıl",
+        "coarse": "iri / pürüzlü",
+        "at maximum incline": "maksimum eğimde"
+      }
+    },
+    "ramp_data": {
+      "ramp_base_x": 120,
+      "ramp_height": 160,
+      "mu_ramp": 0.35,
+      "mu_ground": 0.33,
+      "distance": 260,
+      "target_width": 48,
+      "angle_start": 22,
+      "unit": "px"
+    },
+    "feedback": {
+      "too_shallow": "The gravel pinned the cart — no motion at that tilt! Maximum steepness needed, over!",
+      "too_short": "So close! One notch steeper flips it onto the pad, over!",
+      "too_long": "Cart overshot the pad badly! Pull the tilt back, over!",
+      "success": "CAMPAIGN COMPLETE! The steep gravel run dropped the cart dead-on the pad — you two are a legendary physics duo, over and out!!"
+    }
   }
 ]

@@ -24,17 +24,71 @@
   `public/mirror-eval.js` ile verilir (gölge kurallarının aynadaki ikizi); sunucu aynı modülü
   kullandığı için ekrandaki ışık ile karar her zaman aynıdır. Solo modda pad görünür ve
   kilitleme yereldir.
+- **21–25. görevler eğimli rampa laboratuvarıdır:** Kartı rampasının tepesinde durur;
+  Operator kartın sallantı kolu bitisini sürükleyerek rampayı **kör** eğim yapar (iniş
+  pad'i Operator'ın tuvalinde yoktur). Okul enerji modeli: tepe serbest bırakılan kartın
+  düzlem üzeri stopping mesafesi
+  `runOut(θ) = (H / μ_zemin) · (1 − μ_rampa / tanθ)`.
+  Kritik açı `atan(μ_rampa)` altında statik sürtünme kazanır ve kart **kımıldamaz**
+  (hakemlik `too_shallow` der); eğim arttıkça durulma uzar, çok dik eğim pad'i aşar
+  (`too_long`). Guide pad'in mesafesini brifingden okur ("the cart should stop 240 steps
+  from the foot"), canlı feed'de park izinin kaç px kısa/uzun düştüğünü izler ve tek
+  kilitleme butonuna o basar. Karar `public/ramp-eval.js` ile verilir; sunucu aynı modülü
+  kullandığı için ekrandaki iniş ile karar her zaman aynıdır. Rampa her görevde farklı
+  yüzeydir: ıslak tahta, ahşap, halı, cam ve çakıl (artan sürtünme çeşitliliği). Solo
+  modda pad görünür ve kilitleme yereldir.
 
 ## Görev atlayışı (test modu)
 
 Kampanyayı sıfırdan oynamadan herhangi bir göreve başlamak için:
 
 - **Tek kişilik mod:** `solo.html?level=13` URL'si doğrudan 13. görevi başlatır
-  (`?level=` 1–20 arası her numara çalışır; ilerleme kalıcı dosyaya da yazılır).
+  (`?level=` 1–25 arası her numara çalışır; ilerleme kalıcı dosyaya da yazılır).
   Arşiv ekranındaki **OPEN ALL MISSIONS · TEST** düğmesi de o oturumluk tüm görevleri açar.
 - **Çift kişilik mod:** `index.html?level=11` (oyunculardan herhangi birinde) odayı doğrudan
   o göreve bağlar; görev arşiv ekranındaki **OPEN ALL MISSIONS · TEST** düğmesi tüm görevleri
   oturumluk açar (sunucu `select_level { force: true }` bayrağını kabul eder).
+
+## Öğretmen paneli
+
+`http://localhost:3000/teacher` adresi, sınıf içindeki tüm frekansları (odaları)
+canlı izleyen okunabilir bir konsol açar — saniyede yarım kez yenilenir:
+
+- Açık oda kodları, Rehber/Operatör koltukları ve bağlantı durumları
+- Her odanın güncel görevi, kavramı, açılan görev ilerlemesi ve
+  **görev başına yıldız matrisi** (1–25)
+- Etkinlik defteri: frekans davetleri, hata/başarı kararları, kopma-tutma bilgisi
+- Üst şeritte sınıf özeti: aktif frekans, bağlı öğrenci, toplam yıldız,
+  kampanyayı tamamlayan oda sayısı
+- Sunucu yeniden başlatılmış ama ekibi hiç gelmemiş kampanyalar **KAYITLI**
+  rozetiyle görünür; ekibin eski çağrı adlarından ikisi gelirse oda canlanır.
+
+Panel salt-okunurdur ve kasıtlı olarak **gizli bilgi taşımaz**: hedef kuvvet,
+tolerans, doğru cevap, pad mesafesi ve görev bilgisi (`guide_data`) asla
+snapshot'a girmez — öğrenci sayfasının kaynağını açsa da iki oyuncu arasındaki
+bilgi boşluğu kırılmaz.
+
+İsteğe bağlı koruma: sunucuyu `TEACHER_KEY=ornek-anahtar node server.js` ile
+başlatırsanız panel anahtar ister (öğretmenin tarayıcısında bir kez saklanır).
+Ağdaki herkes `/api/teacher/rooms`'a ulaşabilir; okul LAN'ında açık bırakmak
+sorun değil, internette açılırsa mutlaka anahtar kullanın.
+
+## Kampanya dayanıklılığı ve yıldız otoritesi
+
+- **Kampanya kalıcılığı:** her oda, ilerlemesi (görev indeksi, açılan görevler,
+  yıldızlar, etkinlik defteri) ve koltuk çağrı adlarıyla
+  `data/rooms.json`'a yazılır (1,5 sn aralıklı debounce + kapanışta flush,
+  24 saat TTL, atomik tmp+rename). Sunucu çöksüp yeniden başladığında
+  öğrenciler aynı 4 karakterlik frekansı girip kaldıkları görevden devam eder;
+  kendi çağrı adlarını yazanlar koltuklarına (rolüne) geri oturur.
+- **Yıldız otoritesi sunucudadır:** her "başarılı" kararı sunucu tarafından
+  verilirken süreyi (görev saati) ve başarısız deneme sayısını sunucunun
+  kendi karnesi belirler; istemcinin `report_stars` talebi yalnızca
+  sunucunun doğruladığı değere kadar yükseltilebilir — hileli istemci kendine
+  daha çok yıldız yazamaz.
+- **Çevrimdışı taşıma:** taşınabilir kurulum bir servis çalışanı
+  (`public/sw.js`) ile tamamen çevrimdışı başlayabilir. Co-op trafiği
+  (`/socket.io`) ve öğretmen snapshot'u (`/api/*`) önbelleğe alınmaz.
 
 ## Nasıl çalıştırılır
 
@@ -64,20 +118,27 @@ veya `public/config.js` içindeki `window.PHYSICS_WALKIE_SERVER` değeri kullan�
 
 ```
 project/
-├── server.js              # Express + Socket.IO co-op sunucusu (oda, rol, hakemlik)
+├── server.js              # Express + Socket.IO co-op sunucusu (oda, rol, hakemlik,
+│                          #   yıldız otoritesi, kalıcılık, öğretmen API)
 ├── package.json
+├── data/                  # sunucu çalışırken oluşur: rooms.json (kampanya kaydı)
 └── public/
     ├── index.html         # co-op lobi + Guide / Operator HUD
     ├── app.js             # co-op istemci denetleyicisi
+    ├── teacher.html       # öğretmen paneli (canlı sınıf izleme)
+    ├── teacher.js         # panel istemcisi (2 sn'de bir snapshot çeker)
     ├── solo.html / solo.js# tek kişilik çevrimdışı mod
+    ├── sw.js              # servis çalışanı (taşınabilir kurulum tam çevrimdışı)
     ├── physics.js         # kasa fiziği, canvas, telemetri
     ├── physics-eval.js    # iniş hesabı (tarayıcı ve sunucu aynı modülü kullanır)
     ├── shadow.js          # gölge görevleri (11-15): Güneş sürükleme motoru
     ├── shadow-eval.js     # gölge kararı (tarayıcı ve sunucu aynı modülü kullanır)
     ├── mirror.js          # ışık & ayna görevleri (16-20): ayna eğim motoru
     ├── mirror-eval.js     # yansıma kararı (tarayıcı ve sunucu aynı modülü kullanır)
-    ├── levels.json        # 20 görev: 1-5 kuvvet/sürtünme, 6-10 gezegen sınavı,
-    │                      # 11-15 gölge, 16-20 ışık & ayna (her konudan 5)
+    ├── ramp.js            # eğimli rampa görevleri (21-25): kart kolu eğim motoru
+    ├── ramp-eval.js       # durulma kararı (tarayıcı ve sunucu aynı modülü kullanır)
+    ├── levels.json        # 25 görev: 1-5 kuvvet/sürtünme, 6-10 gezegen sınavı,
+    │                      # 11-15 gölge, 16-20 ışık & ayna, 21-25 eğimli rampa
     ├── sfx.js             # WebAudio ses efektleri
     ├── icons.js           # gömülü Pixelarticons ikonları
     ├── style.css          # defter / telsiz teması
@@ -88,10 +149,12 @@ project/
 
 ## Notlar
 
-- Oyun sunucusu kuvveti `public/physics-eval.js` ile yargılar; bu yüzden ekranda
-  gördüğünüz iniş ile "başarılı" kararı her zaman aynıdır.
+- Oyun sunucusu kararları paylaşılan eval modülleriyle (`public/physics-eval.js`,
+  `shadow-eval.js`, `mirror-eval.js`, `ramp-eval.js`) verir; bu yüzden ekranda
+  gördüğünüz fizik ile "başarılı" kararı her zaman aynıdır.
 - Bağlantı kopunca oyuncunun koltuğu 10 saniye tutulur; bu süre içinde geri
-  dönen oyuncu aynı rolden devam eder, sonra oda kapanır.
+  dönen oyuncu aynı rolden devam eder, sonra oda kapanır (kayıt diskte kalır,
+  frekans sonradan diriltilebilir).
 - Co-op modu kalıcı bir Node süreci ister. Sadece statik barındırma (GitHub Pages,
   Vercel statik, S3) kullanacaksanız `solo.html` çalışır; co-op için
   `server.js`'i Render / Railway / Fly.io gibi bir yerde çalıştırıp

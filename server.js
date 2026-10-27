@@ -21,6 +21,7 @@
 'use strict';
 
 const path = require('path');
+const fs = require('fs');
 const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
@@ -28,6 +29,7 @@ const { Server } = require('socket.io');
 const PhysicsEval = require('./public/physics-eval.js');
 const ShadowEval = require('./public/shadow-eval.js');
 const MirrorEval = require('./public/mirror-eval.js');
+const RampEval = require('./public/ramp-eval.js');
 const LEVELS = require('./public/levels.json');
 
 const PORT = process.env.PORT || 3000;
@@ -35,6 +37,93 @@ const TOTAL_LEVELS = LEVELS.length;
 
 /** How long a player's seat is held after a dropped connection (ms). */
 const RECONNECT_GRACE_MS = 10000;
+
+// ---------------- campaign persistence (survives server restarts) ----------
+// Rooms live in memory and die with the process. A classroom that loses the
+// server mid-campaign should not replay twenty-five missions: finished missions,
+// stars and the current level are mirrored to data/rooms.json, and a offline
+// student can revive it by typing the same 4-character frequency again — with
+// their old call sign, they even land back on their own seat.
+
+const SAVE_DIR = path.join(__dirname, 'data');
+const SAVE_PATH = path.join(SAVE_DIR, 'rooms.json');
+const SAVE_DEBOUNCE_MS = 1500;
+const SAVE_TTL_MS = 24 * 60 * 60 * 1000; // one school day after the last save
+
+/** code -> persisted room state. Loaded once at boot, written by a debounce. */
+const savedRooms = loadSavedRooms();
+let saveTimer = null;
+
+function loadSavedRooms() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(SAVE_PATH, 'utf8'));
+    const rooms = {};
+    const now = Date.now();
+    Object.keys(raw.rooms || {}).forEach((code) => {
+      const saved = raw.rooms[code];
+      if (!saved || typeof saved.createdAt !== 'number') return;
+      if (now - (saved.savedAt || saved.createdAt) > SAVE_TTL_MS) return; // day is over
+      rooms[code] = saved;
+    });
+    return new Map(Object.entries(rooms));
+  } catch (err) {
+    if (err.code !== 'ENOENT') {
+      console.warn('Could not read saved rooms:', err && err.message);
+    }
+    return new Map();
+  }
+}
+
+function scheduleSave() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    saveNow();
+  }, SAVE_DEBOUNCE_MS);
+}
+
+/** Atomic-ish flush: tmp file + rename so a power cut cannot half-write it. */
+function saveNow() {
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  try {
+    fs.mkdirSync(SAVE_DIR, { recursive: true });
+    const cuts = Date.now() - SAVE_TTL_MS;
+    const payload = {};
+    savedRooms.forEach((state, code) => {
+      if ((state.savedAt || 0) >= cuts) payload[code] = state;
+    });
+    const tmp = SAVE_PATH + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify({ version: 1, savedAt: Date.now(), rooms: payload }), 'utf8');
+    fs.renameSync(tmp, SAVE_PATH);
+  } catch (err) {
+    console.warn('Could not save rooms:', err && err.message);
+  }
+}
+
+/** Mirror the current room into the persist map and schedule the flush. */
+function persistRoom(room) {
+  savedRooms.set(room.id, {
+    createdAt: room.createdAt,
+    savedAt: Date.now(),
+    finished: !!room.finished,
+    levelIndex: room.levelIndex,
+    unlockedLevels: room.unlockedLevels,
+    levelStars: room.levelStars,
+    authoritativeStars: room.authoritativeStars,
+    seats: ['guide', 'operator']
+      .filter((role) => room.players[role] && room.players[role].name)
+      .map((role) => ({ role, name: room.players[role].name })),
+    log: (room.log || []).slice(-ROOM_LOG_LIMIT)
+  });
+  scheduleSave();
+}
+
+process.on('SIGINT', () => { saveNow(); process.exit(0); });
+process.on('SIGTERM', () => { saveNow(); process.exit(0); });
+process.on('beforeExit', saveNow);
 
 // Unambiguous alphabet: no 0/O, 1/I/L. Codes are always 4 characters.
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -54,6 +143,137 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', rooms: rooms.size, levels: TOTAL_LEVELS });
 });
 
+// ---------- teacher console (public/teacher.html) ----------
+
+/**
+ * Optional shared secret: start the server with `TEACHER_KEY=...` and the
+ * console asks for it once (kept in the teacher's browser localStorage).
+ * Unset means the read-only feed is open to anyone who can reach the page —
+ * fine over a classroom LAN, not for the open internet.
+ */
+const TEACHER_KEY = process.env.TEACHER_KEY || '';
+
+const ROOM_LOG_LIMIT = 24;
+
+/** Turkish role labels for the teacher console activity trail. */
+function roleTr(role) {
+  return role === 'guide' ? 'Rehber' : 'Operatör';
+}
+
+/**
+ * Star rating from server-tracked facts ONLY: the number of failed attempts
+ * and the seconds since the mission's last start. Mirrors the client's
+ * calculateStars (public/solo.js) so the numbers feel familiar, but counts
+ * from the server's own tally — a patched client cannot hand itself gold.
+ */
+function starsFor(errors, seconds) {
+  if (errors === 0 && seconds < 20) return 3;
+  if (errors <= 1 || seconds < 40) return 2;
+  return 1;
+}
+
+/**
+ * Award stars for a success the server itself just judged, remember the
+ * verdict as authoritative (report_stars can never exceed it) and push the
+ * star map to both screens. Time comes from the last level (re)start — the
+ * same moment the client starts its mission timer.
+ */
+function storeStarsForSuccess(room, levelNumber) {
+  const seconds = Math.max(0, Math.round((Date.now() - room.levelStartedAt) / 1000));
+  const stars = starsFor(room.levelErrors, seconds);
+  room.authoritativeStars[levelNumber] = Math.max(room.authoritativeStars[levelNumber] || 0, stars);
+  room.levelStars[levelNumber] = Math.max(room.levelStars[levelNumber] || 0, stars);
+  io.to(room.id).emit('stars_reported', { levelStars: room.levelStars });
+  persistRoom(room);
+  return stars;
+}
+
+/**
+ * Append to the room's activity trail (rendered on the teacher console) and
+ * bump the room's last-activity stamp. Messages carry finished facts only —
+ * never a target force, tolerance, quiz answer or mission brief — so the feed
+ * cannot leak the information gap between the two seats. (Results the game
+ * itself broadcasts to both players, like a wrong quiz pick, are fair game.)
+ */
+function logRoom(room, message) {
+  room.lastActivity = Date.now();
+  room.log.push({ t: Date.now(), msg: message });
+  if (room.log.length > ROOM_LOG_LIMIT) room.log.splice(0, room.log.length - ROOM_LOG_LIMIT);
+}
+
+/**
+ * Read-only snapshot for /teacher. Deliberately one-way: only names, room
+ * codes, progress counters and outcome messages leave here — a curious
+ * student reading the endpoint learns nothing the partner's screen would not
+ * already show them.
+ */
+app.get('/api/teacher/rooms', (req, res) => {
+  if (TEACHER_KEY && String(req.query.key || '') !== TEACHER_KEY) {
+    return res.status(401).json({ error: 'key_required' });
+  }
+  const roomsPayload = Array.from(rooms.values())
+    .sort((a, b) => b.lastActivity - a.lastActivity)
+    .map((room) => {
+      const level = LEVELS[room.levelIndex];
+      return {
+        id: room.id,
+        createdAt: room.createdAt,
+        lastActivity: room.lastActivity,
+        finished: !!room.finished,
+        guide: room.players.guide
+          ? { name: room.players.guide.name, connected: room.players.guide.connected }
+          : null,
+        operator: room.players.operator
+          ? { name: room.players.operator.name, connected: room.players.operator.connected }
+          : null,
+        levelNumber: room.levelIndex + 1,
+        levelType: level.level_type || 'physics',
+        physicsConcept: level.physics_concept,
+        surfaceType: level.operator_data ? level.operator_data.surface_type : null,
+        unlockedLevels: room.unlockedLevels,
+        levelStars: room.levelStars,
+        log: room.log
+      };
+    });
+
+  // Persisted but not currently live: the card says "KAYITLI" and both seats
+  // render as offline dots until the pair dials back in.
+  savedRooms.forEach((state, code) => {
+    if (rooms.has(code)) return;
+    const level = LEVELS[state.levelIndex || 0];
+    roomsPayload.push({
+      id: code,
+      createdAt: state.createdAt || Date.now(),
+      lastActivity: state.savedAt || Date.now(),
+      finished: !!state.finished,
+      saved: true,
+      guide: seatFromSave(state, 'guide'),
+      operator: seatFromSave(state, 'operator'),
+      levelNumber: (state.levelIndex || 0) + 1,
+      levelType: level.level_type || 'physics',
+      physicsConcept: level.physics_concept,
+      surfaceType: level.operator_data ? level.operator_data.surface_type : null,
+      unlockedLevels: state.unlockedLevels || 1,
+      levelStars: state.levelStars || {},
+      log: state.log || []
+    });
+  });
+
+  res.json({
+    now: Date.now(),
+    teacherKeyRequired: !!TEACHER_KEY,
+    totalLevels: TOTAL_LEVELS,
+    rooms: roomsPayload
+  });
+});
+
+/** Saved-seat face for the teacher snapshot (always rendered offline). */
+function seatFromSave(state, role) {
+  const seats = state.seats || [];
+  const hit = seats.find((seat) => seat.role === role);
+  return hit ? { name: String(hit.name).slice(0, 16), connected: false } : null;
+}
+
 /** roomId -> room */
 const rooms = new Map();
 /** socket.id -> { roomId, role }; kept through a disconnect so a rejoin can claim it. */
@@ -66,7 +286,7 @@ function generateRoomCode() {
     for (let i = 0; i < 4; i++) {
       code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
     }
-  } while (rooms.has(code));
+  } while (rooms.has(code) || savedRooms.has(code));
   return code;
 }
 
@@ -76,6 +296,71 @@ function otherRole(role) {
 
 function roleLabel(role) {
   return role === 'guide' ? 'Guide' : 'Operator';
+}
+
+/**
+ * Rebuild an in-memory room from its persisted state. Seats start empty; the
+ * saved call signs act as seat reservations so returning students land on
+ * their own role again. Timer bookkeeping resets — the revived mission gets
+ * a fresh clock when the seats repopulate (emitLevelStart).
+ */
+function reviveSavedRoom(code, state) {
+  const room = {
+    id: code,
+    players: {},
+    levelIndex: state.levelIndex || 0,
+    unlockedLevels: state.unlockedLevels || 1,
+    levelStars: state.levelStars || {},
+    authoritativeStars: state.authoritativeStars || {},
+    graceTimer: null,
+    createdAt: state.createdAt || Date.now(),
+    lastActivity: Date.now(),
+    finished: !!state.finished,
+    log: Array.isArray(state.log) ? state.log.slice() : [],
+    levelErrors: 0,
+    levelStartedAt: 0,
+    revived: true,
+    savedSeats: (state.seats || []).reduce(function (acc, seat) {
+      if (seat && seat.name) acc[seat.role] = String(seat.name);
+      return acc;
+    }, {})
+  };
+  rooms.set(code, room);
+  logRoom(room, `Frekans kayıtlardan geri geldi — ${room.levelIndex + 1}. görevden devam`);
+  return room;
+}
+
+/** Case-tolerant equality for call signs. */
+function sameCallSign(a, b) {
+  return !!a && !!b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+}
+
+/**
+ * Pick the role a joining player should take on `room`.
+ *   1. a saved seat whose call sign matches re-executes the player's own role
+ *      (a revived room's seats are all empty at first, so matching reclaims it);
+ *   2. an operator joining a live room takes the free operator seat (old rule,
+ *      untouched when a room was never saved with reservations);
+ *   3. a guide re-dialing after a restart lands on the free guide seat;
+ *   4. reserved call signs protect their seats from being taken by newcomers.
+ * Returns 'guide' | 'operator' | null (no seat for this caller).
+ */
+function seatRoleForJoin(room, name) {
+  const saved = room.savedSeats || {};
+  const guideTaken = !!room.players.guide;
+  const operatorTaken = !!room.players.operator;
+
+  if (guideTaken && operatorTaken) return null;
+  if (!guideTaken && sameCallSign(saved.guide, name)) return 'guide';
+  if (!operatorTaken && sameCallSign(saved.operator, name)) return 'operator';
+
+  if (operatorTaken && !guideTaken) {
+    return saved.guide ? null : 'guide';
+  }
+  if (guideTaken && !operatorTaken) {
+    return saved.operator ? null : 'operator';
+  }
+  return saved.operator ? null : 'operator';
 }
 
 /**
@@ -105,7 +390,7 @@ function levelPayload(levelIndex, role) {
     return base;
   }
 
-  // Sun & shadow rounds (levels 11-13): the Operator drags the sun BLIND — no
+  // Sun & shadow rounds (levels 11-15): the Operator drags the sun BLIND — no
   // flag, no target band on their canvas — while the Guide holds the mission
   // brief (which names the flag's distance and direction) plus the lock.
   // Both seats still need the scene geometry: the Operator draws sun/pole/
@@ -139,6 +424,28 @@ function levelPayload(levelIndex, role) {
     base.target_width = md.target_width;
     base.unit = md.unit || 'px';
     if (role === 'guide') {
+      base.guide_data = level.guide_data;
+    }
+    return base;
+  }
+
+  // Inclined-ramp rounds (levels 21-25): the Operator pushes the cart's
+  // release knob blind — no pad on their canvas — while the Guide reads the
+  // pad's distance from the brief and holds the lock. BOTH seats get the
+  // ramp's physical constants (height and both friction coefficients) since
+  // the Operator's own cart tip is drawn from them; the target run length
+  // and band width stay Guide-only.
+  if (levelType === 'ramp') {
+    const rd = level.ramp_data;
+    base.ramp_base_x = rd.ramp_base_x;
+    base.ramp_height = rd.ramp_height;
+    base.mu_ramp = rd.mu_ramp;
+    base.mu_ground = rd.mu_ground;
+    base.angle_start = rd.angle_start;
+    base.unit = rd.unit || 'px';
+    if (role === 'guide') {
+      base.distance = rd.distance;
+      base.target_width = rd.target_width;
       base.guide_data = level.guide_data;
     }
     return base;
@@ -185,6 +492,10 @@ function roomUpdatePayload(room) {
 }
 
 function emitLevelStart(room) {
+  // Fresh mission = fresh server-tracked score line: this is the moment the
+  // clients spin up their timers too, so the star clock starts here.
+  room.levelErrors = 0;
+  room.levelStartedAt = Date.now();
   ['guide', 'operator'].forEach((role) => {
     const seat = room.players[role];
     if (!seat) return;
@@ -209,12 +520,17 @@ function detachSeat(room, role) {
 function destroyRoom(room) {
   Object.keys(room.players).forEach((role) => detachSeat(room, role));
   if (room.graceTimer) clearTimeout(room.graceTimer);
+  // The campaign itself stays on disk until the TTL: a revived frequency can
+  // continue from the mission the team was on, not from square one.
+  persistRoom(room);
   rooms.delete(room.id);
 }
 
 /** Remove a player for good and tell the partner the frequency is closed. */
 function removePlayer(room, role, message) {
   const partnerRole = otherRole(role);
+  const leaverName = room.players[role] ? room.players[role].name : null;
+  logRoom(room, `${leaverName ? `${roleTr(role)} ${leaverName}` : roleTr(role)} frekansı kapattı`);
   detachSeat(room, role);
 
   const partner = room.players[partnerRole];
@@ -252,10 +568,19 @@ io.on('connection', (socket) => {
       levelIndex: 0,
       unlockedLevels: 1,
       levelStars: {},
-      graceTimer: null
+      graceTimer: null,
+      createdAt: Date.now(),
+      lastActivity: Date.now(),
+      finished: false,
+      log: [],
+      levelErrors: 0,
+      levelStartedAt: 0,
+      authoritativeStars: {}
     };
     rooms.set(room.id, room);
     joinRoom(room, 'guide', socket, name);
+    logRoom(room, `Rehber ${name} frekansı açtı`);
+    persistRoom(room);
 
     socket.emit('room_created', { roomId: room.id, role: 'guide', name });
   });
@@ -280,6 +605,7 @@ io.on('connection', (socket) => {
         seats.delete(prevSocketId);
         seatSocket(room, role, socket.id);
         socket.join(room.id);
+        logRoom(room, `${roleTr(role)} ${seat.name} yeniden bağlandı`);
 
         socket.emit('room_joined', { roomId: room.id, role, name: seat.name, reconnected: true });
         socket.emit('room_update', roomUpdatePayload(room));
@@ -294,31 +620,53 @@ io.on('connection', (socket) => {
       }
     }
 
-    const room = rooms.get(roomId);
+    // Revive a persisted campaign first: the frequency resumes where it
+    // ended, with the saved call signs keeping their own seats.
+    let room = rooms.get(roomId);
+    if (!room && savedRooms.has(roomId)) {
+      room = reviveSavedRoom(roomId, savedRooms.get(roomId));
+    }
     if (!room) {
       socket.emit('join_error', { message: `No frequency "${roomId}" is on the air. Check the code with your partner.` });
       return;
     }
-    if (room.players.operator) {
-      socket.emit('join_error', { message: 'That frequency is already occupied by another operator.' });
-      return;
-    }
-    if (!room.players.guide) {
-      socket.emit('join_error', { message: 'This frequency has no Guide yet. Ask your partner to create a new room.' });
+
+    const claimRole = seatRoleForJoin(room, name);
+    if (!claimRole) {
+      const bothLive = !!room.players.guide && !!room.players.operator;
+      const message = bothLive
+        ? 'That frequency is already occupied by two agents.'
+        : 'The seats on this frequency belong to its original call signs. Join with the radio name your partner knows you by.';
+      socket.emit('join_error', { message });
       return;
     }
 
-    joinRoom(room, 'operator', socket, name);
-    room.operatorReady = true;
+    joinRoom(room, claimRole, socket, name);
+    if (claimRole === 'operator') room.operatorReady = true;
+    logRoom(room, claimRole === 'operator'
+      ? `Operatör ${name} bağlandı — ${room.levelIndex + 1}. görev başladı`
+      : `Rehber ${name} koltuğuna geri döndü`);
 
-    socket.emit('room_joined', { roomId: room.id, role: 'operator', name });
+    socket.emit('room_joined', { roomId: room.id, role: claimRole, name: room.players[claimRole].name });
     io.to(room.id).emit('room_update', roomUpdatePayload(room));
+    persistRoom(room);
 
-    const guide = room.players.guide;
-    if (guide) io.to(guide.id).emit('partner_reconnected', { role: 'operator' });
+    const partner = room.players[otherRole(claimRole)];
+    if (partner) io.to(partner.id).emit('partner_reconnected', { role: claimRole });
 
-    // "Once your partner enters this code, the mission begins automatically."
-    emitLevelStart(room);
+    if (!partner) {
+      // Partner seat still empty (fresh create or a held seat): hand the
+      // joiner their own mission view; the pair (re)starts when the seat fills.
+      socket.emit('level_start', levelStartPayload(room, claimRole));
+      socket.emit('stars_reported', { levelStars: room.levelStars });
+      room.levelErrors = 0;
+      room.levelStartedAt = Date.now();
+    } else {
+      // Pair restored after a restart: replay the current mission to BOTH
+      // seats so their screens agree with the server again.
+      io.to(room.id).emit('stars_reported', { levelStars: room.levelStars });
+      emitLevelStart(room);
+    }
   });
 
   // ---------- level catalog / selection ----------
@@ -351,14 +699,17 @@ io.on('connection', (socket) => {
     }
 
     room.levelIndex = requested - 1;
+    logRoom(room, data && data.force ? `Görev ${requested} seçildi (test modu)` : `Görev ${requested} seçildi`);
     io.to(room.id).emit('stars_reported', { levelStars: room.levelStars });
     emitLevelStart(room);
+    persistRoom(room);
   });
 
   socket.on('restart_level', () => {
     const seat = seats.get(socket.id);
     const room = seat && rooms.get(seat.roomId);
     if (!room) return;
+    logRoom(room, `Görev ${room.levelIndex + 1} yeniden başlatıldı`);
     emitLevelStart(room);
   });
 
@@ -368,12 +719,17 @@ io.on('connection', (socket) => {
     if (!room) return;
 
     if (room.levelIndex + 1 >= TOTAL_LEVELS) {
+      room.finished = true;
+      logRoom(room, 'Kampanya tamamlandı — tebrikler!');
+      persistRoom(room);
       io.to(room.id).emit('game_completed');
       return;
     }
     room.levelIndex += 1;
     room.unlockedLevels = Math.max(room.unlockedLevels, room.levelIndex + 1);
+    logRoom(room, `Görev ${room.levelIndex + 1} açıldı`);
     emitLevelStart(room);
+    persistRoom(room);
   });
 
   socket.on('restart_game', () => {
@@ -384,7 +740,11 @@ io.on('connection', (socket) => {
     room.levelIndex = 0;
     room.unlockedLevels = 1;
     room.levelStars = {};
+    room.authoritativeStars = {};
+    room.finished = false;
+    logRoom(room, 'Kampanya sıfırlandı');
     emitLevelStart(room);
+    persistRoom(room);
   });
 
   // ---------- physics ----------
@@ -399,8 +759,12 @@ io.on('connection', (socket) => {
     if (!Number.isFinite(force) || force <= 0) return;
 
     const level = LEVELS[room.levelIndex];
-    if ((level.level_type || 'physics') === 'quiz') return; // exam rounds take answers
+    // Guard mis-timed packets: on quiz / shadow / mirror rounds operator_data
+    // does not exist, and pushing a force there used to throw and crash the
+    // whole server mid-classroom.
+    if ((level.level_type || 'physics') !== 'physics') return;
     const op = level.operator_data;
+    if (!op) return;
     const outcome = PhysicsEval.outcomeFor(
       op.friction_coefficient,
       force,
@@ -408,6 +772,7 @@ io.on('connection', (socket) => {
       op.distance,
       PhysicsEval.TARGET_WIDTH
     );
+    if (outcome !== 'success') room.levelErrors += 1;
 
     if (outcome === 'success') {
       room.unlockedLevels = Math.max(
@@ -426,6 +791,16 @@ io.on('connection', (socket) => {
       unit: op.unit,
       feedbackText: (level.feedback && level.feedback[outcome]) || level.feedback.success
     };
+    if (outcome === 'success') {
+      evaluation.stars = storeStarsForSuccess(room, room.levelIndex + 1);
+    }
+
+    logRoom(
+      room,
+      outcome === 'success'
+        ? `Görev ${room.levelIndex + 1} iniş başarılı — kasa hedefte durdu`
+        : `Görev ${room.levelIndex + 1} iniş başarısız — ${outcome === 'too_low' ? 'kasa hedefin önünde kaldı' : 'hedef aşıldı'}`
+    );
 
     io.to(room.id).emit('evaluation_result', evaluation);
   });
@@ -445,6 +820,7 @@ io.on('connection', (socket) => {
     if (!level.quiz_data.options.includes(answer)) return;
 
     const correct = answer === level.quiz_data.correct_option;
+    if (!correct) room.levelErrors += 1;
     if (correct) {
       room.unlockedLevels = Math.max(
         room.unlockedLevels,
@@ -465,12 +841,20 @@ io.on('connection', (socket) => {
     if (correct) {
       evaluation.correctAnswer = level.quiz_data.correct_option;
       evaluation.explanation = level.quiz_data.explanation;
+      evaluation.stars = storeStarsForSuccess(room, room.levelIndex + 1);
     }
+
+    logRoom(
+      room,
+      correct
+        ? `Görev ${room.levelIndex + 1} uzay sınavı — doğru cevap: ${answer}`
+        : `Görev ${room.levelIndex + 1} uzay sınavı — yanlış cevap: ${answer}`
+    );
 
     io.to(room.id).emit('evaluation_result', evaluation);
   });
 
-  // ---------- sun & shadow missions (levels 11-13) ----------
+  // ---------- sun & shadow missions (levels 11-15) ----------
 
   /**
    * The Guide — and only the Guide — confirms a shadow verdict. The Operator
@@ -502,6 +886,8 @@ io.on('connection', (socket) => {
     const tip = ShadowEval.shadowTip(sun.x, sun.y, sd.pole_x, sd.pole_height);
     const elevation = ShadowEval.elevationDeg(sun.x, sun.y, sd.pole_x);
 
+    if (outcome !== 'success') room.levelErrors += 1;
+
     if (outcome === 'success') {
       room.unlockedLevels = Math.max(
         room.unlockedLevels,
@@ -522,6 +908,14 @@ io.on('connection', (socket) => {
       // decode it from a failed attempt's report.
       feedbackText: (level.feedback && level.feedback[outcome]) || level.feedback.success
     };
+
+    if (outcome === 'success') {
+      evaluation.stars = storeStarsForSuccess(room, room.levelIndex + 1);
+    }
+
+    logRoom(room, outcome === 'success'
+      ? `Görev ${room.levelIndex + 1} gölge görevi — gölge bayrağın üzerine düştü`
+      : `Görev ${room.levelIndex + 1} gölge görevi — gölge hedefi ıskaladı`);
 
     io.to(room.id).emit('evaluation_result', evaluation);
   });
@@ -550,6 +944,8 @@ io.on('connection', (socket) => {
     );
     const tip = MirrorEval.beamTip(md.pivot_x, md.pivot_y, angle);
 
+    if (outcome !== 'success') room.levelErrors += 1;
+
     if (outcome === 'success') {
       room.unlockedLevels = Math.max(
         room.unlockedLevels,
@@ -571,6 +967,69 @@ io.on('connection', (socket) => {
       feedbackText: (level.feedback && level.feedback[outcome]) || level.feedback.success
     };
 
+    if (outcome === 'success') {
+      evaluation.stars = storeStarsForSuccess(room, room.levelIndex + 1);
+    }
+
+    logRoom(room, outcome === 'success'
+      ? `Görev ${room.levelIndex + 1} ayna görevi — ışık alıcı pad'e ulaştı`
+      : `Görev ${room.levelIndex + 1} ayna görevi — hüzme hedefi ıskaladı`);
+
+    io.to(room.id).emit('evaluation_result', evaluation);
+  });
+
+  /**
+   * The Guide confirms the ramp verdict exactly like shadow/mirror: the
+   * Operator steers the cart's release knob blind (no pad on their canvas),
+   * the Guide reads the pad's distance from the brief and locks. `angle`
+   * arrives from the Operator's own relayed ramp_update packet, so the judged
+   * tilt is always the tilt on screen. Verdict runs through public/
+   * ramp-eval.js — the same module ramp.js animates with. Out-of-range tilts
+   * are clamped before judging.
+   */
+  socket.on('submit_ramp', (data) => {
+    const seat = seats.get(socket.id);
+    const room = seat && rooms.get(seat.roomId);
+    if (!room) return;
+    if (seat.role !== 'guide') return; // Guide confirms, Operator just steers
+
+    const level = LEVELS[room.levelIndex];
+    if ((level.level_type || 'physics') !== 'ramp') return;
+    const rd = level.ramp_data;
+
+    const angle = RampEval.clampAngle(data && data.angle);
+    const outcome = RampEval.outcomeFor(angle, rd);
+    const run = RampEval.runOut(angle, rd);
+
+    if (outcome !== 'success') room.levelErrors += 1;
+
+    if (outcome === 'success') {
+      room.unlockedLevels = Math.max(
+        room.unlockedLevels,
+        Math.min(TOTAL_LEVELS, room.levelIndex + 2)
+      );
+    }
+
+    const evaluation = {
+      level_id: level.level_id,
+      level_number: room.levelIndex + 1,
+      mode: 'ramp',
+      outcome,
+      playerAngle: angle,
+      // The run length is the cart's own ground run — NOT the pad distance,
+      // which stays the Guide's knowledge (mirror the shadow/mirror payloads).
+      runLength: Math.round(Math.min(run, RampEval.CANVAS_W)),
+      feedbackText: (level.feedback && level.feedback[outcome]) || level.feedback.success
+    };
+
+    if (outcome === 'success') {
+      evaluation.stars = storeStarsForSuccess(room, room.levelIndex + 1);
+    }
+
+    logRoom(room, outcome === 'success'
+      ? `Görev ${room.levelIndex + 1} rampa görevi — arabacı pad'e durdu`
+      : `Görev ${room.levelIndex + 1} rampa görevi — araba hedefe varmadı`);
+
     io.to(room.id).emit('evaluation_result', evaluation);
   });
 
@@ -583,8 +1042,16 @@ io.on('connection', (socket) => {
     const stars = Math.max(0, Math.min(3, parseInt(data && data.stars, 10) || 0));
     if (!Number.isInteger(levelNumber) || levelNumber < 1 || levelNumber > TOTAL_LEVELS) return;
 
-    room.levelStars[levelNumber] = Math.max(room.levelStars[levelNumber] || 0, stars);
+    // Star authority: the server counted the clock and the failed attempts,
+    // so a claimed score may only fill (up to) a value the server itself
+    // already awarded for that mission. Kept for older client builds.
+    const verified = room.authoritativeStars[levelNumber] || 0;
+    room.levelStars[levelNumber] = Math.max(
+      room.levelStars[levelNumber] || 0,
+      Math.min(stars, verified)
+    );
     io.to(room.id).emit('stars_reported', { levelStars: room.levelStars });
+    persistRoom(room);
   });
 
   // ---------- roles ----------
@@ -614,6 +1081,7 @@ io.on('connection', (socket) => {
         level: levelStartPayload(room, role)
       });
     });
+    persistRoom(room);
   });
 
   // ---------- relay: telemetry, radio, presence ----------
@@ -652,6 +1120,15 @@ io.on('connection', (socket) => {
     const seat = seats.get(socket.id);
     if (!seat) return;
     socket.to(seat.roomId).emit('mirror_update', telemetry);
+  });
+
+  // Ramp missions stream the live cart tilt for the Guide's CRT feed.
+  // The packet only ever holds the tilt and the cart's own ground tick —
+  // never the pad position, which stays the Guide's knowledge.
+  socket.on('ramp_update', (telemetry) => {
+    const seat = seats.get(socket.id);
+    if (!seat) return;
+    socket.to(seat.roomId).emit('ramp_update', telemetry);
   });
 
   socket.on('state_request', () => {
@@ -698,6 +1175,7 @@ io.on('connection', (socket) => {
     // Keep the seat (and the socket map, so the old id can claim it back) and
     // tell the partner we are holding the frequency open.
     player.connected = false;
+    logRoom(room, `${roleTr(role)} ${player.name} bağlantısı koptu — koltuk ${RECONNECT_GRACE_MS / 1000} sn tutuluyor`);
     const partner = room.players[otherRole(role)];
     if (partner && partner.connected) {
       io.to(partner.id).emit('partner_reconnecting', {

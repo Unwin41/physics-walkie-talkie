@@ -65,7 +65,11 @@ function bootGame() {
     // Light & mirror missions: live strip tilt feed + packet for the lock
     mirrorEngine: null,
     lastMirrorPacket: null,
-    lastMirrorZone: null
+    lastMirrorZone: null,
+    // Inclined-ramp missions (21-25): live cart tilt feed + packet for the lock
+    rampEngine: null,
+    lastRampPacket: null,
+    lastRampZone: null
   };
 
   // Demo jump: index.html?level=N skips the dashboard and dials that mission
@@ -178,6 +182,16 @@ function bootGame() {
     gMirrorAngle: document.getElementById('g-mirror-angle'),
     gBeamReach: document.getElementById('g-beam-reach'),
     gBeamDiff: document.getElementById('g-beam-diff'),
+    // Inclined-ramp rounds (21-25): the mirror-round wire plan with cart flavor.
+    rampStage: document.getElementById('ramp-stage'),
+    opRampAngle: document.getElementById('op-ramp-angle'),
+    opCartRun: document.getElementById('op-cart-run'),
+    btnResetRamp: document.getElementById('btn-reset-ramp'),
+    guideRampOps: document.getElementById('guide-ramp-ops'),
+    btnGuideLockRamp: document.getElementById('btn-guide-lock-ramp'),
+    gRampAngle: document.getElementById('g-ramp-angle'),
+    gCartRun: document.getElementById('g-cart-run'),
+    gCartDiff: document.getElementById('g-cart-diff'),
     modalStatsBox: document.getElementById('modal-stats-box'),
     opSurfaceName: document.getElementById('op-surface-name'),
     opFrictionCoeff: document.getElementById('op-friction-coeff'),
@@ -316,7 +330,7 @@ function bootGame() {
   // ==================== PARTNER STATUS ====================
   // High-frequency statuses (force dragging) are coalesced so the room does not
   // get a broadcast on every input event; state changes go out immediately.
-  const THROTTLED_STATUSES = new Set(['adjusting_force', 'adjusting_sun']);
+  const THROTTLED_STATUSES = new Set(['adjusting_force', 'adjusting_sun', 'adjusting_mirror', 'adjusting_ramp']);
 
   function emitPartnerStatus(status, value) {
     const now = performance.now();
@@ -331,6 +345,8 @@ function bootGame() {
     const statusMap = {
       'adjusting_force': `${roleLabel} is setting force...`,
       'adjusting_sun': `${roleLabel} is moving the sun...`,
+      'adjusting_mirror': `${roleLabel} is tilting the mirror...`,
+      'adjusting_ramp': `${roleLabel} is tilting the ramp...`,
       'reading_prompt': `${roleLabel} is reading prompt...`,
       'idle': `${roleLabel} is ready`,
       'simulating': `${roleLabel} is simulating...`
@@ -388,7 +404,9 @@ function bootGame() {
           ? 'SHADOW'
           : lvl.level_type === 'mirror'
             ? 'MIRROR'
-            : String(lvl.surface_type || '').toUpperCase();
+            : lvl.level_type === 'ramp'
+              ? 'RAMP'
+              : String(lvl.surface_type || '').toUpperCase();
       card.innerHTML = `
         <span class="level-card-num">${lvl.level_number}</span>
         <span class="level-card-surface">${unlocked ? label : 'LOCKED'}</span>
@@ -650,6 +668,8 @@ function bootGame() {
     // Rebuild the engine + canvases so no stale listeners/physics survive a level change
     sfx.stopFriction();
     state.lastShadowPacket = null; // the Guide's lock must wait for fresh footage
+    state.lastMirrorPacket = null;
+    state.lastRampPacket = null;
     const authority = state.role === 'operator';
     const levelType = level.level_type || 'physics';
     if (levelType === 'shadow') {
@@ -675,20 +695,36 @@ function bootGame() {
       state.mirrorEngine = window.createMirrorEngine(authority, { showTarget: !authority });
       state.mirrorEngine.setLevelData(level);
       wireMirrorEngine();
+    } else if (levelType === 'ramp') {
+      // Ramp rounds run the same asymmetric split one more time: the Operator
+      // drags the cart knob blind (no pad on their canvas), the Guide's screen
+      // draws the landing pad from the brief and holds the lock button.
+      window.destroyShadowEngine();
+      state.shadowEngine = null;
+      window.destroyMirrorEngine();
+      state.mirrorEngine = null;
+      state.physicsEngine = null;
+      window.destroyRampEngine();
+      state.rampEngine = window.createRampEngine(authority, { showTarget: !authority });
+      state.rampEngine.setLevelData(level);
+      wireRampEngine();
     } else {
       window.destroyShadowEngine();
       state.shadowEngine = null;
       window.destroyMirrorEngine();
       state.mirrorEngine = null;
+      window.destroyRampEngine();
+      state.rampEngine = null;
       state.physicsEngine = window.createPhysicsEngine(authority);
       wireEngineAudio();
     }
-    setRestartButtonLabel(levelType === 'shadow' || levelType === 'mirror');
+    setRestartButtonLabel(levelType === 'shadow' || levelType === 'mirror' || levelType === 'ramp');
     if (state.role === 'guide') renderGuideHUD(level);
     else if (state.role === 'operator') {
       if (levelType === 'quiz') renderQuizHUD(level);
       else if (levelType === 'shadow') renderShadowHUD(level);
       else if (levelType === 'mirror') renderMirrorHUD(level);
+      else if (levelType === 'ramp') renderRampHUD(level);
       else renderOperatorHUD(level);
     }
     applyGuideShadowPresets(levelType);
@@ -769,10 +805,55 @@ function bootGame() {
     el.opPhysicsStage.classList.add('hidden');
     el.quizStage.classList.add('hidden');
     el.shadowStage.classList.add('hidden');
+    el.rampStage.classList.add('hidden');
     el.mirrorStage.classList.remove('hidden');
     setRestartButtonLabel(true);
     state.lastMirrorZone = null;
     updateMirrorReadouts();
+  }
+
+  // Ramp twin of the mirror/shadow HUD: the Operator's own stage is the ramp
+  // canvas (no pad on it), the header tracks tilt + ground run instead of a
+  // force dial. Neutral figures on purpose — the pad lives on the Guide's side.
+  function renderRampHUD(level) {
+    el.operatorHud.classList.remove('hidden');
+    el.guideHud.classList.add('hidden');
+    el.opPhysicsStage.classList.add('hidden');
+    el.quizStage.classList.add('hidden');
+    el.shadowStage.classList.add('hidden');
+    el.mirrorStage.classList.add('hidden');
+    el.rampStage.classList.remove('hidden');
+    setRestartButtonLabel(true);
+    state.lastRampZone = null;
+    updateRampReadouts();
+  }
+
+  // Ramp twin of the shadow/mirror wiring: the Operator drags the cart knob
+  // (30 FPS change-detected packets), the Guide's panels turn packets into
+  // radio-ready px diffs against the pad only their engine draws.
+  function wireRampEngine() {
+    if (!state.rampEngine) return;
+    state.lastRampPacket = null;
+    state.rampEngine.onRampUpdate = (telemetry) => {
+      if (state.role === 'operator') {
+        socket.emit('ramp_update', telemetry);
+        if (telemetry.isDragging) emitPartnerStatus('adjusting_ramp');
+      }
+      updateRampReadouts();
+    };
+  }
+
+  // Live ramp HUD on the Operator's stage header (tilt + would-be ground run).
+  // Neutral on purpose: no zone colouring, no snap cue — the landing pad is
+  // the Guide's knowledge, a solo-minded Operator cannot finish on their own.
+  function updateRampReadouts() {
+    const eng = state.rampEngine;
+    if (!eng) return;
+    if (el.opRampAngle) el.opRampAngle.textContent = `${Math.round(eng.angleDeg())}°`;
+    if (el.opCartRun) {
+      const run = eng.cartRun();
+      el.opCartRun.textContent = run > 0 ? `${Math.round(run)} px` : 'STUCK';
+    }
   }
 
   // The top strip's reset button restarts the mission for every stage; for
@@ -804,6 +885,7 @@ function bootGame() {
     el.opPhysicsStage.classList.add('hidden');
     el.quizStage.classList.add('hidden');
     el.mirrorStage.classList.add('hidden');
+    el.rampStage.classList.add('hidden');
     el.shadowStage.classList.remove('hidden');
     setRestartButtonLabel(true);
     state.lastShadowZone = null;
@@ -815,6 +897,7 @@ function bootGame() {
   function applyGuideShadowPresets(levelType) {
     const isShadow = levelType === 'shadow';
     const isMirror = levelType === 'mirror';
+    const isRamp = levelType === 'ramp';
     const presets = isMirror ? {
       increase: '"Flatten the mirror!"',
       decrease: '"Steepen the mirror!"',
@@ -825,6 +908,11 @@ function bootGame() {
       decrease: '"Move the sun lower!"',
       pull_right: '"Push the sun the other way!"',
       ready: '"Hold it there — locking in now, over!"'
+    } : isRamp ? {
+      increase: '"Steepen the ramp!"',
+      decrease: '"Flatten the ramp!"',
+      pull_right: '"Hold the cart steady!"',
+      ready: '"Hold the board there — locking the release, over!"'
     } : {
       increase: '"Increase the force!"',
       decrease: '"Decrease the force!"',
@@ -875,6 +963,7 @@ function bootGame() {
     const lvlType = level.level_type || 'physics';
     const isShadow = lvlType === 'shadow';
     const isMirror = lvlType === 'mirror';
+    const isRamp = lvlType === 'ramp';
     if (!isShadow && !isMirror) {
       // Sync the surveillance feed's night-vision palette with the real surface
       if (state.physicsEngine && state.physicsEngine.state && state.physicsEngine.state.surface) {
@@ -898,14 +987,15 @@ function bootGame() {
     const sTitle = lvlType === 'quiz' ? 'SPACE EXAM'
       : isShadow ? 'SHADOW MISSION'
       : isMirror ? 'LIGHT & MIRROR'
+      : isRamp ? 'INCLINED RAMP'
       : level.surface_type ? level.surface_type.toUpperCase() + ' SURFACE' : 'FIELD MISSION';
     el.miniSurfaceLabel.textContent = sTitle;
-    el.miniForceLabel.textContent = isShadow || isMirror ? '--' : '0.0 N';
+    el.miniForceLabel.textContent = isShadow || isMirror || isRamp ? '--' : '0.0 N';
     el.miniStatusLabel.textContent = 'Standby';
     if (el.miniForceCaption) {
       // Light stages stream their own live figure under the force slot.
       if (!el.miniForceCaption.dataset.defaultLabel) el.miniForceCaption.dataset.defaultLabel = el.miniForceCaption.textContent;
-      el.miniForceCaption.textContent = isShadow ? 'SUN ELEVATION:' : isMirror ? 'MIRROR TILT:' : el.miniForceCaption.dataset.defaultLabel;
+      el.miniForceCaption.textContent = isShadow ? 'SUN ELEVATION:' : isMirror ? 'MIRROR TILT:' : isRamp ? 'CART TILT:' : el.miniForceCaption.dataset.defaultLabel;
     }
 
     if (el.btnOpenNotebook) el.btnOpenNotebook.classList.remove('hidden');
@@ -966,17 +1056,41 @@ function bootGame() {
       if (el.btnGuideLockMirror) el.btnGuideLockMirror.disabled = true;
     }
 
-    if (lvlType === 'quiz' || isShadow || isMirror) {
+    // Guide's ramp panel: the same rules for levels 21-25.
+    if (el.guideRampOps) el.guideRampOps.classList.toggle('hidden', !isRamp);
+    if (isRamp) {
+      state.lastRampPacket = null;
+      if (el.btnGuideLockRamp) el.btnGuideLockRamp.disabled = true;
+      if (el.gRampAngle) el.gRampAngle.textContent = '--';
+      if (el.gCartRun) {
+        el.gCartRun.textContent = '-- px';
+        el.gCartRun.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
+        el.gCartRun.classList.add('shadow-inside');
+      }
+      if (el.gCartDiff) {
+        el.gCartDiff.textContent = 'AWAITING FEED';
+        el.gCartDiff.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
+        el.gCartDiff.classList.add('shadow-inside');
+      }
+      addGuideLogItem('system', 'Ramp feed live: only YOU see the landing pad. Read its distance to the Operator, over!');
+    } else {
+      state.lastRampPacket = null;
+      if (el.btnGuideLockRamp) el.btnGuideLockRamp.disabled = true;
+    }
+
+    if (lvlType === 'quiz' || isShadow || isMirror || isRamp) {
       el.opPhysicsStage.classList.add('hidden');
       el.quizStage.classList.add('hidden');
       el.shadowStage.classList.add('hidden');
       el.mirrorStage.classList.add('hidden');
+      el.rampStage.classList.add('hidden');
       return;
     }
     el.opPhysicsStage.classList.remove('hidden');
     el.quizStage.classList.add('hidden');
     el.shadowStage.classList.add('hidden');
     el.mirrorStage.classList.add('hidden');
+    el.rampStage.classList.add('hidden');
   }
 
   // ==================== OPERATOR HUD ====================
@@ -987,6 +1101,7 @@ function bootGame() {
     el.quizStage.classList.add('hidden');
     el.shadowStage.classList.add('hidden');
     el.mirrorStage.classList.add('hidden');
+    el.rampStage.classList.add('hidden');
 
     const sName = level.surface_type.charAt(0).toUpperCase() + level.surface_type.slice(1);
     el.opSurfaceName.querySelector('span').textContent = `Surface: ${sName}`;
@@ -1018,6 +1133,7 @@ function bootGame() {
     el.quizStage.classList.remove('hidden');
     el.shadowStage.classList.add('hidden');
     el.mirrorStage.classList.add('hidden');
+    el.rampStage.classList.add('hidden');
 
     const options = level.quiz_options || [];
     state.quizLocked = false;
@@ -1174,6 +1290,64 @@ function bootGame() {
     if (state.lastMirrorZone !== diffClass) {
       if (diffClass === 'shadow-inside' && !telemetry.isDragging) sfx.playTargetSnap();
       state.lastMirrorZone = diffClass;
+    }
+  });
+
+  // Ramp missions: the Operator's cart tilt streams into the Guide's CRT feed,
+  // and the Guide's panel wordifies it exactly like the mirror feed: how many
+  // px the cart's park point is short/long of the pad, STUCK ON THE BOARD when
+  // the slope never beat friction (run = 0), plus the snap cue when it lands.
+  socket.on('ramp_update', (telemetry) => {
+    if (state.role !== 'guide' || !state.rampEngine) return;
+    state.rampEngine.pushTelemetry(telemetry);
+
+    const angleLabel = `${Math.round(telemetry.angle)}°`;
+    const statusLabel = telemetry.isDragging ? 'Tilting Ramp' : 'Ready';
+    if (el.miniForceLabel.textContent !== angleLabel) el.miniForceLabel.textContent = angleLabel;
+    if (el.miniStatusLabel.textContent !== statusLabel) el.miniStatusLabel.textContent = statusLabel;
+
+    // GUIDE-ONLY live meters, packet-driven: the cart's park tick compares
+    // against the local (true) pad geometry from the brief.
+    state.lastRampPacket = telemetry;
+    const eng = state.rampEngine;
+    const t = eng.state.target;
+    const leftEdge = t.x - t.width / 2;
+    const rightEdge = t.x + t.width / 2;
+
+    let diffText = 'STUCK ON THE BOARD';
+    let diffClass = 'shadow-short';
+    let runLabel = 'STUCK';
+    if (telemetry.tipX > 0) {
+      runLabel = `${Math.round(telemetry.tipX - eng.state.baseX)} px`;
+      if (telemetry.tipX < leftEdge) {
+        diffText = `${Math.round(leftEdge - telemetry.tipX)} PX SHORT`;
+        diffClass = 'shadow-short';
+      } else if (telemetry.tipX > rightEdge) {
+        diffText = `${Math.round(telemetry.tipX - rightEdge)} PX LONG`;
+        diffClass = 'shadow-long';
+      } else {
+        diffText = 'ON THE PAD!';
+        diffClass = 'shadow-inside';
+      }
+    }
+
+    if (el.gCartDiff) {
+      if (el.gCartDiff.textContent !== diffText) el.gCartDiff.textContent = diffText;
+      el.gCartDiff.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
+      el.gCartDiff.classList.add(diffClass);
+    }
+    if (el.gRampAngle) el.gRampAngle.textContent = angleLabel;
+    if (el.gCartRun) {
+      if (el.gCartRun.textContent !== runLabel) el.gCartRun.textContent = runLabel;
+    }
+
+    // Live footage is flowing: the Guide may confirm a lock.
+    if (el.btnGuideLockRamp) el.btnGuideLockRamp.disabled = false;
+
+    // Snap cue when the park tick enters the pad.
+    if (state.lastRampZone !== diffClass) {
+      if (diffClass === 'shadow-inside' && !telemetry.isDragging) sfx.playTargetSnap();
+      state.lastRampZone = diffClass;
     }
   });
 
@@ -1334,6 +1508,38 @@ function bootGame() {
     sfx.playSpringTension(300 + (e.detail.angle + 84) * 4);
   });
 
+  // ==================== RAMP CONTROLS ====================
+  // Guide-side CONFIRM & LOCK for ramp rounds — same radio-confirmation flow
+  // as the mirror lock, fed by the Operator's last relayed tilt packet so the
+  // judged tilt is exactly the tilt their screen animated.
+  if (el.btnGuideLockRamp) {
+    el.btnGuideLockRamp.addEventListener('click', () => {
+      const packet = state.lastRampPacket;
+      if (!packet) {
+        addGuideLogItem('system', 'No telemetry yet — ask the Operator to tilt the ramp, over!');
+        return;
+      }
+      sfx.playRogerBeep();
+      emitPartnerStatus('simulating');
+      addGuideLogItem('guide', 'Confirming the coast line... locking the release, over!');
+      socket.emit('submit_ramp', { angle: packet.angle });
+    });
+  }
+
+  el.btnResetRamp.addEventListener('click', () => {
+    if (!state.rampEngine || !state.rampEngine.isAuthority) return;
+    state.rampEngine.resetRamp();
+    state.lastRampZone = null;
+    updateRampReadouts();
+    emitPartnerStatus('idle');
+  });
+
+  // Drag feedback sound while the board tilts (frequency tracks the tilt).
+  window.addEventListener('rampMove', (e) => {
+    if (!state.rampEngine) return;
+    sfx.playSpringTension(300 + (e.detail.angle + 84) * 4);
+  });
+
   el.btnRestartLevel.addEventListener('click', () => {
     socket.emit('restart_level');
   });
@@ -1371,15 +1577,18 @@ function bootGame() {
       state.levelErrors++;
     }
 
-    // Shadow, mirror + exam rounds have no crate to animate: both players get
-    // the verdict now. The Operator's sun/strip keeps its verdict ring via
-    // applyOutcome.
-    if (evaluation.mode === 'quiz' || evaluation.mode === 'shadow' || evaluation.mode === 'mirror') {
+    // Shadow, mirror, exam + ramp rounds have no crate to animate: both
+    // players get the verdict now. The Operator's sun/strip/cart keeps its
+    // verdict ring via applyOutcome.
+    if (evaluation.mode === 'quiz' || evaluation.mode === 'shadow' || evaluation.mode === 'mirror' || evaluation.mode === 'ramp') {
       if (evaluation.mode === 'shadow' && state.role === 'operator' && state.shadowEngine) {
         state.shadowEngine.applyOutcome(evaluation.outcome);
       }
       if (evaluation.mode === 'mirror' && state.role === 'operator' && state.mirrorEngine) {
         state.mirrorEngine.applyOutcome(evaluation.outcome);
+      }
+      if (evaluation.mode === 'ramp' && state.role === 'operator' && state.rampEngine) {
+        state.rampEngine.applyOutcome(evaluation.outcome);
       }
       showEvaluationModal(evaluation);
       return;
@@ -1447,6 +1656,18 @@ function bootGame() {
     return { stamp: 'SHORT REACH', title: 'Light Too Short!', svg: svgTooLowStall };
   }
 
+  // Ramp verdict banner data — the mirror set plus the too_shallow case where
+  // static friction won and the cart never left the board.
+  function rampVerdictKind(outcome) {
+    if (outcome === 'too_long') {
+      return { stamp: 'OVERSHOT', title: 'Cart Too Far!', svg: svgTooHighCrash };
+    }
+    if (outcome === 'too_shallow') {
+      return { stamp: 'TOO SHALLOW', title: 'The Cart Never Started!', svg: svgTooLowStall };
+    }
+    return { stamp: 'SHORT COAST', title: 'Cart Too Short!', svg: svgTooLowStall };
+  }
+
   // Non-success reports for the light rounds: the radio feedback stands on its
   // own for the blind Operator (numbers would leak how far to travel next),
   // while the Guide — who sees the pad and reads the brief — gets the measured
@@ -1465,23 +1686,35 @@ function bootGame() {
     return `${stats} ${evaluation.feedbackText || ''}`.trim();
   }
 
+  // Ramp twin: the run length is the cart's own measurable figure (it never
+  // reveals the pad), so the Guide may read it aloud over the radio.
+  function buildRampFeedback(evaluation) {
+    if (evaluation.mode !== 'ramp') return evaluation.feedbackText;
+    if (state.role !== 'guide') return evaluation.feedbackText;
+    const stats = `Board at ${evaluation.playerAngle}°, coast ${evaluation.runLength} px.`;
+    return `${stats} ${evaluation.feedbackText || ''}`.trim();
+  }
+
   // ==================== EVALUATION MODAL ====================
   function showEvaluationModal(evalResult) {
     const isQuiz = evalResult.mode === 'quiz';
     const isShadow = evalResult.mode === 'shadow';
     const isMirror = evalResult.mode === 'mirror';
-    const isLight = isShadow || isMirror;
+    const isRamp = evalResult.mode === 'ramp';
+    const isLight = isShadow || isMirror || isRamp;
     const timerResult = stopMissionTimer();
     el.statTimeTaken.textContent = timerResult.formatted;
 
     if (isQuiz || isLight) {
-      // No force figures in a shadow/mirror/exam round: the feedback text is
-      // the report (for light rounds the measured numbers appear on the
+      // No force figures in a shadow/mirror/ramp/exam round: the feedback text
+      // is the report (for light rounds the measured numbers appear on the
       // Guide's copy only — the blind Operator gets the plain radio feedback).
       el.modalStatsBox.classList.add('hidden');
       el.modalMessage.textContent = evalResult.outcome === 'success'
         ? [evalResult.feedbackText, evalResult.explanation].filter(Boolean).join(' ')
-        : isMirror ? buildMirrorFeedback(evalResult) : buildShadowFeedback(evalResult);
+        : isMirror ? buildMirrorFeedback(evalResult)
+          : isRamp ? buildRampFeedback(evalResult)
+            : buildShadowFeedback(evalResult);
     } else {
       el.modalStatsBox.classList.remove('hidden');
       el.statAppliedForce.textContent = `${evalResult.appliedForce.toFixed(1)} N`;
@@ -1500,9 +1733,13 @@ function bootGame() {
       sfx.playSuccessChime();
       state.effectsCannon.burst(85);
 
-      const stars = calculateStars(timerResult.seconds, state.levelErrors);
+      // Star authority on the server: use its verdict when the packet carries
+      // one (it does since the server-counted build); fall back to the local
+      // tally only for a packet from an older server.
+      const stars = typeof evalResult.stars === 'number'
+        ? evalResult.stars
+        : calculateStars(timerResult.seconds, state.levelErrors);
       state.levelStars[state.currentLevelNumber] = stars;
-      socket.emit('report_stars', { level_number: state.currentLevelNumber, stars });
 
       el.modalContentCard.className = 'modal-card notebook-sheet success-theme';
       el.modalStampBadge.textContent = 'LEVEL COMPLETED';
@@ -1531,7 +1768,9 @@ function bootGame() {
     } else if (isLight) {
       // Light-round verdict banners reuse the force report icons — the stamp +
       // title carry the wording ("did not reach" vs "overshoot") per topic.
-      const kind = isMirror ? mirrorVerdictKind(evalResult.outcome) : shadowVerdictKind(evalResult.outcome);
+      const kind = isMirror ? mirrorVerdictKind(evalResult.outcome)
+        : isRamp ? rampVerdictKind(evalResult.outcome)
+          : shadowVerdictKind(evalResult.outcome);
       sfx.playErrorThud();
       if (el.modalStarsBox) el.modalStarsBox.classList.add('hidden');
       el.modalContentCard.className = 'modal-card notebook-sheet';
@@ -1597,6 +1836,7 @@ function bootGame() {
     state.levelErrors = 0;
     state.lastShadowPacket = null;
     state.lastMirrorPacket = null;
+    state.lastRampPacket = null;
     sfx.stopFriction();
 
     // The partner's feedback modal belongs to the old role — close it, otherwise
@@ -1631,15 +1871,29 @@ function bootGame() {
       state.shadowEngine = window.createShadowEngine(state.role === 'operator', { showTarget: state.role !== 'operator' });
       state.shadowEngine.setLevelData(data.level);
       wireShadowEngine();
+    } else if (swapLevelType === 'ramp') {
+      // Ramp twin: the new Operator drags the cart knob blind, the new Guide
+      // draws the landing pad and holds the lock.
+      if (state.physicsEngine) { state.physicsEngine.destroy(); state.physicsEngine = null; }
+      window.destroyShadowEngine();
+      state.shadowEngine = null;
+      window.destroyMirrorEngine();
+      state.mirrorEngine = null;
+      window.destroyRampEngine();
+      state.rampEngine = window.createRampEngine(state.role === 'operator', { showTarget: state.role !== 'operator' });
+      state.rampEngine.setLevelData(data.level);
+      wireRampEngine();
     } else {
       window.destroyShadowEngine();
       state.shadowEngine = null;
       window.destroyMirrorEngine();
       state.mirrorEngine = null;
+      window.destroyRampEngine();
+      state.rampEngine = null;
       state.physicsEngine = window.createPhysicsEngine(state.role === 'operator');
       wireEngineAudio();
     }
-    setRestartButtonLabel(swapLevelType === 'shadow' || swapLevelType === 'mirror');
+    setRestartButtonLabel(swapLevelType === 'shadow' || swapLevelType === 'mirror' || swapLevelType === 'ramp');
 
     if (data.level) {
       state.levelData = data.level;
@@ -1654,6 +1908,8 @@ function bootGame() {
         renderShadowHUD(data.level);
       } else if (swapLevelType === 'mirror') {
         renderMirrorHUD(data.level);
+      } else if (swapLevelType === 'ramp') {
+        renderRampHUD(data.level);
       } else renderOperatorHUD(data.level);
     }
     applyGuideShadowPresets(swapLevelType);

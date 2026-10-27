@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Teacher Console // Physics Walkie-Talkie</title>
+  <!-- Sadece ortak font-face + renk paleti için style.css çekilir; panel kendine
+       ozel "t-" on ekli siniflari kullanir, oyunun HUD siniflariyla karismaz. -->
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body.teacher-theme {
+      background-color: var(--color-paper);
+      background-image:
+        linear-gradient(var(--color-dot-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--color-dot-grid) 1px, transparent 1px);
+      background-size: 16px 16px, 16px 16px;
+      color: var(--color-charcoal);
+      font-family: 'VT323', 'Space Mono', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    .t-header {
+      background-color: var(--color-paper-shade);
+      border-bottom: 2px solid var(--color-charcoal);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: 0 10px 24px -14px rgba(43, 53, 57, 0.5);
+      flex-wrap: wrap;
+    }
+    .t-header-left { display: flex; align-items: center; gap: 14px; }
+    .t-rings { display: flex; gap: 7px; }
+    .t-rings span {
+      width: 12px; height: 20px;
+      background: var(--color-charcoal);
+      border-radius: 5px;
+      box-shadow: inset 1px 1px 2px rgba(255, 255, 255, 0.35);
+    }
+    .t-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 15px;
+      line-height: 1.4;
+      letter-spacing: 1px;
+    }
+    .t-title small {
+      display: block;
+      font-family: 'VT323', monospace;
+      font-size: 17px;
+      color: var(--color-slate-muted);
+      letter-spacing: 0.5px;
+      margin-top: 3px;
+    }
+    .t-header-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+    .t-btn {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 10px;
+      padding: 10px 14px;
+      background: var(--color-paper-card);
+      color: var(--color-charcoal);
+      border: 2px solid var(--color-charcoal);
+      border-radius: 8px;
+      box-shadow: 2px 2px 0px var(--color-charcoal);
+      cursor: pointer;
+    }
+    .t-btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0px var(--color-charcoal); }
+    .t-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0px var(--color-charcoal); }
+    .t-btn[data-on='true'] { background: var(--color-sage); color: #FAF8F4; }
+
+    .t-main {
+      flex: 1;
+      width: 100%;
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 22px 24px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* ---- özet şeridi ---- */
+    .t-summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+    }
+    .t-stat {
+      background: var(--color-paper-card);
+      border: 2px solid var(--color-charcoal);
+      border-radius: 10px;
+      box-shadow: var(--shadow-card-sm);
+      padding: 12px 16px 10px;
+    }
+    .t-stat-label {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 9px;
+      color: var(--color-slate-muted);
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+    .t-stat-value { font-size: 34px; line-height: 1; }
+    .t-stat-value .t-sub { font-size: 18px; color: var(--color-slate-muted); }
+
+    /* ---- durum şeridi ---- */
+    .t-status {
+      font-size: 18px;
+      color: var(--color-slate-muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: baseline;
+    }
+    .t-status .t-error { color: var(--color-terracotta-dark); font-weight: bold; }
+
+    /* ---- oda kartları ---- */
+    .t-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+      gap: 18px;
+      align-items: start;
+    }
+    .t-room {
+      background: var(--color-paper-card);
+      border: 2px solid var(--color-charcoal);
+      border-radius: 12px;
+      box-shadow: var(--shadow-card);
+      padding: 14px 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: relative;
+      overflow: hidden;
+    }
+    .t-room::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 6px;
+      background: var(--color-tape);
+      border-bottom: 1px solid var(--color-charcoal);
+    }
+
+    .t-room-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+    .t-room-code {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 20px;
+      letter-spacing: 4px;
+      line-height: 1;
+    }
+    .t-room-age { font-size: 17px; color: var(--color-slate-muted); }
+
+    .t-chip {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
+      padding: 5px 8px;
+      border: 2px solid var(--color-charcoal);
+      border-radius: 999px;
+      letter-spacing: 1px;
+      background: var(--color-paper-shade);
+      white-space: nowrap;
+    }
+    .t-chip-physics  { background: rgba(224, 109, 83, 0.22); }
+    .t-chip-quiz     { background: rgba(232, 185, 73, 0.30); }
+    .t-chip-shadow   { background: rgba(87, 101, 108, 0.28); }
+    .t-chip-mirror   { background: rgba(74, 124, 89, 0.24); }
+    .t-chip-ramp     { background: rgba(232, 185, 73, 0.30); }
+    .t-chip-done     { background: var(--color-sage-dark); color: #FAF8F4; }
+    .t-chip-saved    { background: var(--color-tape); }
+
+    .t-seat {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 19px;
+      line-height: 1.15;
+    }
+    .t-seat-role {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
+      letter-spacing: 1px;
+      width: 74px;
+      flex: none;
+      color: var(--color-slate-muted);
+    }
+    .t-seat-name { font-size: 22px; }
+    .t-seat-name.t-vacant { color: var(--color-slate-muted); font-style: italic; }
+    .t-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      border: 2px solid var(--color-charcoal);
+      flex: none;
+      margin-left: auto;
+    }
+    .t-dot-on   { background: var(--color-sage); }
+    .t-dot-hold { background: var(--color-chalk-yellow); }
+    .t-dot-off  { background: var(--color-paper-shade); }
+
+    .t-mission {
+      font-size: 18px;
+      border-top: 1px dashed var(--color-slate-muted);
+      padding-top: 8px;
+    }
+    .t-mission-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .t-mission-num {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 11px;
+    }
+    .t-concept {
+      color: var(--color-slate-muted);
+      font-size: 16px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .t-bar {
+      height: 14px;
+      border: 2px solid var(--color-charcoal);
+      border-radius: 999px;
+      background: var(--color-paper-shade);
+      overflow: hidden;
+    }
+    .t-bar-fill {
+      height: 100%;
+      background: var(--color-sage);
+      transition: width 0.4s var(--elastic-bounce);
+    }
+
+    .t-stars { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+    .t-cell {
+      border: 1.5px solid var(--color-charcoal);
+      border-radius: 4px;
+      background: var(--color-paper-shade);
+      min-height: 26px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      line-height: 1;
+      gap: 1px;
+      padding: 1px 0 2px;
+    }
+    .t-cell .t-cell-stars { color: var(--color-chalk-yellow); letter-spacing: -1px; }
+    .t-cell.t-s0 .t-cell-stars { color: var(--color-dot-grid); }
+    .t-cell.t-locked { opacity: 0.38; }
+
+    .t-log {
+      border-top: 1px dashed var(--color-slate-muted);
+      padding-top: 7px;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 16px;
+      min-height: 92px;
+    }
+    .t-log li { display: flex; gap: 8px; align-items: baseline; }
+    .t-log-time { color: var(--color-slate-muted); flex: none; }
+    .t-log-empty { color: var(--color-dot-grid); font-style: italic; }
+
+    /* ---- boş durum ---- */
+    .t-empty {
+      background: var(--color-paper-card);
+      border: 2px dashed var(--color-charcoal);
+      border-radius: 12px;
+      padding: 48px 24px;
+      text-align: center;
+    }
+    .t-empty h2 { font-family: 'Press Start 2P', monospace; font-size: 14px; margin-bottom: 12px; }
+    .t-empty p { font-size: 20px; color: var(--color-slate-muted); }
+    .t-empty code {
+      background: var(--color-paper-shade);
+      border: 1px solid var(--color-charcoal);
+      border-radius: 5px;
+      padding: 1px 7px;
+      font-family: 'Space Mono', monospace;
+      font-size: 16px;
+    }
+
+    /* ---- anahtar istemi ---- */
+    .t-key-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(43, 53, 57, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+    }
+    .t-key-overlay.t-open { display: flex; }
+    .t-key-box {
+      background: var(--color-paper-card);
+      border: 2px solid var(--color-charcoal);
+      border-radius: 12px;
+      box-shadow: var(--shadow-card);
+      padding: 22px 26px;
+      max-width: 380px;
+      width: calc(100vw - 40px);
+    }
+    .t-key-box h2 { font-family: 'Press Start 2P', monospace; font-size: 12px; margin-bottom: 10px; }
+    .t-key-box p { font-size: 18px; color: var(--color-slate-muted); margin-bottom: 14px; }
+    .t-key-row { display: flex; gap: 10px; }
+    .t-input {
+      flex: 1;
+      font-family: 'Space Mono', monospace;
+      font-size: 18px;
+      padding: 10px 12px;
+      border: 2px solid var(--color-charcoal);
+      border-radius: 8px;
+      background: var(--color-paper);
+      color: var(--color-charcoal);
+      outline: none;
+    }
+    .t-input:focus { box-shadow: var(--glow-sage); }
+    .t-key-error { color: var(--color-terracotta-dark); font-size: 16px; margin-top: 8px; min-height: 18px; }
+  </style>
+</head>
+<body class="teacher-theme">
+
+  <header class="t-header">
+    <div class="t-header-left">
+      <div class="t-rings"><span></span><span></span><span></span></div>
+      <div class="t-title">
+        TEACHER CONSOLE
+        <small>Physics Walkie-Talkie // sınıf telsiz masası</small>
+      </div>
+    </div>
+    <div class="t-header-actions">
+      <button class="t-btn" id="t-btn-auto" data-on="true" title="Canlı yenilemeyi aç/kapat">CANLI</button>
+      <button class="t-btn" id="t-btn-refresh" title="Şimdi yenile">YENİLE</button>
+    </div>
+  </header>
+
+  <main class="t-main">
+    <section class="t-summary" id="t-summary"></section>
+
+    <div class="t-status" id="t-status"></div>
+
+    <section class="t-grid" id="t-room-grid" aria-live="polite"></section>
+
+    <section class="t-empty" id="t-empty" hidden>
+      <h2>YAYINDA FREKANS YOK</h2>
+      <p>Henüz hiç oda açılmamış. Öğrencilerin <code>index.html</code> sayfasından bir oda
+      kurmasını bekleyin; frekanslar açılır açılmaz burada listelenir.</p>
+    </section>
+  </main>
+
+  <div class="t-key-overlay" id="t-key-overlay">
+    <form class="t-key-box" id="t-key-form">
+      <h2>PANEL ANAHTARI</h2>
+      <p>Sunucu <code>TEACHER_KEY</code> ile korumalı. Anahtarı girin; tarayıcınızda saklanır.</p>
+      <div class="t-key-row">
+        <input class="t-input" id="t-key-input" type="password" autocomplete="off" placeholder="Anahtar...">
+        <button class="t-btn" type="submit">AÇ</button>
+      </div>
+      <div class="t-key-error" id="t-key-error"></div>
+    </form>
+  </div>
+
+  <script src="teacher.js"></script>
+</body>
+</html>
