@@ -90,6 +90,31 @@
     return 'target';
   }
 
+  /**
+   * The force window that really lands on the pad, {min, max} in newtons,
+   * rounded inward to 0.1 N so every printed value is a hit. The levels'
+   * `tolerance` field predates the landing verdict and is far looser on ice
+   * (level 1 says ±1.5 N, yet 6.5 N already overshoots), so reports print
+   * this instead. Travel grows monotonically with force, so bisect each edge.
+   */
+  function successRange(mu, targetF, targetDist, targetWidth) {
+    var half = (targetWidth || TARGET_WIDTH) / 2;
+    function forceAtOffset(goal) {
+      var lo = frictionForce(mu);
+      var hi = Math.max(targetF * 4, lo + 100);
+      for (var i = 0; i < 60; i++) {
+        var mid = (lo + hi) / 2;
+        if (landingOffset(mu, mid, targetF, targetDist, targetWidth) < goal) lo = mid;
+        else hi = mid;
+      }
+      return (lo + hi) / 2;
+    }
+    return {
+      min: Math.ceil(forceAtOffset(-half) * 10 - 1e-9) / 10,
+      max: Math.floor(forceAtOffset(half) * 10 + 1e-9) / 10
+    };
+  }
+
   return {
     MASS: MASS,
     PUSH_TIME: PUSH_TIME,
@@ -101,6 +126,7 @@
     scaleFor: scaleFor,
     landingOffset: landingOffset,
     outcomeFor: outcomeFor,
-    zoneFor: zoneFor
+    zoneFor: zoneFor,
+    successRange: successRange
   };
 });

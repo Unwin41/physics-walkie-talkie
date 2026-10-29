@@ -612,6 +612,9 @@ document.addEventListener('DOMContentLoaded', () => {
       appliedForce: force,
       targetForce: data.target_force,
       tolerance: data.tolerance,
+      successRange: window.PhysicsEval.successRange(
+        data.friction_coefficient, data.target_force, distance, targetWidth
+      ),
       feedbackText: state.levels[state.index].feedback[outcome] || state.levels[state.index].feedback.success,
       level_id: state.levels[state.index].level_id
     };
@@ -710,7 +713,8 @@ document.addEventListener('DOMContentLoaded', () => {
     showEvaluationModal({
       mode: 'mirror',
       outcome,
-      playerAngle: eng.angleDeg(),
+      // One decimal like the co-op verdict (raw drag angles printed 18.372549°).
+      playerAngle: Math.round(eng.angleDeg() * 10) / 10,
       beamAngle: window.MirrorEval.outgoingAngleRad(eng.angleDeg()) * 180 / Math.PI,
       beamLanded: tip.landed,
       beamLength: tip.landed ? Math.round(window.MirrorEval.beamReach(data.pivot_x, data.pivot_y, eng.angleDeg())) : 0,
@@ -753,7 +757,7 @@ document.addEventListener('DOMContentLoaded', () => {
     showEvaluationModal({
       mode: 'ramp',
       outcome,
-      playerAngle: angle,
+      playerAngle: Math.round(angle * 10) / 10,
       runLength: Math.round(window.RampEval.runOut(angle, data)),
       feedbackText: level.feedback[outcome] || level.feedback.success,
       level_id: level.level_id
@@ -885,7 +889,11 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
       el.modalStatsBox.classList.remove('hidden');
       el.statAppliedForce.textContent = `${evaluation.appliedForce.toFixed(1)} N`;
-      el.statTargetForce.textContent = `${evaluation.targetForce} N (±${evaluation.tolerance} N)`;
+      // The window that truly lands — the legacy ±tolerance is looser on ice.
+      const range = evaluation.successRange;
+      el.statTargetForce.textContent = range
+        ? `${evaluation.targetForce} N (${range.min.toFixed(1)}–${range.max.toFixed(1)} N)`
+        : `${evaluation.targetForce} N (±${evaluation.tolerance} N)`;
       el.modalMessage.textContent = evaluation.feedbackText;
     }
 

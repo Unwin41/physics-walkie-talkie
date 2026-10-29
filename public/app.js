@@ -380,9 +380,13 @@ function bootGame() {
 
   // The Guide rebuilt its feed — replay the current scene so it is not blank.
   socket.on('state_request', () => {
-    if (state.role === 'operator' && state.physicsEngine) {
-      state.physicsEngine.emitTelemetry(true);
-    }
+    if (state.role !== 'operator') return;
+    if (state.physicsEngine) state.physicsEngine.emitTelemetry(true);
+    // Light stages too: without a replay the rebuilt Guide feed shows the
+    // default scene and keeps CONFIRM & LOCK disabled until the next drag.
+    if (state.shadowEngine) state.shadowEngine.emitShadowUpdate(true);
+    if (state.mirrorEngine) state.mirrorEngine.emitMirrorUpdate(true);
+    if (state.rampEngine) state.rampEngine.emitRampUpdate(true);
   });
 
   // ==================== LEVEL SELECT DASHBOARD ====================
@@ -670,6 +674,7 @@ function bootGame() {
     state.lastShadowPacket = null; // the Guide's lock must wait for fresh footage
     state.lastMirrorPacket = null;
     state.lastRampPacket = null;
+    state.forcePending = false;
     const authority = state.role === 'operator';
     const levelType = level.level_type || 'physics';
     if (levelType === 'shadow') {
@@ -1180,6 +1185,21 @@ function bootGame() {
     if (el.miniStatusLabel.textContent !== statusLabel) el.miniStatusLabel.textContent = statusLabel;
   });
 
+  /**
+   * Radio wording for a tip vs the pad, measured ALONG the throw: "short"
+   * means between the origin (pole / mirror pivot) and the pad, "long" means
+   * past it. Comparing raw x against the pad edges called a west-side flag's
+   * short shadow "LONG" (and vice versa) on every west mission.
+   */
+  function padDiff(tipX, target, originX) {
+    const dir = Math.sign(target.x - originX) || 1;
+    const half = target.width / 2;
+    const off = (tipX - target.x) * dir; // < 0 short of the pad, > 0 past it
+    if (off < -half) return { text: `${Math.round(-off - half)} PX SHORT`, cls: 'shadow-short' };
+    if (off > half) return { text: `${Math.round(off - half)} PX LONG`, cls: 'shadow-long' };
+    return { text: 'ON THE PAD!', cls: 'shadow-inside' };
+  }
+
   // Shadow missions: the Operator's sun position streams into the Guide's CRT
   // feed (the shadow engine LERPs toward the packet), the telemetry bar tracks
   // the sun elevation instead of a force dial, and the Guide's shadow panel
@@ -1199,19 +1219,23 @@ function bootGame() {
     // streamed tip compared against the local (true) pad geometry.
     state.lastShadowPacket = telemetry;
     const eng = state.shadowEngine;
-    const tipX = telemetry.tipX != null ? telemetry.tipX : eng.shadowTipX();
     const t = eng.state.target;
-    const leftEdge = t.x - t.width / 2;
-    const rightEdge = t.x + t.width / 2;
+    const pole = eng.state.pole;
+    // Re-derive the tip from the packet's sun exactly the way the server
+    // judges a lock (clampSun + shadowTip on the same coordinates), so the
+    // panel's verdict and the lock's verdict cannot disagree at the band edge.
+    const SE = window.ShadowEval;
+    const judgedSun = SE ? SE.clampSun(telemetry.sunX, telemetry.sunY) : null;
+    const tipX = SE
+      ? SE.shadowTip(judgedSun.x, judgedSun.y, pole.x, pole.height).tipX
+      : (telemetry.tipX != null ? telemetry.tipX : eng.shadowTipX());
+    const toFlag = Math.sign(t.x - pole.x) || 1;
 
-    let diffText = 'ON THE PAD!';
-    let diffClass = 'shadow-inside';
-    if (tipX < leftEdge) {
-      diffText = `${Math.round(leftEdge - tipX)} PX SHORT`;
+    let { text: diffText, cls: diffClass } = padDiff(tipX, t, pole.x);
+    // Same rule as shadow-eval: a real shadow behind the pole is aimed away.
+    if (Math.abs(tipX - pole.x) > 2 && (tipX - pole.x) * toFlag < 0) {
+      diffText = 'WRONG SIDE';
       diffClass = 'shadow-short';
-    } else if (tipX > rightEdge) {
-      diffText = `${Math.round(tipX - rightEdge)} PX LONG`;
-      diffClass = 'shadow-long';
     }
 
     if (el.gShadowDiff) {
@@ -1253,22 +1277,21 @@ function bootGame() {
     state.lastMirrorPacket = telemetry;
     const eng = state.mirrorEngine;
     const t = eng.state.target;
-    const leftEdge = t.x - t.width / 2;
-    const rightEdge = t.x + t.width / 2;
+    const pivot = eng.state.pivot;
+    // Judge the packet's (rounded) tilt with mirror-eval like the server does;
+    // the Operator's tipX comes from the unrounded tilt and could sit a few px
+    // off on the razor-thin pads.
+    const ME = window.MirrorEval;
+    const beam = ME
+      ? ME.beamTip(pivot.x, pivot.y, ME.clampAngle(telemetry.angle))
+      : { landed: telemetry.tipX > 0, tipX: telemetry.tipX };
+    const toPad = Math.sign(t.x - pivot.x) || 1;
+    const onCourse = beam.landed && (beam.tipX - pivot.x) * toPad >= 0;
 
     let diffText = 'OFF COURSE';
     let diffClass = 'shadow-long';
-    if (telemetry.tipX > 0) {
-      if (telemetry.tipX < leftEdge) {
-        diffText = `${Math.round(leftEdge - telemetry.tipX)} PX SHORT`;
-        diffClass = 'shadow-short';
-      } else if (telemetry.tipX > rightEdge) {
-        diffText = `${Math.round(telemetry.tipX - rightEdge)} PX LONG`;
-        diffClass = 'shadow-long';
-      } else {
-        diffText = 'ON THE PAD!';
-        diffClass = 'shadow-inside';
-      }
+    if (onCourse) {
+      ({ text: diffText, cls: diffClass } = padDiff(beam.tipX, t, pivot.x));
     }
 
     if (el.gBeamDiff) {
@@ -1278,8 +1301,7 @@ function bootGame() {
     }
     if (el.gMirrorAngle) el.gMirrorAngle.textContent = angleLabel;
     if (el.gBeamReach) {
-      const reach = telemetry.tipX > 0 ? Math.abs(telemetry.tipX - eng.state.pivot.x) : 0;
-      const reachLabel = telemetry.tipX > 0 ? `${reach} px` : 'OFF';
+      const reachLabel = beam.landed ? `${Math.round(Math.abs(beam.tipX - pivot.x))} px` : 'OFF';
       if (el.gBeamReach.textContent !== reachLabel) el.gBeamReach.textContent = reachLabel;
     }
 
@@ -1311,24 +1333,16 @@ function bootGame() {
     state.lastRampPacket = telemetry;
     const eng = state.rampEngine;
     const t = eng.state.target;
-    const leftEdge = t.x - t.width / 2;
-    const rightEdge = t.x + t.width / 2;
+    // Same packet-judged tip as the server's submit_ramp (rounded tilt).
+    const RE = window.RampEval;
+    const run = RE ? RE.runOut(telemetry.angle, eng.modelData()) : Math.max(0, telemetry.tipX - eng.state.baseX);
 
     let diffText = 'STUCK ON THE BOARD';
     let diffClass = 'shadow-short';
     let runLabel = 'STUCK';
-    if (telemetry.tipX > 0) {
-      runLabel = `${Math.round(telemetry.tipX - eng.state.baseX)} px`;
-      if (telemetry.tipX < leftEdge) {
-        diffText = `${Math.round(leftEdge - telemetry.tipX)} PX SHORT`;
-        diffClass = 'shadow-short';
-      } else if (telemetry.tipX > rightEdge) {
-        diffText = `${Math.round(telemetry.tipX - rightEdge)} PX LONG`;
-        diffClass = 'shadow-long';
-      } else {
-        diffText = 'ON THE PAD!';
-        diffClass = 'shadow-inside';
-      }
+    if (run > 0) {
+      runLabel = `${Math.round(run)} px`;
+      ({ text: diffText, cls: diffClass } = padDiff(eng.state.baseX + run, t, eng.state.baseX));
     }
 
     if (el.gCartDiff) {
@@ -1415,8 +1429,12 @@ function bootGame() {
   el.btnApplyForce.addEventListener('click', () => {
     const eng = state.physicsEngine;
     if (eng && eng.state.isSimulating) return; // the previous shot is still sliding
+    // A double click used to send two shots before the first verdict came
+    // back; the server counted both, so one miss cost two errors (stars).
+    if (state.forcePending) return;
     const force = eng.state.appliedForce;
     if (force <= 0) { showNotification('Please drag the vector arrow or dial to apply a force first.'); return; }
+    state.forcePending = true;
     sfx.playRogerBeep();
     socket.emit('submit_force', { force });
     emitPartnerStatus('simulating');
@@ -1460,6 +1478,9 @@ function bootGame() {
       emitPartnerStatus('simulating');
       addGuideLogItem('guide', 'Confirming the shadow line... locking the sun, over!');
       socket.emit('submit_sun', { sunX: packet.sunX, sunY: packet.sunY });
+      // One verdict per lock: a double click would be judged (and counted
+      // as an error) twice. The next telemetry packet re-arms the button.
+      el.btnGuideLockSun.disabled = true;
     });
   }
 
@@ -1491,6 +1512,7 @@ function bootGame() {
       emitPartnerStatus('simulating');
       addGuideLogItem('guide', 'Confirming the bounce line... locking the tilt, over!');
       socket.emit('submit_mirror', { angle: packet.angle });
+      el.btnGuideLockMirror.disabled = true; // re-armed by the next packet
     });
   }
 
@@ -1523,6 +1545,7 @@ function bootGame() {
       emitPartnerStatus('simulating');
       addGuideLogItem('guide', 'Confirming the coast line... locking the release, over!');
       socket.emit('submit_ramp', { angle: packet.angle });
+      el.btnGuideLockRamp.disabled = true; // re-armed by the next packet
     });
   }
 
@@ -1571,6 +1594,7 @@ function bootGame() {
   }
 
   socket.on('evaluation_result', (evaluation) => {
+    state.forcePending = false;
     if (state.physicsEngine && state.physicsEngine.state.isSimulating) return;
 
     if (evaluation.outcome !== 'success') {
@@ -1721,7 +1745,10 @@ function bootGame() {
 
       if (state.role === 'guide') {
         el.statTargetRow.classList.remove('hidden');
-        el.statTargetForce.textContent = `${evalResult.targetForce} N (±${evalResult.tolerance} N)`;
+        const range = evalResult.successRange;
+        el.statTargetForce.textContent = range
+          ? `${evalResult.targetForce} N (${range.min.toFixed(1)}–${range.max.toFixed(1)} N)`
+          : `${evalResult.targetForce} N (±${evalResult.tolerance} N)`;
       } else {
         el.statTargetRow.classList.add('hidden');
       }
@@ -1917,6 +1944,10 @@ function bootGame() {
 
     if (state.role === 'guide') socket.emit('state_request');
 
+    // The report modal stopped the clock; the swapped replay gets a fresh one
+    // (the server restarts its star clock at the same moment).
+    startMissionTimer();
+    state.forcePending = false;
     showSwapOverlay(data);
     sfx.playRogerBeep();
   });
@@ -2055,8 +2086,28 @@ function bootGame() {
     sfx.playErrorThud();
     showNotification(data.message, 6000);
     if (data.message.includes('lobby')) {
+      // The server already closed the room: forget it now, or a later network
+      // blip auto-"rejoins" (and revives) the dead frequency, the header keeps
+      // the old code and a report modal can linger over the lobby.
+      state.roomId = null;
+      state.role = null;
       state.levelSelectShown = false;
-      setTimeout(() => showView('lobby'), 4000);
+      // A grace expiry arrives while partner_reconnecting's overlay is still
+      // up; left alone it covered the lobby and swallowed every click.
+      hideReconnectOverlay();
+      clearPendingEvaluation();
+      stopMissionTimer();
+      sfx.stopFriction();
+      if (state.pingInterval) { clearInterval(state.pingInterval); state.pingInterval = null; }
+      setTimeout(() => {
+        if (state.roomId) return; // already dialled into a new room meanwhile
+        el.feedbackModal.classList.add('hidden');
+        el.victoryModal.classList.add('hidden');
+        el.roomTag.classList.add('hidden');
+        el.roleTag.classList.add('hidden');
+        if (el.latencyBadge) el.latencyBadge.classList.add('hidden');
+        showView('lobby');
+      }, 4000);
     }
   });
 

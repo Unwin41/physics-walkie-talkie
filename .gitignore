@@ -2,3 +2,5 @@ node_modules/
 npm-debug.log*
 .env
 .DS_Store
+# runtime saves: campaign progress + student test answers
+data/

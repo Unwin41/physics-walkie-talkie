@@ -352,9 +352,9 @@
     "shadow_data": {
       "pole_x": 380,
       "pole_height": 84,
-      "distance": 240,
+      "distance": -240,
       "target_width": 64,
-      "sun_start_x": 300,
+      "sun_start_x": 460,
       "sun_start_y": 70,
       "unit": "px"
     },
@@ -388,9 +388,9 @@
     "shadow_data": {
       "pole_x": 500,
       "pole_height": 84,
-      "distance": 150,
+      "distance": -150,
       "target_width": 48,
-      "sun_start_x": 150,
+      "sun_start_x": 850,
       "sun_start_y": 235,
       "unit": "px"
     },
@@ -424,9 +424,9 @@
     "shadow_data": {
       "pole_x": 470,
       "pole_height": 90,
-      "distance": -300,
+      "distance": 300,
       "target_width": 36,
-      "sun_start_x": 700,
+      "sun_start_x": 240,
       "sun_start_y": 90,
       "unit": "px"
     },

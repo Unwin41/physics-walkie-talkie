@@ -104,6 +104,7 @@
   }
 
   function startQuiz() {
+    if (!state.bank) return; // bank still loading (or failed: Start is disabled)
     var name = els.nameInput.value.trim().slice(0, 24);
     var code = els.codeInput.value.trim().toUpperCase().slice(0, 4);
     if (!name) {
@@ -120,6 +121,11 @@
     state.roomCode = code;
     state.answers = state.bank.questions.map(function () { return null; });
     state.index = 0;
+    // A finished attempt leaves `submitting` set (only a failed POST clears
+    // it), which made the result screen's "take the other phase" run
+    // un-submittable: the button silently did nothing.
+    state.submitting = false;
+    els.quizError.textContent = '';
     rememberSignin();
     els.startError.textContent = '';
     paintQuestion();

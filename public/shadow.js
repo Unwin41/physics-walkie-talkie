@@ -337,9 +337,9 @@ class ShadowSimulation {
     ctx.font = '8px "Press Start 2P", monospace';
     ctx.fillStyle = 'rgba(43, 53, 57, 0.5)';
     ctx.textAlign = 'left';
-    ctx.fillText('E', 22, 46);
+    ctx.fillText('W', 22, 46);
     ctx.textAlign = 'right';
-    ctx.fillText('W', SHADOW_CANVAS_W - 22, 46);
+    ctx.fillText('E', SHADOW_CANVAS_W - 22, 46);
     ctx.restore();
 
     this.drawClouds(ctx);

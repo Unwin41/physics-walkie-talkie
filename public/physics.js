@@ -236,6 +236,7 @@ class PhysicsSimulation {
     }
     this.boundHandlers = [];
     this.onPhysicsUpdate = null;
+    if (this.trailingEmitTimer) { clearTimeout(this.trailingEmitTimer); this.trailingEmitTimer = null; }
     if (typeof this.teardownAudio === 'function') this.teardownAudio();
   }
 
@@ -573,7 +574,19 @@ class PhysicsSimulation {
   emitTelemetry(force = false) {
     if (!this.onPhysicsUpdate) return;
     const now = Date.now();
-    if (!force && now - this.lastEmitTime < 33) return;
+    if (!force && now - this.lastEmitTime < 33) {
+      // Throttled — but this may be the LAST change for a while (the slider
+      // stops, the crate's stopping frame ends the sim loop), so schedule a
+      // trailing packet. Dropping it left the Guide's feed on a stale force
+      // and, for simFinished, waiting out the report timeout.
+      if (!this.trailingEmitTimer) {
+        this.trailingEmitTimer = setTimeout(() => {
+          this.trailingEmitTimer = null;
+          if (!this.destroyed) this.emitTelemetry();
+        }, 34);
+      }
+      return;
+    }
 
     const payload = {
       x: this.state.crate.x,

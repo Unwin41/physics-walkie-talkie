@@ -191,7 +191,7 @@ class RampSimulation {
     return window.RampEval ? window.RampEval.clampAngle(this.state.angle) : this.state.angle;
   }
 
-  /** Ramp top point (base foot WEST, top leans EAST of it). */
+  /** Ramp top point (base foot EAST, top leans WEST of it). */
   rampTop() {
     // Squeezed diagram run (ramp-eval.drawnRun): keeps the knob and the cart
     // on-canvas at every playable tilt; the chip and readouts stay true.
@@ -356,9 +356,9 @@ class RampSimulation {
     ctx.font = '8px "Press Start 2P", monospace';
     ctx.fillStyle = 'rgba(43, 53, 57, 0.5)';
     ctx.textAlign = 'left';
-    ctx.fillText('E', 22, 58);
+    ctx.fillText('W', 22, 58);
     ctx.textAlign = 'right';
-    ctx.fillText('W', RAMP_CANVAS_W - 22, 58);
+    ctx.fillText('E', RAMP_CANVAS_W - 22, 58);
     ctx.restore();
 
     // --- ground ---

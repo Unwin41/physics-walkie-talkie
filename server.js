@@ -113,9 +113,16 @@ function persistRoom(room) {
     unlockedLevels: room.unlockedLevels,
     levelStars: room.levelStars,
     authoritativeStars: room.authoritativeStars,
+    // A live seat wins; an empty one keeps its reservation. destroyRoom runs
+    // after the seats are detached, so reading room.players alone used to
+    // persist an empty list and let any newcomer take a returning pair's seats.
     seats: ['guide', 'operator']
-      .filter((role) => room.players[role] && room.players[role].name)
-      .map((role) => ({ role, name: room.players[role].name })),
+      .map((role) => {
+        const live = room.players[role] && room.players[role].name;
+        const reserved = room.savedSeats && room.savedSeats[role];
+        return live || reserved ? { role, name: live || reserved } : null;
+      })
+      .filter(Boolean),
     log: (room.log || []).slice(-ROOM_LOG_LIMIT)
   });
   scheduleSave();
@@ -299,7 +306,7 @@ app.get('/api/teacher/rooms', (req, res) => {
   // render as offline dots until the pair dials back in.
   savedRooms.forEach((state, code) => {
     if (rooms.has(code)) return;
-    const level = LEVELS[state.levelIndex || 0];
+    const level = LEVELS[state.levelIndex || 0] || LEVELS[0];
     roomsPayload.push({
       id: code,
       createdAt: state.createdAt || Date.now(),
@@ -488,11 +495,12 @@ function reviveSavedRoom(code, state) {
   const room = {
     id: code,
     players: {},
-    levelIndex: state.levelIndex || 0,
+    // A save from a longer campaign build must not point past the level list.
+    levelIndex: Math.min(state.levelIndex || 0, TOTAL_LEVELS - 1),
     unlockedLevels: state.unlockedLevels || 1,
     levelStars: state.levelStars || {},
     authoritativeStars: state.authoritativeStars || {},
-    graceTimer: null,
+    graceTimers: {},
     createdAt: state.createdAt || Date.now(),
     lastActivity: Date.now(),
     finished: !!state.finished,
@@ -580,10 +588,12 @@ function levelPayload(levelIndex, role) {
     const sd = level.shadow_data;
     base.pole_x = sd.pole_x;
     base.pole_height = sd.pole_height;
-    base.distance = sd.distance;
-    base.target_width = sd.target_width;
     base.unit = sd.unit || 'px';
+    // The flag's place is the Guide's knowledge: the blind Operator's engine
+    // never draws the pad, so it must not get the figures on the wire either.
     if (role === 'guide') {
+      base.distance = sd.distance;
+      base.target_width = sd.target_width;
       base.guide_data = level.guide_data;
     }
     return base;
@@ -600,10 +610,11 @@ function levelPayload(levelIndex, role) {
     base.pivot_x = md.pivot_x;
     base.pivot_y = md.pivot_y;
     base.angle_start = md.angle_start;
-    base.distance = md.distance;
-    base.target_width = md.target_width;
     base.unit = md.unit || 'px';
+    // Pad figures stay Guide-only, like the shadow flag above.
     if (role === 'guide') {
+      base.distance = md.distance;
+      base.target_width = md.target_width;
       base.guide_data = level.guide_data;
     }
     return base;
@@ -697,9 +708,21 @@ function detachSeat(room, role) {
   if (role === 'operator') room.operatorReady = false;
 }
 
+function clearGraceTimer(room, role) {
+  if (room.graceTimers[role]) {
+    clearTimeout(room.graceTimers[role]);
+    delete room.graceTimers[role];
+  }
+}
+
 function destroyRoom(room) {
   Object.keys(room.players).forEach((role) => detachSeat(room, role));
-  if (room.graceTimer) clearTimeout(room.graceTimer);
+  clearGraceTimer(room, 'guide');
+  clearGraceTimer(room, 'operator');
+  // Pull every socket out of the broadcast channel: the partner who got
+  // player_left would otherwise keep receiving this code's room_update /
+  // evaluation_result traffic once anyone revives the frequency.
+  io.in(room.id).socketsLeave(room.id);
   // The campaign itself stays on disk until the TTL: a revived frequency can
   // continue from the mission the team was on, not from square one.
   persistRoom(room);
@@ -727,6 +750,14 @@ function joinRoom(room, role, socket, name) {
   room.players[role] = { id: socket.id, name, connected: true };
   seatSocket(room, role, socket.id);
   socket.join(room.id);
+  // The call sign reserves this seat for a later revive of the frequency.
+  room.savedSeats = Object.assign({}, room.savedSeats, { [role]: name });
+}
+
+/** The current mission was solved at least once (server-judged). */
+function currentLevelSolved(room) {
+  const levelNumber = room.levelIndex + 1;
+  return (room.authoritativeStars[levelNumber] || 0) > 0 || room.unlockedLevels > levelNumber;
 }
 
 io.on('connection', (socket) => {
@@ -748,7 +779,7 @@ io.on('connection', (socket) => {
       levelIndex: 0,
       unlockedLevels: 1,
       levelStars: {},
-      graceTimer: null,
+      graceTimers: {},
       createdAt: Date.now(),
       lastActivity: Date.now(),
       finished: false,
@@ -781,7 +812,9 @@ io.on('connection', (socket) => {
         seat.id = socket.id;
         seat.connected = true;
         seat.name = seat.name || name;
-        if (room.graceTimer) { clearTimeout(room.graceTimer); room.graceTimer = null; }
+        // Only this seat's hold ends: a partner who dropped too keeps their
+        // own countdown instead of being parked offline forever.
+        clearGraceTimer(room, role);
         seats.delete(prevSocketId);
         seatSocket(room, role, socket.id);
         socket.join(room.id);
@@ -798,6 +831,15 @@ io.on('connection', (socket) => {
         io.to(socket.id).emit('level_start', levelStartPayload(room, role));
         return;
       }
+    }
+
+    // A socket already seated somewhere: a repeated click on the same code is
+    // a no-op, a different code first vacates the old seat — otherwise the old
+    // room keeps a player whose socket no longer maps back to it.
+    const previous = seats.get(socket.id);
+    if (previous && rooms.has(previous.roomId)) {
+      if (previous.roomId === roomId) return;
+      removePlayer(rooms.get(previous.roomId), previous.role, 'Your partner left the room. Returning to the lobby...');
     }
 
     // Revive a persisted campaign first: the frequency resumes where it
@@ -818,6 +860,10 @@ io.on('connection', (socket) => {
         ? 'That frequency is already occupied by two agents.'
         : 'The seats on this frequency belong to its original call signs. Join with the radio name your partner knows you by.';
       socket.emit('join_error', { message });
+      // A rejected caller must not leave a revived room live with nobody in
+      // it: it would never be cleaned up and /teacher would stop showing it
+      // as KAYITLI. The save on disk is untouched.
+      if (room.revived && !room.players.guide && !room.players.operator) rooms.delete(roomId);
       return;
     }
 
@@ -898,6 +944,13 @@ io.on('connection', (socket) => {
     const room = seat && rooms.get(seat.roomId);
     if (!room) return;
 
+    // Advancing is earned: without this a bare next_level packet skipped
+    // unsolved missions and unlocked the whole campaign (or "won" it).
+    if (!currentLevelSolved(room)) {
+      socket.emit('select_level_error', { message: 'Complete this mission before moving on!' });
+      return;
+    }
+
     if (room.levelIndex + 1 >= TOTAL_LEVELS) {
       room.finished = true;
       logRoom(room, 'Kampanya tamamlandı — tebrikler!');
@@ -923,6 +976,8 @@ io.on('connection', (socket) => {
     room.authoritativeStars = {};
     room.finished = false;
     logRoom(room, 'Kampanya sıfırlandı');
+    // Both screens drop the old star map (only the clicker cleared it locally).
+    io.to(room.id).emit('stars_reported', { levelStars: room.levelStars });
     emitLevelStart(room);
     persistRoom(room);
   });
@@ -968,6 +1023,10 @@ io.on('connection', (socket) => {
       appliedForce: force,
       targetForce: op.target_force,
       tolerance: op.tolerance,
+      // The window that truly lands (the legacy tolerance is looser on ice).
+      successRange: PhysicsEval.successRange(
+        op.friction_coefficient, op.target_force, op.distance, PhysicsEval.TARGET_WIDTH
+      ),
       unit: op.unit,
       feedbackText: (level.feedback && level.feedback[outcome]) || level.feedback.success
     };
@@ -1241,6 +1300,9 @@ io.on('connection', (socket) => {
     const room = seat && rooms.get(seat.roomId);
     if (!room) return;
     if (!room.players.guide || !room.players.operator) return;
+    // A held (offline) seat has a grace timer keyed by its role: swapping it
+    // would let that timer evict the wrong player.
+    if (!room.players.guide.connected || !room.players.operator.connected) return;
 
     const guideSeat = room.players.guide;
     const operatorSeat = room.players.operator;
@@ -1249,6 +1311,11 @@ io.on('connection', (socket) => {
 
     seats.set(guideSeat.id, { roomId: room.id, role: 'operator' });
     seats.set(operatorSeat.id, { roomId: room.id, role: 'guide' });
+    room.savedSeats = { guide: operatorSeat.name, operator: guideSeat.name };
+    // The swapped pair replays the mission on a fresh star clock, the same
+    // moment the clients restart their timers.
+    room.levelErrors = 0;
+    room.levelStartedAt = Date.now();
 
     // Each seat now holds the opposite role: tell each player their new one.
     [
@@ -1364,9 +1431,9 @@ io.on('connection', (socket) => {
       });
     }
 
-    if (room.graceTimer) clearTimeout(room.graceTimer);
-    room.graceTimer = setTimeout(() => {
-      room.graceTimer = null;
+    clearGraceTimer(room, role);
+    room.graceTimers[role] = setTimeout(() => {
+      delete room.graceTimers[role];
       if (room.players[role] && !room.players[role].connected) {
         removePlayer(room, role, `The ${roleLabel(role)} left the room. Returning to the lobby...`);
       }

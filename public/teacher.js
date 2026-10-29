@@ -370,7 +370,7 @@
         '</tr>'
       );
     });
-    els.examUnpaired.innerHTML = singles.length
+    els.examUnpaired.innerHTML = groups.singles.length
       ? '<table class="t-table"><thead><tr>' +
         '<th>ÖĞRENCİ</th><th>ODA</th><th>FAZ</th><th>PUAN</th><th>BAŞARI</th><th>GİRİŞ</th>' +
         '</tr></thead><tbody>' + singleRows.join('') + '</tbody></table>'
@@ -386,6 +386,10 @@
 
   function csvEscape(value) {
     var s = value === null || value === undefined ? '' : String(value);
+    // Student-typed text (call signs, room codes) must not run as an Excel
+    // formula: "=HYPERLINK(...)" as a name would execute on the teacher's PC.
+    // Numbers stay numbers — only strings get the leading apostrophe.
+    if (typeof value === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
     if (/[",;\n\r]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
     return s;
   }

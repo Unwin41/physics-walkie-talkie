@@ -18,12 +18,14 @@
 'use strict';
 
 // Bumped to v2: the CLIL research layer joined the shell (test.html + test.js).
+// Bumped to v3: playtest fixes across the shell, plus the planet sprites and
+// app icons, which a fully offline first run of the space exam used to miss.
 // The exam bank (exam-bank.json) is deliberately NOT precached: it lives at
 // the project root outside public/ precisely so it is not a static file, and
 // the sanitized copy the student sees always comes from /api/exam/bank (in
 // PASS_THROUGH below — the instrument must never be answered from a stale
 // offline snapshot).
-const CACHE_NAME = 'pwt-v2';
+const CACHE_NAME = 'pwt-v3';
 const PASS_THROUGH = [/^\/socket\.io(?:\/|$)/, /^\/api\//];
 
 const CORE = [
@@ -62,7 +64,19 @@ const CORE = [
   'assets/pixel/sky_sand.png',
   'assets/pixel/sky_ice.png',
   'assets/pixel/target.png',
-  'assets/pixel/ground_ice.png'
+  'assets/pixel/ground_ice.png',
+  'assets/planets/mercury.png',
+  'assets/planets/venus.png',
+  'assets/planets/earth.png',
+  'assets/planets/mars.png',
+  'assets/planets/jupiter.png',
+  'assets/planets/saturn.png',
+  'assets/planets/uranus.png',
+  'assets/planets/neptune.png',
+  'assets/planets/pluto.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-maskable-512.png'
 ];
 
 self.addEventListener('install', (event) => {
