@@ -21,7 +21,10 @@
  *
  * A steep tilt (>45°) throws the beam past vertical, so it lands WEST of the
  * mirror — the mirror twin of the shadow's "shadow falls opposite the light".
- * A tilt that aims the beam up or straight out never reaches the ground.
+ * A tilt that aims the beam up or straight out never reaches the ground —
+ * physically, at α ≤ 0 the beam meets the mirror's back (the silvered glass
+ * faces down toward the laser only for α > 0), which mirror.js draws as the
+ * light stopping on the backing.
  *
  * UMD: loaded as a plain <script> in the browser (window.MirrorEval) and
  * require()d by server.js.

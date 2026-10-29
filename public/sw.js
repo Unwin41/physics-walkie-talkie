@@ -20,12 +20,13 @@
 // Bumped to v2: the CLIL research layer joined the shell (test.html + test.js).
 // Bumped to v3: playtest fixes across the shell, plus the planet sprites and
 // app icons, which a fully offline first run of the space exam used to miss.
+// Bumped to v4: the light lab's pixel-art props (lab_*.png) joined the shell.
 // The exam bank (exam-bank.json) is deliberately NOT precached: it lives at
 // the project root outside public/ precisely so it is not a static file, and
 // the sanitized copy the student sees always comes from /api/exam/bank (in
 // PASS_THROUGH below — the instrument must never be answered from a stale
 // offline snapshot).
-const CACHE_NAME = 'pwt-v3';
+const CACHE_NAME = 'pwt-v4';
 const PASS_THROUGH = [/^\/socket\.io(?:\/|$)/, /^\/api\//];
 
 const CORE = [
@@ -65,6 +66,12 @@ const CORE = [
   'assets/pixel/sky_ice.png',
   'assets/pixel/target.png',
   'assets/pixel/ground_ice.png',
+  'assets/pixel/lab_laser.png',
+  'assets/pixel/lab_stand_base.png',
+  'assets/pixel/lab_mirror.png',
+  'assets/pixel/lab_lamp_on.png',
+  'assets/pixel/lab_lamp_off.png',
+  'assets/pixel/lab_cell.png',
   'assets/planets/mercury.png',
   'assets/planets/venus.png',
   'assets/planets/earth.png',
