@@ -1,8 +1,8 @@
 /**
  * Mission catalog and the role-filtered payloads built from it.
  *
- * public/levels.json is the one level list both the server and the solo build
- * read. Everything here is pure: no room state, no sockets.
+ * public/levels.json is the one level list the server reads. Everything here
+ * is pure: no room state, no sockets.
  */
 'use strict';
 
@@ -14,7 +14,7 @@ function levelType(level) {
   return level.level_type || 'physics';
 }
 
-/** Fisher–Yates copy (public/planets.js deals the solo build the same way). */
+/** Fisher–Yates copy. */
 function shuffled(list) {
   const out = list.slice();
   for (let i = out.length - 1; i > 0; i--) {

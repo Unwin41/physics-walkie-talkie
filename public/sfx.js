@@ -1,9 +1,8 @@
 /**
  * Shared sound-effects layer.
  *
- * Both builds use it: the co-op client (app.js, socket.io) and the offline
- * solo mission (solo.js). Sounds are synthesised with the Web Audio API, so
- * there are no media files to ship or preload. There is no text-to-speech:
+ * Used by the co-op client (app.js). Sounds are synthesised with the Web
+ * Audio API, so there are no media files to ship or preload. There is no text-to-speech:
  * only effects play.
  *
  * Every public method starts with an `isAudioEnabled()` check so the caller

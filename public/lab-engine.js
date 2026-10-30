@@ -27,7 +27,7 @@
  * plus static CANVAS_W, CANVAS_H and TELEMETRY_KEYS (the change-detection
  * fields). LabSimulation.install() then publishes window.create<Name>Engine /
  * window.destroy<Name>Engine and the on<Name>Update / emit<Name>Update names
- * app.js and solo.js already use.
+ * app.js already uses.
  */
 
 const LAB_MINI_W = 600;
@@ -247,7 +247,7 @@ class LabSimulation extends CanvasEngine {
     super(canvasId, miniCanvasId);
 
     // Blind Operator build (co-op): the scene still draws, but the target
-    // pad/flag does not — only the Guide (and solo mode) sees it, so finding
+    // pad/flag does not — only the Guide sees it, so finding
     // it stays a spoken-coordinates job between the two seats.
     this.showTarget = opts.showTarget !== false;
 

@@ -1,11 +1,9 @@
 /**
- * Physics Walkie-Talkie — mission UI shared by the co-op client (app.js) and
- * the solo build (solo.js).
+ * Physics Walkie-Talkie — mission UI for the co-op client (app.js).
  *
- * Both modes run the same mission screens: progress tracker, star rows, the
- * live force readout pulse and the verdict modal. Anything here takes its DOM
- * nodes as arguments, so each mode keeps its own `el` map and state, and a fix
- * to the shared screens lands in both modes at once.
+ * The mission screens: progress tracker, star rows, the live force readout
+ * pulse and the verdict modal. Anything here takes its DOM nodes as
+ * arguments, so app.js keeps its own `el` map and state.
  *
  * Plain <script>: publishes window.MissionUI.
  */
@@ -72,7 +70,7 @@
     return table[evaluation.outcome] || table.default || table.wrong;
   }
 
-  /** Measured figures the Guide/solo report adds in front of a light-round miss. */
+  /** Measured figures the Guide report adds in front of a light-round miss. */
   const LIGHT_STATS = {
     shadow: (e) => `Sun at ${e.sunElevation}°, shadow ${e.shadowLength} px.`,
     mirror: (e) => `Mirror at ${e.playerAngle}°, beam ${e.beamLength} px.`,
@@ -296,20 +294,14 @@
   const LAB_READOUTS = {
     shadow: {
       nodes: ['opSunAngle', 'opShadowLength'],
-      memoKey: 'lastShadowZone',
-      zone: (eng) => eng.zoneForSun(),
       values: (eng) => [`${Math.round(eng.elevationDeg())}°`, `${Math.round(eng.shadowLength())} px`]
     },
     mirror: {
       nodes: ['opMirrorAngle', 'opBeamReach'],
-      memoKey: 'lastMirrorZone',
-      zone: (eng) => eng.zoneForBeam(),
       values: (eng) => [`${Math.round(eng.angleDeg())}°`, eng.beamTip().landed ? `${Math.round(eng.beamReach())} px` : 'OFF']
     },
     ramp: {
       nodes: ['opRampAngle', 'opCartRun'],
-      memoKey: 'lastRampZone',
-      zone: (eng) => eng.zoneForRun(),
       values: (eng) => {
         const run = eng.cartRun();
         return [`${Math.round(eng.angleDeg())}°`, run > 0 ? `${Math.round(run)} px` : 'STUCK'];
@@ -318,27 +310,14 @@
   };
 
   /**
-   * Paint a lab stage's Operator readouts. With `zoneCue` (solo, where the pad
-   * is visible) the values also take the short/inside/long colour and a snap
-   * plays on entering the pad; the blind co-op Operator gets plain figures —
-   * colouring them would reveal where the pad is.
+   * Paint a lab stage's Operator readouts. The blind Operator gets plain
+   * figures — colouring them by zone would reveal where the pad is.
    */
-  function paintLabReadouts(kind, engine, el, { zoneCue = false, state = null, sfx = null } = {}) {
+  function paintLabReadouts(kind, engine, el) {
     if (!engine) return;
     const spec = LAB_READOUTS[kind];
     const nodes = spec.nodes.map((name) => el[name]);
     spec.values(engine).forEach((text, i) => { if (nodes[i]) nodes[i].textContent = text; });
-    if (!zoneCue) return;
-    const zone = spec.zone(engine);
-    nodes.forEach((node) => {
-      if (!node) return;
-      node.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
-      if (zone) node.classList.add(`shadow-${zone}`);
-    });
-    if (zone && state[spec.memoKey] !== zone) {
-      if (zone === 'inside') sfx.playTargetSnap();
-      state[spec.memoKey] = zone;
-    }
   }
 
   /** Archive card caption for a mission type. */

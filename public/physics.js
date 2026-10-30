@@ -704,7 +704,8 @@ class PhysicsSimulation extends CanvasEngine {
     const targetImg = this.textures.target;
     const tSize = Math.round(26 * worldToMini + 14);
     if (targetImg) {
-      ctx.drawImage(targetImg, Math.round(targetX - tSize / 2), Math.round(groundY - 12 - tSize), tSize, tSize);
+      // The sprite's pole fills its left third; centre that pole on the pad.
+      ctx.drawImage(targetImg, Math.round(targetX - tSize / 6), Math.round(groundY - 12 - tSize), tSize, tSize);
     }
 
     // Ghost vector: the Operator's pre-shot intent (fades after ~1s idle)
@@ -893,9 +894,9 @@ class PhysicsSimulation extends CanvasEngine {
 
     ctx.restore();
 
-    // Planted at the pad's east edge, so a crate that lands centred stops
-    // right beside the flag instead of on top of it.
-    this.drawPlantedFlag(ctx, t.x + t.width / 2 + 4, groundY, 'TARGET');
+    // Planted at the pad's centre: the exact target force stops the crate's
+    // centre right on the pole.
+    this.drawPlantedFlag(ctx, t.x, groundY, 'TARGET');
   }
 
   drawCrate(ctx, crate) {

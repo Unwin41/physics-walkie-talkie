@@ -56,7 +56,7 @@ class RampSimulation extends LabSimulation {
       muRamp: 0.2,
       muGround: 0.3,
       angle: 16,           // incline of the board from the ground, degrees
-      target: null,        // { x, width } — Guide/solo only (setLevelData from guide payload)
+      target: null,        // { x, width } — Guide only (setLevelData from guide payload)
       dragging: false,
       outcome: null
     };
@@ -67,7 +67,7 @@ class RampSimulation extends LabSimulation {
 
   // ===== Mission setup =====
   // opData carries the shared geometry (baseX/height/mu's/angle_start) and,
-  // on Guide/solo seats only, the pad position + width.
+  // on the Guide seat only, the pad position + width.
   setLevelData(opData) {
     this.state.baseX = opData.ramp_base_x || 380;
     this.state.height = opData.ramp_height || 150;
@@ -457,7 +457,7 @@ class RampSimulation extends LabSimulation {
 
 }
 
-// "Guide/solo only" guard: the pad block needs BOTH a target and permission.
+// "Guide only" guard: the pad block needs BOTH a target and permission.
 function showTargetGuard(engine, view) {
   return !!(engine.showTarget && engine.state.target && view && view.angle !== undefined);
 }

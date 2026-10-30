@@ -7,8 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test test/levels-solvable.test.js test/server.test.js test/service-worker.test.js",
-    "stamp-sw": "node scripts/stamp-sw.js",
+    "test": "node --test test/levels-solvable.test.js test/server.test.js",
     "test:e2e": "node --test --test-concurrency=1 test/e2e/browser.e2e.js"
   },
   "engines": {

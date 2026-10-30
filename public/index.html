@@ -36,8 +36,7 @@
         banner.className = 'server-error-banner';
         banner.innerHTML = '<strong>Co-op server unreachable.</strong> ' +
           'Tried <code>' + (base || 'this page\'s own origin') + '</code>. ' +
-          'Use <a href="solo.html">the solo mission</a> instead, or open this page ' +
-          'with <code>?server=https://your-server</code>.';
+          'Open this page with <code>?server=https://your-server</code>.';
         document.body.appendChild(banner);
       };
       document.head.appendChild(socketTag);

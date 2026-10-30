@@ -2538,8 +2538,7 @@ input:focus-visible {
   .level-meta-box { width: 100%; justify-content: flex-start; gap: 6px; }
   .level-timer-badge { font-size: 0.72rem; padding: 2px 7px; gap: 4px; }
   .timer-icon { width: 12px; height: 12px; }
-  #btn-restart-level,
-  #btn-back-to-archive { padding: 5px 8px; font-size: 0.68rem; gap: 4px; }
+  #btn-restart-level { padding: 5px 8px; font-size: 0.68rem; gap: 4px; }
 
   /* Two rows instead of three: the station badge and the reply buttons share
      the top row, the transmission gets the full width underneath. */

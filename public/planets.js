@@ -79,18 +79,6 @@
     return PLANET_FACTS[planetName] || '';
   }
 
-  /** Fisher–Yates copy: each attempt shows the candidates in a new order. */
-  function shuffled(list) {
-    const out = list.slice();
-    for (let i = out.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [out[i], out[j]] = [out[j], out[i]];
-    }
-    return out;
-  }
-
-  window.PW_PLANET_ART = PLANET_ART;
   window.PW_applyPlanetOption = applyPlanetOption;
   window.PW_planetFact = planetFact;
-  window.PW_shuffled = shuffled;
 })();

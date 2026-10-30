@@ -42,9 +42,8 @@ function roleLabel(role) {
 
 /**
  * Star rating from server-tracked facts ONLY: the number of failed attempts
- * and the seconds since the mission's last start. Mirrors the client's
- * calculateStars (public/solo.js) so the numbers feel familiar, but counts
- * from the server's own tally — a patched client cannot hand itself gold.
+ * and the seconds since the mission's last start, counted from the server's
+ * own tally — a patched client cannot hand itself gold.
  */
 function starsFor(errors, seconds) {
   if (errors === 0 && seconds < 20) return 3;

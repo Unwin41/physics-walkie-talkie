@@ -92,7 +92,7 @@ function bootGame() {
   });
 
   // ==================== SOUND SYNTHESIZER ====================
-  // Lives in the shared public/sfx.js module (also used by solo.js).
+  // Lives in the public/sfx.js module.
   const sfx = new window.SoundFX(() => state.audioEnabled);
   const MissionUI = window.MissionUI; // shared mission screens (mission-ui.js)
   const { calculateStars, renderStars } = MissionUI;
@@ -161,9 +161,6 @@ function bootGame() {
     shadowStage: document.getElementById('shadow-stage'),
     opSunAngle: document.getElementById('op-sun-angle'),
     opShadowLength: document.getElementById('op-shadow-length'),
-    // Element gone from the co-op markup: the Operator locks by radio now —
-    // kept guarded so the binding never crashes if solo-style markup returns.
-    btnLockSun: document.getElementById('btn-lock-sun'),
     btnResetSun: document.getElementById('btn-reset-sun'),
     // Shadow round handoff (levels 11-13): Guide-side live readouts + lock.
     guideShadowOps: document.getElementById('guide-shadow-ops'),
@@ -1333,18 +1330,10 @@ function bootGame() {
   // shadow-eval.js and emits evaluation_result with mode 'shadow', which both
   // players show like a quiz report.
   //
-  // Co-op role split: the Operator's LOCK button no longer exists (their panel
-  // shows only Reset). The Guide confirms from their panel, using the raw
-  // coordinates of the Operator's last streamed packet — the exact sun the
-  // server clamps and judges, so screens and verdict cannot disagree.
-  if (el.btnLockSun) el.btnLockSun.addEventListener('click', () => {
-    const eng = state.shadowEngine;
-    if (!eng) return;
-    sfx.playRogerBeep();
-    emitPartnerStatus('simulating');
-    socket.emit('submit_sun', { sunX: eng.state.sun.x, sunY: eng.state.sun.y });
-  });
-
+  // Co-op role split: the Operator's panel shows only Reset. The Guide
+  // confirms from their panel, using the raw coordinates of the Operator's
+  // last streamed packet — the exact sun the server clamps and judges, so
+  // screens and verdict cannot disagree.
   if (el.btnGuideLockSun) {
     el.btnGuideLockSun.addEventListener('click', () => {
       const packet = state.lastShadowPacket;

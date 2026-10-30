@@ -18,15 +18,14 @@
   izler ve **tek kilitleme** butonuna o basar. Alçak güneş uzun gölge, yüksek güneş kısa gölge
   yapar; gölge her zaman Güneş'in ters tarafına düşer. Karar `public/shadow-eval.js` ile
   verilir; sunucu da aynı modülü kullandığı için ekrandaki gölge ile "başarılı" kararı her
-  zaman aynıdır. Solo modda her şey görünür ve kilitleme yereldir.
+  zaman aynıdır.
 - **16–20. görevler ışık & ayna laboratuvarıdır:** Batı duvarındaki sabit lazer aynaya çarpar;
   Operator ayna şeridini sürükleyerek **kör** eğim yapar (alıcı pad Operator'ın tuvalinde yoktur).
   Yatık ayna ışığı uzağa, dik ayna yakına yansıtır; 45°'yi aşan eğim ışığı batıya geri çevirir
   (giren açı = çıkan açı × 2). Guide pad'in mesafesini brifingden okur, canlı feed'de ışığın
   pad'e kaç px kısa/uzun düştüğünü izler ve tek kilitleme butonuna o basar. Karar
   `public/mirror-eval.js` ile verilir (gölge kurallarının aynadaki ikizi); sunucu aynı modülü
-  kullandığı için ekrandaki ışık ile karar her zaman aynıdır. Solo modda pad görünür ve
-  kilitleme yereldir.
+  kullandığı için ekrandaki ışık ile karar her zaman aynıdır.
 - **21–25. görevler eğimli rampa laboratuvarıdır:** Kartı rampasının tepesinde durur;
   Operator tahtanın tepesindeki kolu sürükleyerek rampayı ayağı etrafında bir kaldıraç
   gibi **kör** eğim yapar (rampa her zaman gerçek açısıyla çizilir; iniş
@@ -39,19 +38,16 @@
   from the foot"), canlı feed'de park izinin kaç px kısa/uzun düştüğünü izler ve tek
   kilitleme butonuna o basar. Karar `public/ramp-eval.js` ile verilir; sunucu aynı modülü
   kullandığı için ekrandaki iniş ile karar her zaman aynıdır. Rampa her görevde farklı
-  yüzeydir: ıslak tahta, ahşap, halı, cam ve çakıl (artan sürtünme çeşitliliği). Solo
-  modda pad görünür ve kilitleme yereldir.
+  yüzeydir: ıslak tahta, ahşap, halı, cam ve çakıl (artan sürtünme çeşitliliği).
 
 ## Görev atlayışı (test modu)
 
 Kampanyayı sıfırdan oynamadan herhangi bir göreve başlamak için:
 
-- **Tek kişilik mod:** `solo.html?level=13` URL'si doğrudan 13. görevi başlatır
-  (`?level=` 1–25 arası her numara çalışır; ilerleme kalıcı dosyaya da yazılır).
-  Arşiv ekranındaki **OPEN ALL MISSIONS · TEST** düğmesi de o oturumluk tüm görevleri açar.
-- **Çift kişilik mod:** `index.html?level=11` (oyunculardan herhangi birinde) odayı doğrudan
-  o göreve bağlar; görev arşiv ekranındaki **OPEN ALL MISSIONS · TEST** düğmesi tüm görevleri
-  oturumluk açar (sunucu `select_level { force: true }` bayrağını kabul eder).
+- `index.html?level=11` (oyunculardan herhangi birinde) odayı doğrudan o göreve bağlar
+  (`?level=` 1–25 arası her numara çalışır); görev arşiv ekranındaki
+  **OPEN ALL MISSIONS · TEST** düğmesi tüm görevleri oturumluk açar (sunucu
+  `select_level { force: true }` bayrağını kabul eder).
 
 ## Öğretmen paneli
 
@@ -138,9 +134,6 @@ karşılaştırılır ve madde analizi ile desteklenir. Sonuç, panelin istatist
   kendi karnesi belirler; istemcinin `report_stars` talebi yalnızca
   sunucunun doğruladığı değere kadar yükseltilebilir — hileli istemci kendine
   daha çok yıldız yazamaz.
-- **Çevrimdışı taşıma:** taşınabilir kurulum bir servis çalışanı
-  (`public/sw.js`) ile tamamen çevrimdışı başlayabilir. Co-op trafiği
-  (`/socket.io`) ve öğretmen snapshot'u (`/api/*`) önbelleğe alınmaz.
 
 ## Nasıl çalıştırılır
 
@@ -166,21 +159,15 @@ oyun diğer herkes için devam eder.
 
 ```bash
 npm test           # 25 görevin çözülebilirlik taraması + sunucu uçtan uca testleri
-npm run test:e2e   # tarayıcı testleri: solo + co-op, telefon, klavye, erişilebilirlik
-npm run stamp-sw   # public/ değiştiyse: sw.js önbellek adını içerikten yeniden üretir
+npm run test:e2e   # tarayıcı testleri: co-op, telefon, klavye, erişilebilirlik
 ```
 
 Tarayıcı testleri bir kez Chromium indirmeyi gerektirir: `npx playwright install chromium`.
 GitHub Actions her push'ta `npm test`'i (Node 20 ve 22) ve tarayıcı testlerini çalıştırır.
 
-`npm test`, `sw.js`'deki `CACHE_NAME` güncel değilse başarısız olur: çevrimdışı kurulumlar
-yeni sürümü ancak bu ad değişince alır, bu yüzden `public/` altındaki her değişiklikten
-sonra `npm run stamp-sw` çalıştırın.
-
 Ardından tarayıcıda **http://localhost:3000** adresini aç.
 
 - `index.html` → iki kişilik (co-op) mod, Socket.IO sunucusu üzerinden çalışır.
-- `solo.html` → tek kişilik, tamamen çevrimdışı mod (sunucu gerekmez, ilerleme `localStorage`'da tutulur).
 - `/test` → öğrenci ön/son test sayfası (Araştırma modu, aşağıda).
 - `/teacher` → öğretmen konsolu: canlı sınıf izleme + CSV dışa aktarım.
 
@@ -207,7 +194,6 @@ project/
 │   ├── store.js           # data/rooms.json + data/exams.json (asenkron, atomik)
 │   └── limits.js          # hız sınırları (socket + HTTP), sabit zamanlı şifre karşılaştırma
 ├── test/                  # node:test testleri (npm test); test/e2e: tarayıcı testleri
-├── scripts/stamp-sw.js    # sw.js önbellek adını içerikten üretir
 ├── package.json
 ├── exam-bank.json         # 20 soruluk ön/son test havuzu + CEVAP ANAHTARI
 │                          #   (bilerek public/ dışında: statik indirilemez)
@@ -220,14 +206,11 @@ project/
     ├── teacher.js         # panel istemcisi (2 sn'de bir snapshot çeker)
     ├── test.html          # öğrenci ön/son test sayfası (Araştırma modu)
     ├── test.js            # test istemcisi (banka + puanlama API'si)
-    ├── solo.html / solo.js# tek kişilik çevrimdışı mod
-    ├── sw.js              # servis çalışanı (taşınabilir kurulum tam çevrimdışı)
     ├── physics.js         # kasa fiziği, canvas, telemetri
     ├── physics-eval.js    # iniş hesabı (tarayıcı ve sunucu aynı modülü kullanır)
     ├── lab-engine.js      # tüm sahne motorlarının ortak çekirdeği (canvas, HiDPI,
     │                      #   telefon ölçeği, klavye, sürükleme, telemetri, Guide feed)
-    ├── mission-ui.js      # co-op ve solo'nun ortak görev ekranları (ilerleme,
-    │                      #   yıldızlar, sonuç penceresi)
+    ├── mission-ui.js      # görev ekranları (ilerleme, yıldızlar, sonuç penceresi)
     ├── planets.js         # gezegen sprite'ları + bilgi kartları
     ├── shadow.js          # gölge görevleri (11-15): Güneş sürükleme motoru
     ├── shadow-eval.js     # gölge kararı (tarayıcı ve sunucu aynı modülü kullanır)
@@ -240,7 +223,6 @@ project/
     ├── sfx.js             # WebAudio ses efektleri
     ├── icons.js           # gömülü Pixelarticons ikonları
     ├── style.css          # defter / telsiz teması
-    ├── manifest.webmanifest
     ├── assets/pixel/      # piksel karakterler, kasa, zeminler, hedef
     └── fonts/             # Press Start 2P, VT323 (kendi kendine barındırılan)
 ```
@@ -253,10 +235,9 @@ project/
 - Bağlantı kopunca oyuncunun koltuğu 10 saniye tutulur; bu süre içinde geri
   dönen oyuncu aynı rolden devam eder, sonra oda kapanır (kayıt diskte kalır,
   frekans sonradan diriltilebilir).
-- Co-op modu kalıcı bir Node süreci ister. Sadece statik barındırma (GitHub Pages,
-  Vercel statik, S3) kullanacaksanız `solo.html` çalışır; co-op için
-  `server.js`'i Render / Railway / Fly.io gibi bir yerde çalıştırıp
-  `config.js` içindeki sunucu adresini güncelleyin.
+- Oyun kalıcı bir Node süreci ister: `server.js`'i Render / Railway / Fly.io gibi
+  bir yerde çalıştırın; istemci başka bir yerde barındırılıyorsa `config.js`
+  içindeki sunucu adresini güncelleyin.
 - Bu klasör, Vercel'de yayında olan sürümden geri getirildi. Statik dosyalar
   (HTML/CSS/JS/görseller/levels.json) birebir indirildi; Vercel yalnızca derlenmiş
   siteyi sunduğu için Node tarafındaki `server.js` istemci protokolüne göre

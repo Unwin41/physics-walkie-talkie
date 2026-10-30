@@ -1,8 +1,8 @@
 /**
  * Browser end-to-end checks (npm run test:e2e). Boots the real server on a
  * free port with a throwaway data dir and drives headless Chromium through
- * both builds: solo missions, a co-op pair on two browser contexts, the phone
- * layout, keyboard control and a basic accessibility sweep.
+ * co-op pairs on two browser contexts, the phone layout, keyboard control and
+ * a basic accessibility sweep.
  *
  * Needs a Playwright browser once: npx playwright install chromium
  */
@@ -42,13 +42,6 @@ async function openPage(options = {}) {
   return page;
 }
 
-async function openSolo(level, options) {
-  const page = await openPage(options);
-  await page.goto(`${base}/solo.html?level=${level}`);
-  await page.waitForFunction(() => document.querySelectorAll('.step-node').length > 0);
-  return page;
-}
-
 async function verdict(page) {
   await page.waitForSelector('#feedback-modal:not(.hidden)');
   return {
@@ -58,9 +51,9 @@ async function verdict(page) {
 }
 
 /** Guide opens a frequency on `level`, Operator dials in. */
-async function openPair(level) {
+async function openPair(level, operatorOptions) {
   const guide = await openPage();
-  const operator = await openPage();
+  const operator = await openPage(operatorOptions);
   await guide.goto(`${base}/index.html?level=${level}`);
   await guide.fill('#create-name-input', 'Echo');
   await guide.click('#btn-create-room');
@@ -80,67 +73,75 @@ async function closeAll(...pages) {
   }
 }
 
-test('every solo mission loads without errors', async () => {
-  const page = await openPage();
+test('every mission loads on both seats without errors', async () => {
   for (let level = 1; level <= 25; level++) {
-    await page.goto(`${base}/solo.html?level=${level}`);
-    await page.waitForFunction(() => document.querySelectorAll('.step-node').length > 0);
-    const active = await page.locator('.step-node.active').count();
-    assert.equal(active, 1, `mission ${level}: one active step`);
+    const { guide, operator } = await openPair(level);
+    for (const page of [guide, operator]) {
+      await page.waitForFunction(() => document.querySelectorAll('.step-node').length > 0);
+      assert.equal(await page.locator('.step-node.active').count(), 1, `mission ${level}: one active step`);
+    }
+    await closeAll(guide, operator);
   }
-  await closeAll(page);
 });
 
-test('solo crate: a weak push stalls, the target force lands', async () => {
-  const page = await openSolo(1);
-  const setForce = (v) => page.evaluate((val) => {
+test('co-op crate: a weak push stalls, the target force lands', async () => {
+  const { guide, operator } = await openPair(1);
+  await operator.waitForSelector('#op-force-range');
+  const setForce = (v) => operator.evaluate((val) => {
     const r = document.getElementById('op-force-range');
     r.value = val;
     r.dispatchEvent(new Event('input', { bubbles: true }));
   }, v);
 
   await setForce('1');
-  await page.click('#btn-apply-force');
-  assert.equal((await verdict(page)).title, 'Insufficient Force!');
+  await operator.click('#btn-apply-force');
+  assert.equal((await verdict(operator)).title, 'Insufficient Force!');
   // Focus moves to the modal's next step.
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'btn-modal-retry');
+  assert.equal(await operator.evaluate(() => document.activeElement.id), 'btn-modal-retry');
 
-  await page.click('#btn-modal-retry');
-  await page.waitForSelector('#feedback-modal.hidden', { state: 'attached' });
+  // Retry asks the server to re-dispatch the mission; wait for the fresh
+  // engine before setting the next force, or the restart wipes it.
+  await operator.evaluate(() => { window.__staleEngine = window.__physicsEngine; });
+  await operator.click('#btn-modal-retry');
+  await operator.waitForSelector('#feedback-modal.hidden', { state: 'attached' });
+  await operator.waitForFunction(() => window.__physicsEngine && window.__physicsEngine !== window.__staleEngine);
   await setForce('6');
-  await page.click('#btn-apply-force');
-  assert.equal((await verdict(page)).title, 'LEVEL COMPLETED!');
-  await closeAll(page);
+  await operator.click('#btn-apply-force');
+  assert.equal((await verdict(operator)).title, 'LEVEL COMPLETED!');
+  await closeAll(guide, operator);
 });
 
-test('solo space exam: a miss shows the picked planet, never the answer', async () => {
-  const page = await openSolo(6);
-  assert.equal((await page.textContent('#btn-restart-level span')).trim(), 'Reset Mission');
-  await page.click('.quiz-option-btn:has-text("Mars")');
-  const { message } = await verdict(page);
+test('co-op space exam: a miss shows the picked planet, never the answer', async () => {
+  const { guide, operator } = await openPair(6);
+  await operator.click('.quiz-option-btn:has-text("Mars")');
+  const { message } = await verdict(operator);
   assert.match(message, /Scanner file: Mars is the 4th planet/);
   assert.equal(message.includes('Jupiter'), false);
-  await closeAll(page);
+  await closeAll(guide, operator);
 });
 
 test('lab stages answer the arrow keys', async () => {
-  const page = await openSolo(21);
-  const angle = () => page.evaluate(() => window.__rampEngine.angleDeg());
+  const ramp = await openPair(21);
+  const op = ramp.operator;
+  await op.waitForFunction(() => !!window.__rampEngine);
+  const angle = () => op.evaluate(() => window.__rampEngine.angleDeg());
   const before = await angle();
-  await page.focus('#ramp-canvas');
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Shift+ArrowRight');
+  await op.focus('#ramp-canvas');
+  await op.keyboard.press('ArrowRight');
+  await op.keyboard.press('Shift+ArrowRight');
   assert.equal(await angle(), before + 5.5);
-  assert.match(await page.getAttribute('#ramp-canvas', 'aria-label'), /Arrow keys/);
+  assert.match(await op.getAttribute('#ramp-canvas', 'aria-label'), /Arrow keys/);
+  await closeAll(ramp.guide, op);
 
-  await page.goto(`${base}/solo.html?level=11`);
-  await page.waitForFunction(() => !!window.__shadowEngine);
-  const sun = () => page.evaluate(() => ({ ...window.__shadowEngine.state.sun }));
+  const shadow = await openPair(11);
+  const op2 = shadow.operator;
+  await op2.waitForFunction(() => !!window.__shadowEngine);
+  const sun = () => op2.evaluate(() => ({ ...window.__shadowEngine.state.sun }));
   const s0 = await sun();
-  await page.focus('#shadow-canvas');
-  await page.keyboard.press('ArrowLeft');
+  await op2.focus('#shadow-canvas');
+  await op2.keyboard.press('ArrowLeft');
   assert.equal((await sun()).x, s0.x - 4);
-  await closeAll(page);
+  await closeAll(shadow.guide, op2);
 });
 
 test('co-op crate: both seats get the verdict, only the Guide sees the target force', async () => {
@@ -181,17 +182,17 @@ test('co-op mirror: the Operator tilts blind, the Guide feed follows and locks',
 });
 
 test('phone layout: no sideways scroll, stage labels are enlarged', async () => {
-  const page = await openSolo(21, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const { guide, operator: page } = await openPair(21, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await page.waitForFunction(() => window.__rampEngine && window.__rampEngine.shrink.main < 0.6);
   await page.waitForTimeout(100);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   assert.ok(await page.evaluate(() => window.__rampEngine.textScale) > 1.5);
-  await closeAll(page);
+  await closeAll(guide, page);
 });
 
 test('every control has a name and icons stay out of the accessibility tree', async () => {
   const page = await openPage();
-  for (const url of ['index.html', 'solo.html?level=11', 'teacher.html', 'test.html']) {
+  for (const url of ['index.html', 'teacher.html', 'test.html']) {
     await page.goto(`${base}/${url}`);
     await page.waitForLoadState('load');
     const report = await page.evaluate(() => {
