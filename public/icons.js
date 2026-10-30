@@ -35,6 +35,7 @@
     "speed-medium": "<path fill=\"currentColor\" d=\"M5 19H3v-2h2zm16 0h-2v-2h2zM3 17H1v-6h2zm11 0h-4v-4h1V5h2v8h1zm9 0h-2v-6h2zM5 11H3V9h2zm16 0h-2V9h2zM9 9H5V7h4zm10 0h-4V7h4z\"/>",
     "sun": "<path fill=\"currentColor\" d=\"M13 22h-2v-3h2zm-6-3H5v-2h2zm12 0h-2v-2h2zm-4-2H9v-2h6zm-6-2H7V9h2zm8 0h-2V9h2zM5 13H2v-2h3zm17 0h-3v-2h3zm-7-4H9V7h6zM7 7H5V5h2zm12 0h-2V5h2zm-6-2h-2V2h2z\"/>",
     "tools": "<path fill=\"currentColor\" d=\"M9 22H7v-2h2zm12-6h2v6h-6v-6h2v-6h2zm-2 2v2h2v-2zM7 20H5v-8h2zm4 0H9v-8h2zm-6-8H3v-2h2zm8 0h-2v-2h2zM3 10H1V4h2zm12 0h-2V4h2zm4 0h-2V4h2zm4 0h-2V4h2zM7 6h2V2h4v2h-2v4H5V4H3V2h4zm14-2h-2V2h2z\"/>",
+    "trending": "<path fill=\"currentColor\" d=\"M3 4h2v14h16v2H3zm6 10H7v2h2zm2-2v2H9v-2zm2 0v-2h-2v2zm2 0h-2v2h2zm2-2h-2v2h2zm2-2v2h-2V8zm0 0V6h2v2z\"/>",
     "tv": "<path fill=\"currentColor\" d=\"M4 3h16v2H4zM2 5h2v10H2zm2 10h16v2H4zM20 5h2v10h-2zM6 19h12v2H6zm3-2h2v2H9zm4 0h2v2h-2z\"/>",
     "volume-2": "<path fill=\"currentColor\" d=\"M13 22h-2v-2H9v-2h2V6H9V4h2V2h2zm-4-4H7v-2h2zm10 0h-4v-2h4zM7 10H5v4h2v2H3V8h4zm14 6h-2V8h2zm-4-2h-2v-4h2zM9 8H7V6h2zm10 0h-4V6h4z\"/>",
     "volume-x": "<path fill=\"currentColor\" d=\"M13 22h-2v-2H9v-2h2V6H9V4h2V2h2zm-4-4H7v-2h2zm-2-8H5v4h2v2H3V8h4zm10.001 5.224h-2v-2H17v-2h-1.999v-2h2v2H19v2h-1.999zm3.999 0h-2v-2h2zm0-4h-2v-2h2zM9 8H7V6h2z\"/>",
@@ -86,8 +87,15 @@
       if (markup === this._rendered) return;
       this._rendered = markup;
       this.innerHTML = markup;
-      this.setAttribute("role", "img");
-      if (!this.hasAttribute("aria-label")) this.setAttribute("aria-label", name);
+      // Icons sit next to visible text, so they are decorative by default:
+      // announcing "check" or "send" beside every label was noise. An icon
+      // given its own aria-label is the only name its control has, so it
+      // stays an image a screen reader reads.
+      if (this.hasAttribute("aria-label")) {
+        this.setAttribute("role", "img");
+      } else {
+        this.setAttribute("aria-hidden", "true");
+      }
     };
     Object.defineProperty(klass, "observedAttributes", {
       get: function () { return ["icon"]; }

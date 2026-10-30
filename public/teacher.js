@@ -502,10 +502,14 @@
 
   // ---------- polling ----------
 
+  // The key rides in a header, never in the URL: query strings end up in
+  // server, proxy and browser-history logs.
   function snapshotUrl() {
-    var url = new URL('api/teacher/rooms', window.location.href);
-    if (state.key) url.searchParams.set('key', state.key);
-    return url;
+    return new URL('api/teacher/rooms', window.location.href);
+  }
+
+  function snapshotHeaders() {
+    return state.key ? { 'X-Teacher-Key': state.key } : {};
   }
 
   function showKeyPrompt(message) {
@@ -524,7 +528,7 @@
   function tick() {
     if (state.inFlight) return Promise.resolve();
     state.inFlight = true;
-    return fetch(snapshotUrl(), { cache: 'no-store' })
+    return fetch(snapshotUrl(), { cache: 'no-store', headers: snapshotHeaders() })
       .then(function (res) {
         if (res.status === 401) throw { unauthorized: true, res: res };
         if (!res.ok) throw new Error('http_' + res.status);

@@ -16,12 +16,18 @@ const { createRoomStore, createExamStore } = require('./store');
 const { mountExam } = require('./exam');
 const { mountTeacher } = require('./teacher');
 const { attachRooms } = require('./rooms');
+const { socketRateLimit } = require('./limits');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
 function createServer(options = {}) {
   const dataDir = options.dataDir || path.join(__dirname, '..', 'data');
   const teacherKey = options.teacherKey || '';
+  // Comma-separated browser origins allowed to open the co-op socket from
+  // another site (a static host such as Vercel or itch.io). Unset keeps the
+  // old open setting: the protocol carries no cookies or credentials, so an
+  // origin check adds no secrecy — it only stops other sites embedding it.
+  const corsOrigins = String(options.corsOrigins || '').split(',').map((o) => o.trim()).filter(Boolean);
 
   const roomStore = createRoomStore(dataDir);
   const examStore = createExamStore(dataDir);
@@ -31,8 +37,12 @@ function createServer(options = {}) {
   const app = express();
   const server = http.createServer(app);
   const io = new Server(server, {
-    cors: { origin: '*', methods: ['GET', 'POST'] }
+    cors: { origin: corsOrigins.length ? corsOrigins : '*', methods: ['GET', 'POST'] },
+    // Telemetry packets are a handful of numbers; the 1 MB default let one
+    // client push megabyte "telemetry" straight onto its partner's screen.
+    maxHttpBufferSize: 16 * 1024
   });
+  io.use(socketRateLimit);
 
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');

@@ -143,6 +143,11 @@ class ShadowSimulation extends LabSimulation {
     this.setSun(pos.x, pos.y);
   }
 
+  nudge(dx, dy, big) {
+    const step = big ? 20 : 4;
+    this.setSun(this.state.sun.x + dx * step, this.state.sun.y + dy * step);
+  }
+
   startRemote(telemetry) {
     this.netSun = { x: telemetry.sunX, y: telemetry.sunY };
   }
@@ -231,7 +236,7 @@ class ShadowSimulation extends LabSimulation {
     ctx.strokeStyle = 'rgba(43, 53, 57, 0.45)';
     ctx.fillStyle = 'rgba(43, 53, 57, 0.55)';
     ctx.lineWidth = 1.5;
-    ctx.font = '6px "Press Start 2P", monospace';
+    ctx.font = this.font(6);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     for (let d = -420; d <= 420; d += 60) {
@@ -452,23 +457,7 @@ class ShadowSimulation extends LabSimulation {
     ctx.fill();
 
     // Sun elevation chip (same tag style as the force vector's "N" label).
-    const elev = Math.round(view.elevation);
-    const chipText = `${elev}°`;
-    ctx.font = '9px "Press Start 2P", monospace';
-    const chipW = ctx.measureText(chipText).width + 16;
-    const chipX = sunX - chipW / 2;
-    const chipY = sunY - r - 30;
-    ctx.fillStyle = '#FAF8F4';
-    ctx.strokeStyle = '#2B3539';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect(chipX, chipY, chipW, 22, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#2B3539';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(chipText, sunX, chipY + 11);
+    this.drawChip(ctx, `${Math.round(view.elevation)}°`, sunX, sunY - r - 8 - 22 * this.textScale);
 
     ctx.restore();
   }
@@ -529,6 +518,7 @@ class ShadowSimulation extends LabSimulation {
 }
 ShadowSimulation.CANVAS_W = SHADOW_CANVAS_W;
 ShadowSimulation.CANVAS_H = SHADOW_CANVAS_H;
+ShadowSimulation.KEY_HELP = 'Sun and shadow stage. Arrow keys move the sun, hold Shift for big steps.';
 ShadowSimulation.TELEMETRY_KEYS = SHADOW_TELEMETRY_KEYS;
 
 // The flag sprite is shared with physics.js: same texture loader, same asset.

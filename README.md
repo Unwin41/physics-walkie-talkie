@@ -144,7 +144,8 @@ karşılaştırılır ve madde analizi ile desteklenir. Sonuç, panelin istatist
 
 ## Nasıl çalıştırılır
 
-Node.js 18 veya üzeri gerekir (https://nodejs.org → LTS sürüm).
+Node.js 20 veya üzeri gerekir (https://nodejs.org → LTS sürüm; 22 önerilir). Node 18
+artık güvenlik güncellemesi almıyor.
 
 ```bash
 cd project
@@ -153,14 +154,24 @@ npm start
 ```
 
 Ortam değişkenleri: `PORT` (varsayılan 3000), `TEACHER_KEY` (öğretmen paneli şifresi,
-isteğe bağlı), `DATA_DIR` (varsayılan `./data`).
+isteğe bağlı; panel onu `X-Teacher-Key` başlığında gönderir, URL'de değil), `DATA_DIR`
+(varsayılan `./data`), `CORS_ORIGINS` (co-op soketine bağlanabilecek başka siteler,
+virgülle ayrılmış; boşsa herkese açık — protokolde çerez ya da kimlik bilgisi yok).
+
+Sunucu taşkın korumalıdır: socket olayları (kilitleme/gönderme, telsiz, telemetri) ve
+sınav/öğretmen API'leri istemci başına hız sınırlıdır; sınırı aşan paketler düşürülür,
+oyun diğer herkes için devam eder.
 
 ### Testler ve sürüm hazırlığı
 
 ```bash
 npm test           # 25 görevin çözülebilirlik taraması + sunucu uçtan uca testleri
+npm run test:e2e   # tarayıcı testleri: solo + co-op, telefon, klavye, erişilebilirlik
 npm run stamp-sw   # public/ değiştiyse: sw.js önbellek adını içerikten yeniden üretir
 ```
+
+Tarayıcı testleri bir kez Chromium indirmeyi gerektirir: `npx playwright install chromium`.
+GitHub Actions her push'ta `npm test`'i (Node 20 ve 22) ve tarayıcı testlerini çalıştırır.
 
 `npm test`, `sw.js`'deki `CACHE_NAME` güncel değilse başarısız olur: çevrimdışı kurulumlar
 yeni sürümü ancak bu ad değişince alır, bu yüzden `public/` altındaki her değişiklikten
@@ -193,8 +204,9 @@ project/
 │   ├── levels.js          # levels.json + role göre süzülmüş görev paketleri
 │   ├── teacher.js         # /api/teacher/rooms (salt okunur öğretmen akışı)
 │   ├── exam.js            # /api/exam/* (ön/son test, sunucuda puanlama)
-│   └── store.js           # data/rooms.json + data/exams.json (asenkron, atomik)
-├── test/                  # node:test testleri (npm test)
+│   ├── store.js           # data/rooms.json + data/exams.json (asenkron, atomik)
+│   └── limits.js          # hız sınırları (socket + HTTP), sabit zamanlı şifre karşılaştırma
+├── test/                  # node:test testleri (npm test); test/e2e: tarayıcı testleri
 ├── scripts/stamp-sw.js    # sw.js önbellek adını içerikten üretir
 ├── package.json
 ├── exam-bank.json         # 20 soruluk ön/son test havuzu + CEVAP ANAHTARI
@@ -212,8 +224,8 @@ project/
     ├── sw.js              # servis çalışanı (taşınabilir kurulum tam çevrimdışı)
     ├── physics.js         # kasa fiziği, canvas, telemetri
     ├── physics-eval.js    # iniş hesabı (tarayıcı ve sunucu aynı modülü kullanır)
-    ├── lab-engine.js      # gölge/ayna/rampa motorlarının ortak çekirdeği (canvas,
-    │                      #   sürükleme, telemetri, Guide canlı feed döngüsü)
+    ├── lab-engine.js      # tüm sahne motorlarının ortak çekirdeği (canvas, HiDPI,
+    │                      #   telefon ölçeği, klavye, sürükleme, telemetri, Guide feed)
     ├── mission-ui.js      # co-op ve solo'nun ortak görev ekranları (ilerleme,
     │                      #   yıldızlar, sonuç penceresi)
     ├── planets.js         # gezegen sprite'ları + bilgi kartları

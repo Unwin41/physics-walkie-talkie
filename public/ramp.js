@@ -163,6 +163,11 @@ class RampSimulation extends LabSimulation {
     this.setAngle(deg);
   }
 
+  // Right/Up steepen the board, Left/Down flatten it.
+  nudge(dx, dy, big) {
+    this.setAngle(this.state.angle + (dx || -dy) * (big ? 5 : 0.5));
+  }
+
   startRemote(telemetry) {
     this.netAngle = telemetry.angle;
   }
@@ -237,7 +242,7 @@ class RampSimulation extends LabSimulation {
     ctx.strokeStyle = 'rgba(43, 53, 57, 0.45)';
     ctx.fillStyle = 'rgba(43, 53, 57, 0.55)';
     ctx.lineWidth = 1.5;
-    ctx.font = '6px "Press Start 2P", monospace';
+    ctx.font = this.font(6);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     for (let d = 0; d <= 460; d += 60) {
@@ -372,7 +377,7 @@ class RampSimulation extends LabSimulation {
     ctx.save();
     ctx.fillStyle = '#E06D53';
     ctx.beginPath();
-    ctx.arc(top.x, top.y, RAMP_KNOB_RADIUS - 7, 0, Math.PI * 2);
+    ctx.arc(top.x, top.y, (RAMP_KNOB_RADIUS - 7) * this.handleScale, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = RAMP_INKC;
     ctx.lineWidth = 2;
@@ -380,24 +385,7 @@ class RampSimulation extends LabSimulation {
     ctx.restore();
 
     // Angle chip under the foot.
-    const chipText = `${Math.round(view.angle)}°`;
-    ctx.save();
-    ctx.font = '9px "Press Start 2P", monospace';
-    const chipW = ctx.measureText(chipText).width + 16;
-    const chipX = footX - chipW / 2;
-    const chipY = groundY + 8;
-    ctx.fillStyle = '#FAF8F4';
-    ctx.strokeStyle = RAMP_INKC;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect(chipX, chipY, chipW, 22, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = RAMP_INKC;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(chipText, footX, chipY + 11);
-    ctx.restore();
+    this.drawChip(ctx, `${Math.round(view.angle)}°`, footX, groundY + 8);
   }
 
   // The cart, held at the top of the board: drawn in the board's own frame
@@ -487,6 +475,7 @@ RampSimulation.prototype.loadTextures = function () {
 
 RampSimulation.CANVAS_W = RAMP_CANVAS_W;
 RampSimulation.CANVAS_H = RAMP_CANVAS_H;
+RampSimulation.KEY_HELP = 'Ramp stage. Arrow keys tilt the board, Right or Up steepens it, hold Shift for big steps.';
 RampSimulation.TELEMETRY_KEYS = RAMP_TELEMETRY_KEYS;
 
 LabSimulation.install(RampSimulation, {

@@ -77,22 +77,11 @@ function telemetryEquals(a, b) {
   return true;
 }
 
-// A canvas is invisible when its view is display:none (lobby, other role's HUD)
-// or the tab itself is hidden — no point simulating or drawing into it.
-function isCanvasVisible(canvas) {
-  if (!canvas || document.hidden === true || canvas.isConnected === false) return false;
-  return canvas.offsetParent !== null;
-}
-
-class PhysicsSimulation {
+// Canvases, HiDPI, logical sizes and teardown come from CanvasEngine
+// (lab-engine.js); the crate simulation and its feed are this file's own.
+class PhysicsSimulation extends CanvasEngine {
   constructor(canvasId, miniCanvasId = null) {
-    this.canvasId = canvasId;
-    this.miniCanvasId = miniCanvasId;
-    this.canvas = document.getElementById(canvasId);
-    this.ctx = this.canvas ? this.canvas.getContext('2d') : null;
-
-    this.miniCanvas = miniCanvasId ? document.getElementById(miniCanvasId) : null;
-    this.miniCtx = this.miniCanvas ? this.miniCanvas.getContext('2d') : null;
+    super(canvasId, miniCanvasId);
 
     this.state = {
       crate: { x: 100, y: 215, width: 74, height: 74, vx: 0, mass: 10, squashX: 1, squashY: 1 },
@@ -158,83 +147,13 @@ class PhysicsSimulation {
     this.onPhysicsUpdate = null;
     this.lastEmitTime = 0;
 
-    // rAF / event bookkeeping for clean teardown on role swap
-    this.rafId = null;
-    this.destroyed = false;
-    this.boundHandlers = [];
-    this.onResize = null;
-
-    this.setupHiDPI();
     this.initListeners();
     this.startLoop();
   }
 
-  // ===== High-DPI / Retina crispness =====
-  setupHiDPI() {
-    // `responsive` lets the stage shrink on narrow screens instead of keeping
-    // its 880px CSS width: the inline size used to stay 880x380 while
-    // max-width:100% capped the width, which squashed the artboard to a
-    // 0.7 aspect ratio on phones. The stage's container is capped at 880px, so
-    // scaling down is the only thing that can happen — the artboard is never
-    // upscaled and the pixel art stays crisp. Pointer math divides by the real
-    // rect width, so dragging stays accurate at any scale.
-    const applyDpi = (canvas, ctx, responsive) => {
-      if (!canvas || !ctx) return;
-      const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
-      const logicalW = parseInt(canvas.getAttribute('width'), 10) || canvas.width;
-      const logicalH = parseInt(canvas.getAttribute('height'), 10) || canvas.height;
-      if (!canvas.dataset.logicalW) {
-        canvas.dataset.logicalW = String(logicalW);
-        canvas.dataset.logicalH = String(logicalH);
-      }
-      const lw = parseInt(canvas.dataset.logicalW, 10);
-      const lh = parseInt(canvas.dataset.logicalH, 10);
-      canvas.width = Math.round(lw * dpr);
-      canvas.height = Math.round(lh * dpr);
-      if (responsive) {
-        canvas.style.width = '100%';
-        canvas.style.height = 'auto';
-      } else {
-        canvas.style.width = lw + 'px';
-        canvas.style.height = lh + 'px';
-      }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    // Both canvases scale with their frame. The surveillance feed used to keep
-    // a fixed 600x280 CSS size, which a phone column (~270px) simply cropped.
-    applyDpi(this.canvas, this.ctx, true);
-    applyDpi(this.miniCanvas, this.miniCtx, true);
-
-    // Re-apply when moving between displays / zooming the browser
-    this.onResize = () => { if (!this.destroyed) { applyDpi(this.canvas, this.ctx, true); applyDpi(this.miniCanvas, this.miniCtx, true); } };
-    window.addEventListener('resize', this.onResize);
-    this.boundHandlers.push(['window', 'resize', this.onResize]);
-  }
-
-  // Logical (CSS-pixel) coordinate space used by ALL draw code
-  get logicalSize() {
-    return {
-      w: this.canvas ? (parseInt(this.canvas.dataset.logicalW, 10) || 880) : 880,
-      h: this.canvas ? (parseInt(this.canvas.dataset.logicalH, 10) || 380) : 380
-    };
-  }
-
-  get miniLogicalSize() {
-    return {
-      w: this.miniCanvas ? (parseInt(this.miniCanvas.dataset.logicalW, 10) || 600) : 600,
-      h: this.miniCanvas ? (parseInt(this.miniCanvas.dataset.logicalH, 10) || 280) : 280
-    };
-  }
-
   // Completely unbind listeners + stop the render loop (role-swap teardown)
   destroy() {
-    this.destroyed = true;
-    if (this.rafId) { cancelAnimationFrame(this.rafId); this.rafId = null; }
-    for (const [target, type, fn] of this.boundHandlers) {
-      const el = target === 'window' ? window : target;
-      el.removeEventListener(type, fn);
-    }
-    this.boundHandlers = [];
+    super.destroy();
     this.onPhysicsUpdate = null;
     if (this.trailingEmitTimer) { clearTimeout(this.trailingEmitTimer); this.trailingEmitTimer = null; }
     if (typeof this.teardownAudio === 'function') this.teardownAudio();
@@ -364,21 +283,12 @@ class PhysicsSimulation {
       }
     };
 
-    this.canvas.addEventListener('mousedown', onStart);
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onEnd);
-    this.canvas.addEventListener('touchstart', onStart, { passive: false });
-    window.addEventListener('touchmove', onMove, { passive: false });
-    window.addEventListener('touchend', onEnd);
-
-    this.boundHandlers.push(
-      [this.canvas, 'mousedown', onStart],
-      ['window', 'mousemove', onMove],
-      ['window', 'mouseup', onEnd],
-      [this.canvas, 'touchstart', onStart],
-      ['window', 'touchmove', onMove],
-      ['window', 'touchend', onEnd]
-    );
+    this.listen(this.canvas, 'mousedown', onStart);
+    this.listen(window, 'mousemove', onMove);
+    this.listen(window, 'mouseup', onEnd);
+    this.listen(this.canvas, 'touchstart', onStart, { passive: false });
+    this.listen(window, 'touchmove', onMove, { passive: false });
+    this.listen(window, 'touchend', onEnd);
   }
 
   getFrictionForce() {
@@ -683,6 +593,7 @@ class PhysicsSimulation {
 
   renderMain() {
     if (!this.ctx) return;
+    this.useCanvasScale('main');
     const ctx = this.ctx;
     const { w, h } = this.logicalSize;
     ctx.imageSmoothingEnabled = false;
@@ -718,6 +629,7 @@ class PhysicsSimulation {
 
   renderMini(telemetry) {
     if (!this.miniCtx) return;
+    this.useCanvasScale('mini');
     const ctx = this.miniCtx;
     const { w, h } = this.miniLogicalSize;
     // Network coords arrive in the Operator's 880-wide world; map into this feed
@@ -849,10 +761,10 @@ class PhysicsSimulation {
     }
 
     // Simple, static feed label - no blinking neon.
-    ctx.font = '7px "Press Start 2P", monospace';
+    ctx.font = this.font(7);
     ctx.textAlign = 'left';
     ctx.fillStyle = 'rgba(43, 53, 57, 0.75)';
-    ctx.fillText('LIVE', 8, 15);
+    ctx.fillText('LIVE', 8, 8 + 7 * this.textScale);
   }
 
   drawBackgroundGrid(ctx, w, h) {
@@ -889,7 +801,7 @@ class PhysicsSimulation {
     ctx.strokeStyle = 'rgba(43, 53, 57, 0.45)';
     ctx.fillStyle = 'rgba(43, 53, 57, 0.55)';
     ctx.lineWidth = 1.5;
-    ctx.font = '6px "Press Start 2P", monospace';
+    ctx.font = this.font(6);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     for (let x = this.startX; x <= w - 40; x += 50) {
@@ -979,21 +891,11 @@ class PhysicsSimulation {
     ctx.lineWidth = 3;
     ctx.strokeRect(t.x - t.width / 2, groundY, t.width, 22);
 
-    const img = this.textures.target;
-    const size = 36;
-    const bob = Math.round(Math.sin(this.globalTime * 4) * 3);
-    if (img) {
-      ctx.drawImage(img, Math.round(t.x - size / 2), Math.round(groundY - 76 + bob), size, size);
-    } else {
-      ctx.fillStyle = '#E8B949';
-      ctx.fillRect(t.x - 8, groundY - 70 + bob, 16, 16);
-    }
-
-    ctx.font = '700 11px "Press Start 2P", monospace';
-    ctx.fillStyle = '#2B3539';
-    ctx.textAlign = 'center';
-    ctx.fillText('TARGET', t.x, groundY - 82);
     ctx.restore();
+
+    // Planted at the pad's east edge, so a crate that lands centred stops
+    // right beside the flag instead of on top of it.
+    this.drawPlantedFlag(ctx, t.x + t.width / 2 + 4, groundY, 'TARGET');
   }
 
   drawCrate(ctx, crate) {
@@ -1106,20 +1008,7 @@ class PhysicsSimulation {
 
     const tagX = (originX + targetX) / 2 + 8;
     const tagY = originY - 34;
-    const tagText = `${appliedF.toFixed(1)} N`;
-    ctx.font = '9px "Press Start 2P", monospace';
-    const textMetrics = ctx.measureText(tagText);
-    const tagW = textMetrics.width + 16, tagH = 22;
-    ctx.fillStyle = '#FAF8F4';
-    ctx.strokeStyle = '#2B3539';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect(tagX - tagW / 2, tagY - tagH / 2, tagW, tagH, 6);
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#2B3539';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(tagText, tagX, tagY);
+    this.drawChip(ctx, `${appliedF.toFixed(1)} N`, tagX, tagY - 11 * this.textScale);
 
     if (this.pulseTimer > 0) {
       const pulseR = this.dragHandle.radius + (1 - this.pulseTimer) * 16;
@@ -1133,7 +1022,7 @@ class PhysicsSimulation {
     ctx.shadowBlur = 6;
     ctx.shadowColor = this.state.isDragging ? 'rgba(224,109,83,0.6)' : 'rgba(232,185,73,0.4)';
     ctx.fillStyle = this.state.isDragging ? '#E06D53' : '#E8B949';
-    ctx.beginPath(); ctx.arc(targetX, targetY, this.dragHandle.radius, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(targetX, targetY, this.dragHandle.radius * this.handleScale, 0, Math.PI * 2); ctx.fill();
     ctx.shadowBlur = 0;
     ctx.strokeStyle = '#2B3539'; ctx.lineWidth = 2; ctx.stroke();
 
@@ -1160,8 +1049,8 @@ class PhysicsSimulation {
       // Reading offsetParent forces layout, so re-check ~4x/s instead of per frame.
       if (currentTime >= nextVisibilityCheck) {
         nextVisibilityCheck = currentTime + 250;
-        mainVisible = isCanvasVisible(this.canvas);
-        miniVisible = this.miniCanvas ? isCanvasVisible(this.miniCanvas) : false;
+        mainVisible = CanvasEngine.isCanvasVisible(this.canvas);
+        miniVisible = this.miniCanvas ? CanvasEngine.isCanvasVisible(this.miniCanvas) : false;
       }
 
       if (mainVisible) {

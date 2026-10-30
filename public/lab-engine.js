@@ -1,6 +1,10 @@
 /**
- * Physics Walkie-Talkie — shared core of the three blind-control lab engines
- * (shadow.js, mirror.js, ramp.js).
+ * Physics Walkie-Talkie — shared core of the canvas engines.
+ *
+ * CanvasEngine is what every stage engine (physics.js included) needs: the
+ * main + mini canvases, HiDPI backing stores, the logical 880x380 space,
+ * listener bookkeeping and a clean teardown. LabSimulation builds the three
+ * blind-control lab engines (shadow.js, mirror.js, ramp.js) on top of it.
  *
  * Every lab stage works the same way: the Operator drags one control on an
  * 880x380 logical canvas, the engine streams ~30 FPS change-detected
@@ -17,6 +21,8 @@
  *                            returns the telemetry to build the view from
  *   buildLocalView() / buildRemoteView(t) / drawScene(ctx, view)
  *   outcomeFocus(view)       where the verdict ring flashes
+ *   nudge(dx, dy, big)       move the control one keyboard step (arrow keys:
+ *                            dx/dy are -1, 0 or 1; big = Shift held)
  *
  * plus static CANVAS_W, CANVAS_H and TELEMETRY_KEYS (the change-detection
  * fields). LabSimulation.install() then publishes window.create<Name>Engine /
@@ -28,13 +34,21 @@ const LAB_MINI_W = 600;
 const LAB_MINI_H = 280;
 const LAB_EMIT_INTERVAL_MS = 33;  // ~30 FPS telemetry and mini-feed redraws
 const LAB_FEED_LERP = 0.2;        // per-frame glide toward the latest packet
+const LAB_TEXT_SCALE_MAX = 2.2;   // largest label/handle boost on a small screen
+const LAB_LABEL_SCALE_MAX = 1.5;  // headline labels (TARGET, RECEIVER) grow less
 
 function labDevicePixelRatio() {
   return Math.min(3, Math.max(1, window.devicePixelRatio || 1));
 }
 
-class LabSimulation {
-  constructor(canvasId, miniCanvasId = null, opts = {}) {
+/** True when the canvas is on screen: its view is shown and the tab visible. */
+function labCanvasVisible(canvas) {
+  if (!canvas || document.hidden === true || canvas.isConnected === false) return false;
+  return canvas.offsetParent !== null;
+}
+
+class CanvasEngine {
+  constructor(canvasId, miniCanvasId = null) {
     this.canvasId = canvasId;
     this.miniCanvasId = miniCanvasId;
     this.canvas = document.getElementById(canvasId);
@@ -43,45 +57,62 @@ class LabSimulation {
     this.miniCanvas = miniCanvasId ? document.getElementById(miniCanvasId) : null;
     this.miniCtx = this.miniCanvas ? this.miniCanvas.getContext('2d') : null;
 
-    // Blind Operator build (co-op): the scene still draws, but the target
-    // pad/flag does not — only the Guide (and solo mode) sees it, so finding
-    // it stays a spoken-coordinates job between the two seats.
-    this.showTarget = opts.showTarget !== false;
-
-    this.outcomeFlash = 0;
-    this.globalTime = 0;
-    this.isAuthority = true;
-    this.lastMiniTelemetry = null;
-    this.hasRemoteTelemetry = false;
-
-    this.onUpdate = null; // 30 FPS packet sink (socket / readouts / audio)
-    this.lastEmitTime = 0;
-    this.lastPayload = null;
-
+    // rAF / event bookkeeping for clean teardown on role swap
     this.rafId = null;
     this.destroyed = false;
     this.boundHandlers = [];
 
-    this.initState(opts);
+    // On-screen size of each canvas relative to its logical size (1 = shown
+    // at full size). A phone shows the 880 px stage at ~0.4, so labels and
+    // handles are drawn larger there (see textScale); measured by a
+    // ResizeObserver so nothing reads layout per frame.
+    this.shrink = { main: 1, mini: 1 };
+    this.textScale = 1; // set for the canvas being painted (useCanvasScale)
+    this.observeShrink();
+
     this.setupHiDPI();
-    this.initListeners();
-    this.startLoop();
+  }
+
+  observeShrink() {
+    if (typeof ResizeObserver !== 'function') return;
+    this.resizeObserver = new ResizeObserver((entries) => {
+      entries.forEach((entry) => {
+        const canvas = entry.target;
+        const logicalW = parseInt(canvas.dataset.logicalW, 10) || canvas.width;
+        const cssW = entry.contentRect.width;
+        if (!cssW || !logicalW) return; // hidden: keep the last known size
+        this.shrink[canvas === this.miniCanvas ? 'mini' : 'main'] = Math.min(1, cssW / logicalW);
+      });
+    });
+    if (this.canvas) this.resizeObserver.observe(this.canvas);
+    if (this.miniCanvas) this.resizeObserver.observe(this.miniCanvas);
   }
 
   /**
-   * Fail loudly when a *-eval.js module and its engine disagree on a shared
-   * constant: the server judges with the module, the screen draws with the
-   * engine, and a silent drift would make the two verdicts differ.
+   * Pick the label scale for the canvas about to be painted: labels keep
+   * roughly their desktop on-screen size however small the stage is drawn,
+   * capped so they never crowd the scene. 1 on a full-size stage.
    */
-  static assertEvalSync(evalModule, fileName, expected) {
-    if (!evalModule) return;
-    const drift = Object.keys(expected)
-      .filter((key) => evalModule[key] !== expected[key])
-      .map((key) => `${key} ${evalModule[key]}!=${expected[key]}`);
-    if (drift.length) throw new Error(`${fileName} out of sync with engine: ${drift.join(', ')}`);
+  useCanvasScale(which) {
+    this.textScale = Math.min(LAB_TEXT_SCALE_MAX, Math.max(1, 0.85 / this.shrink[which]));
+    return this.textScale;
   }
 
-  // ===== High-DPI / Retina crispness (same pattern as physics.js) =====
+  /**
+   * Canvas font for a `px` label, enlarged by the current textScale. Big
+   * headline labels pass a lower `maxScale` so they cannot crowd the scene.
+   */
+  font(px, weight, maxScale) {
+    const scale = maxScale ? Math.min(maxScale, this.textScale) : this.textScale;
+    const size = Math.round(px * scale * 2) / 2;
+    return `${weight ? weight + ' ' : ''}${size}px "Press Start 2P", monospace`;
+  }
+
+  // ===== High-DPI / Retina crispness =====
+  // Both canvases fill their frame (style width 100%): the stage container is
+  // capped at its logical width, so they only ever scale DOWN and the pixel
+  // art stays crisp. Pointer math divides by the real rect width, so dragging
+  // stays accurate at any scale.
   setupHiDPI() {
     const applyDpi = (canvas, ctx) => {
       if (!canvas || !ctx) return;
@@ -92,8 +123,8 @@ class LabSimulation {
         canvas.dataset.logicalW = String(logicalW);
         canvas.dataset.logicalH = String(logicalH);
       }
-      canvas.width = Math.round(logicalW * dpr);
-      canvas.height = Math.round(logicalH * dpr);
+      canvas.width = Math.round(parseInt(canvas.dataset.logicalW, 10) * dpr);
+      canvas.height = Math.round(parseInt(canvas.dataset.logicalH, 10) * dpr);
       canvas.style.width = '100%';
       canvas.style.height = 'auto';
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -101,11 +132,17 @@ class LabSimulation {
     applyDpi(this.canvas, this.ctx);
     applyDpi(this.miniCanvas, this.miniCtx);
 
+    // Re-apply when moving between displays / zooming the browser
     this.onResize = () => {
       if (!this.destroyed) { applyDpi(this.canvas, this.ctx); applyDpi(this.miniCanvas, this.miniCtx); }
     };
-    window.addEventListener('resize', this.onResize);
-    this.boundHandlers.push(['window', 'resize', this.onResize]);
+    this.listen(window, 'resize', this.onResize);
+  }
+
+  /** addEventListener that destroy() undoes. */
+  listen(target, type, fn, options) {
+    target.addEventListener(type, fn, options);
+    this.boundHandlers.push([target, type, fn]);
   }
 
   // Logical (CSS-pixel) coordinate space used by ALL draw code.
@@ -124,14 +161,126 @@ class LabSimulation {
     };
   }
 
+  // ===== Painters every stage shares =====
+
+  /** Handle size boost: follows textScale, a little gentler. */
+  get handleScale() {
+    return Math.min(1.8, this.textScale);
+  }
+
+  /**
+   * The shared pixel target flag (assets/pixel/target.png), planted in the
+   * floor at `x`: the sprite's pole is extended down to the ground so the flag
+   * stands on its pad like the photocell lamp in the mirror lab, instead of
+   * hovering above it. `label` is lettered over the cloth.
+   */
+  drawPlantedFlag(ctx, x, groundY, label) {
+    const img = this.textures && this.textures.target;
+    const size = 36;
+    const mast = 26;        // extra pole between the sprite and the floor
+    const poleW = 12;       // the sprite's pole fills its left 12 of 36 px
+    const left = Math.round(x - poleW / 2);
+    const spriteTop = groundY - mast - size;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(43, 53, 57, 0.25)';
+    ctx.fillRect(left - 3, groundY - 2, poleW + 6, 4);
+    if (img) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, left, spriteTop, size, size);
+      // Stretch the sprite's bottom pole rows into the mast.
+      ctx.drawImage(img, 0, img.height - 3, img.width / 3, 3, left, groundY - mast, poleW, mast);
+    } else {
+      ctx.fillStyle = '#2B3539';
+      ctx.fillRect(x - 2, spriteTop, 4, groundY - spriteTop);
+      ctx.fillStyle = '#E06D53';
+      ctx.fillRect(x + 2, spriteTop + 4, 22, 16);
+    }
+    ctx.font = this.font(11, 700, LAB_LABEL_SCALE_MAX);
+    ctx.fillStyle = '#2B3539';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, x + 12, spriteTop - 8);
+    ctx.restore();
+  }
+
+  /**
+   * White rounded readout chip with its top edge at `top`, centred on `x`
+   * (or ending at `x` with align 'right') — the angle tag beside a lab's
+   * control. Grows with textScale so it stays readable on a phone.
+   */
+  drawChip(ctx, text, x, top, align = 'center') {
+    ctx.save();
+    ctx.font = this.font(9);
+    const pad = 8 * this.textScale;
+    const w = ctx.measureText(text).width + pad * 2;
+    const h = 22 * this.textScale;
+    const cx = align === 'right' ? x - w / 2 : x;
+    ctx.fillStyle = '#FAF8F4';
+    ctx.strokeStyle = '#2B3539';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(cx - w / 2, top, w, h, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#2B3539';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, cx, top + h / 2);
+    ctx.restore();
+  }
+
+  /** Stop the render loop and unbind every listener (role-swap teardown). */
   destroy() {
     this.destroyed = true;
+    if (this.resizeObserver) { this.resizeObserver.disconnect(); this.resizeObserver = null; }
     if (this.rafId) { cancelAnimationFrame(this.rafId); this.rafId = null; }
-    for (const [target, type, fn] of this.boundHandlers) {
-      const el = target === 'window' ? window : target;
-      el.removeEventListener(type, fn);
-    }
+    for (const [target, type, fn] of this.boundHandlers) target.removeEventListener(type, fn);
     this.boundHandlers = [];
+  }
+}
+CanvasEngine.CANVAS_W = 880;
+CanvasEngine.CANVAS_H = 380;
+CanvasEngine.isCanvasVisible = labCanvasVisible;
+
+class LabSimulation extends CanvasEngine {
+  constructor(canvasId, miniCanvasId = null, opts = {}) {
+    super(canvasId, miniCanvasId);
+
+    // Blind Operator build (co-op): the scene still draws, but the target
+    // pad/flag does not — only the Guide (and solo mode) sees it, so finding
+    // it stays a spoken-coordinates job between the two seats.
+    this.showTarget = opts.showTarget !== false;
+
+    this.outcomeFlash = 0;
+    this.globalTime = 0;
+    this.isAuthority = true;
+    this.lastMiniTelemetry = null;
+    this.hasRemoteTelemetry = false;
+
+    this.onUpdate = null; // 30 FPS packet sink (socket / readouts / audio)
+    this.lastEmitTime = 0;
+    this.lastPayload = null;
+
+    this.initState(opts);
+    this.initListeners();
+    this.startLoop();
+  }
+
+  /**
+   * Fail loudly when a *-eval.js module and its engine disagree on a shared
+   * constant: the server judges with the module, the screen draws with the
+   * engine, and a silent drift would make the two verdicts differ.
+   */
+  static assertEvalSync(evalModule, fileName, expected) {
+    if (!evalModule) return;
+    const drift = Object.keys(expected)
+      .filter((key) => evalModule[key] !== expected[key])
+      .map((key) => `${key} ${evalModule[key]}!=${expected[key]}`);
+    if (drift.length) throw new Error(`${fileName} out of sync with engine: ${drift.join(', ')}`);
+  }
+
+  destroy() {
+    super.destroy();
     this.onUpdate = null;
   }
 
@@ -215,27 +364,35 @@ class LabSimulation {
       }
     };
 
-    this.canvas.addEventListener('mousedown', onStart);
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onEnd);
-    this.canvas.addEventListener('touchstart', onStart, { passive: false });
-    window.addEventListener('touchmove', onMove, { passive: false });
-    window.addEventListener('touchend', onEnd);
+    this.listen(this.canvas, 'mousedown', onStart);
+    this.listen(window, 'mousemove', onMove);
+    this.listen(window, 'mouseup', onEnd);
+    this.listen(this.canvas, 'touchstart', onStart, { passive: false });
+    this.listen(window, 'touchmove', onMove, { passive: false });
+    this.listen(window, 'touchend', onEnd);
 
-    this.boundHandlers.push(
-      [this.canvas, 'mousedown', onStart],
-      ['window', 'mousemove', onMove],
-      ['window', 'mouseup', onEnd],
-      [this.canvas, 'touchstart', onStart],
-      ['window', 'touchmove', onMove],
-      ['window', 'touchend', onEnd]
-    );
+    // Keyboard: the stage takes focus and the arrow keys step the control,
+    // so the lab can be played without a mouse or a touch screen.
+    const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    this.canvas.tabIndex = 0;
+    this.canvas.setAttribute('role', 'application');
+    this.canvas.setAttribute('aria-label', this.constructor.KEY_HELP || 'Lab stage');
+    this.listen(this.canvas, 'keydown', (e) => {
+      const step = ARROWS[e.key];
+      if (!step || !this.isAuthority || this.destroyed) return;
+      e.preventDefault();
+      this.nudge(step[0], step[1], e.shiftKey);
+      // Forced: the throttle must not swallow the last step, or the Guide
+      // could lock a stale position.
+      this.emitUpdate(true);
+    });
   }
 
   // ===== Shared painters =====
 
   /** Pulsing dashed ring around the grabbed control. */
   drawPulseRing(ctx, x, y, radius) {
+    radius *= this.handleScale;
     ctx.save();
     const pulse = (Math.sin(this.globalTime * 9) + 1) / 2;
     ctx.strokeStyle = 'rgba(224, 109, 83, 0.85)';
@@ -245,41 +402,6 @@ class LabSimulation {
     ctx.arc(x, y, radius + pulse * 4, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.restore();
-  }
-
-  /**
-   * The shared pixel target flag (assets/pixel/target.png), planted in the
-   * floor at `x`: the sprite's pole is extended down to the ground so the flag
-   * stands on its pad like the photocell lamp in the mirror lab, instead of
-   * hovering above it. `label` is lettered over the cloth.
-   */
-  drawPlantedFlag(ctx, x, groundY, label) {
-    const img = this.textures && this.textures.target;
-    const size = 36;
-    const mast = 26;        // extra pole between the sprite and the floor
-    const poleW = 12;       // the sprite's pole fills its left 12 of 36 px
-    const left = Math.round(x - poleW / 2);
-    const spriteTop = groundY - mast - size;
-
-    ctx.save();
-    ctx.fillStyle = 'rgba(43, 53, 57, 0.25)';
-    ctx.fillRect(left - 3, groundY - 2, poleW + 6, 4);
-    if (img) {
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(img, left, spriteTop, size, size);
-      // Stretch the sprite's bottom pole rows into the mast.
-      ctx.drawImage(img, 0, img.height - 3, img.width / 3, 3, left, groundY - mast, poleW, mast);
-    } else {
-      ctx.fillStyle = '#2B3539';
-      ctx.fillRect(x - 2, spriteTop, 4, groundY - spriteTop);
-      ctx.fillStyle = '#E06D53';
-      ctx.fillRect(x + 2, spriteTop + 4, 22, 16);
-    }
-    ctx.font = '700 11px "Press Start 2P", monospace';
-    ctx.fillStyle = '#2B3539';
-    ctx.textAlign = 'center';
-    ctx.fillText(label, x + 12, spriteTop - 8);
     ctx.restore();
   }
 
@@ -302,6 +424,7 @@ class LabSimulation {
   // ===== Rendering =====
   renderMain() {
     if (!this.ctx) return;
+    this.useCanvasScale('main');
     const ctx = this.ctx;
     const dpr = labDevicePixelRatio();
     ctx.save();
@@ -313,6 +436,7 @@ class LabSimulation {
 
   renderMini() {
     if (!this.miniCtx || !this.lastMiniTelemetry) return;
+    this.useCanvasScale('mini');
     const ctx = this.miniCtx;
     const { w, h } = this.miniLogicalSize;
 
@@ -338,21 +462,16 @@ class LabSimulation {
     ctx.restore();
 
     ctx.save();
-    ctx.font = '7px "Press Start 2P", monospace';
+    ctx.font = this.font(7);
     ctx.textAlign = 'left';
     ctx.fillStyle = 'rgba(43, 53, 57, 0.75)';
-    ctx.fillText('LIVE', 8, 15);
+    ctx.fillText('LIVE', 8, 8 + 7 * this.textScale);
     ctx.restore();
   }
 
   startLoop() {
     let lastTime = performance.now();
     let nextMiniRender = 0;
-
-    const isCanvasVisible = (canvas) => {
-      if (!canvas || document.hidden === true || canvas.isConnected === false) return false;
-      return canvas.offsetParent !== null;
-    };
 
     const loop = (currentTime) => {
       if (this.destroyed) return;
@@ -365,11 +484,11 @@ class LabSimulation {
 
       // Visibility is re-read every frame: offsetParent reads are cheap
       // enough for two canvases, and the stage swap happens mid-mission.
-      if (isCanvasVisible(this.canvas)) {
+      if (labCanvasVisible(this.canvas)) {
         this.renderMain();
       }
       // The guide feed animates even while its OWN main canvas is hidden.
-      const miniVisible = this.miniCanvas ? isCanvasVisible(this.miniCanvas) : false;
+      const miniVisible = this.miniCanvas ? labCanvasVisible(this.miniCanvas) : false;
       if (miniVisible && this.lastMiniTelemetry && currentTime >= nextMiniRender) {
         nextMiniRender = currentTime + LAB_EMIT_INTERVAL_MS;
         this.renderMini();
@@ -419,4 +538,5 @@ class LabSimulation {
   }
 }
 
+window.CanvasEngine = CanvasEngine;
 window.LabSimulation = LabSimulation;

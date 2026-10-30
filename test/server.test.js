@@ -117,13 +117,52 @@ test('exam submit scores, dedupes retakes and is saved to disk', async () => {
   }
 });
 
-test('teacher key guards the feed when set', async () => {
+test('teacher key guards the feed from a header, and guessing is throttled', async () => {
   const ctx = await boot({ teacherKey: 's3cret' });
+  const feed = (key) => fetch(`${ctx.url}/api/teacher/rooms`, { headers: key ? { 'X-Teacher-Key': key } : {} });
   try {
-    assert.equal((await fetch(`${ctx.url}/api/teacher/rooms`)).status, 401);
-    const ok = await fetch(`${ctx.url}/api/teacher/rooms?key=s3cret`);
+    assert.equal((await feed()).status, 401);
+    // The key no longer travels in the URL.
+    assert.equal((await fetch(`${ctx.url}/api/teacher/rooms?key=s3cret`)).status, 401);
+    const ok = await feed('s3cret');
     assert.equal(ok.status, 200);
     assert.equal((await ok.json()).teacherKeyRequired, true);
+
+    const statuses = [];
+    for (let i = 0; i < 6; i++) statuses.push((await feed('guess' + i)).status);
+    assert.equal(statuses.includes(429), true, statuses.join(','));
+    // The right key still works while wrong guesses are throttled.
+    assert.equal((await feed('s3cret')).status, 200);
+  } finally {
+    await ctx.stop();
+  }
+});
+
+test('a flood of verdict and radio packets is dropped, the game keeps going', async () => {
+  const ctx = await boot();
+  try {
+    const p = await pair(ctx);
+    let verdicts = 0;
+    let radio = 0;
+    p.guide.on('evaluation_result', () => { verdicts += 1; });
+    p.guide.on('radio_transmission', () => { radio += 1; });
+    for (let i = 0; i < 40; i++) {
+      p.operator.emit('submit_force', { force: 0.5 });
+      p.operator.emit('radio_transmit', { message: 'spam ' + i });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    assert.ok(verdicts >= 1 && verdicts <= 5, `verdicts ${verdicts}`);
+    assert.ok(radio >= 1 && radio <= 7, `radio ${radio}`);
+
+    // Telemetry at a real 30 FPS for a second goes through untouched.
+    let frames = 0;
+    p.guide.on('physics_update', () => { frames += 1; });
+    for (let i = 0; i < 30; i++) {
+      p.operator.emit('physics_update', { x: i });
+      await new Promise((resolve) => setTimeout(resolve, 33));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(frames, 30);
   } finally {
     await ctx.stop();
   }

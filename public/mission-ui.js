@@ -116,9 +116,13 @@
   function renderProgressTracker(container, current, total) {
     if (!container) return;
     container.innerHTML = '';
+    container.setAttribute('role', 'list');
+    container.setAttribute('aria-label', `Mission ${current} of ${total}`);
     for (let i = 1; i <= total; i++) {
       const step = document.createElement('div');
       step.className = 'step-node';
+      step.setAttribute('role', 'listitem');
+      step.setAttribute('aria-label', `Mission ${i}${i < current ? ', done' : i === current ? ', current' : ''}`);
       if (i < current) {
         step.classList.add('completed');
         step.innerHTML = '<iconify-icon icon="pixelarticons:check" style="width: 13px; height: 13px;"></iconify-icon>';
@@ -132,6 +136,7 @@
       if (i < total) {
         const connector = document.createElement('div');
         connector.className = `step-connector ${i < current ? 'completed' : ''}`;
+        connector.setAttribute('aria-hidden', 'true');
         container.appendChild(connector);
       }
     }
@@ -207,10 +212,180 @@
     el.btnModalNext.classList.toggle('hidden', !success);
 
     el.feedbackModal.classList.remove('hidden');
+    // Keyboard and screen-reader users land on the modal's next step.
+    (success ? el.btnModalNext : el.btnModalRetry).focus({ preventScroll: true });
+  }
+
+  // ==================== SMALL SHARED HUD PIECES ====================
+
+  /** Notification bar: show `msg`, hide again after `duration` ms. */
+  function createNotifier(bar) {
+    let timer = null;
+    return function showNotification(msg, duration = 4000) {
+      bar.textContent = msg;
+      bar.classList.remove('hidden');
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => bar.classList.add('hidden'), duration);
+    };
+  }
+
+  /** The mm:ss mission clock in the level banner. stop() returns the time. */
+  function createMissionTimer(display) {
+    let interval = null;
+    let startedAt = Date.now();
+    const elapsed = () => Math.floor((Date.now() - startedAt) / 1000);
+    const paint = () => {
+      const s = elapsed();
+      if (display) display.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    };
+    return {
+      start() {
+        if (interval) clearInterval(interval);
+        startedAt = Date.now();
+        paint();
+        interval = setInterval(paint, 1000);
+      },
+      stop() {
+        if (interval) { clearInterval(interval); interval = null; }
+        const seconds = elapsed();
+        return { seconds, formatted: formatElapsed(seconds) };
+      },
+      /** Halt the clock without reading it (leaving a mission). */
+      halt() {
+        if (interval) { clearInterval(interval); interval = null; }
+      }
+    };
+  }
+
+  /** "Reset Crate" on force rounds, "Reset Mission" on every other stage. */
+  function setRestartLabel(button, isCrateRound) {
+    const span = button ? button.querySelector('span') : null;
+    if (!span) return;
+    if (!span.dataset.defaultLabel) span.dataset.defaultLabel = span.textContent;
+    span.textContent = isCrateRound ? span.dataset.defaultLabel : 'Reset Mission';
+  }
+
+  /** Dynamometer text + a tick pulse whenever the whole newton changes. */
+  function setDynReadout(el, state, force) {
+    el.opSliderDisplay.textContent = `${force.toFixed(1)} N`;
+    el.opDynValue.textContent = `${force.toFixed(1)} N`;
+    const whole = Math.round(force);
+    if (state.lastDynWhole !== whole) {
+      state.lastDynWhole = whole;
+      pulseDynValue(el.opDynValue);
+    }
+  }
+
+  /** Colour the force dial by landing zone; snap cue when it lands centred. */
+  function applyForceZone(el, engine, force, sfx) {
+    if (!engine) return;
+    const target = engine.targetForce || engine.state.targetForce;
+    const zone = !(target > 0) ? '' : engine.zoneForForce(force);
+    [el.opDynValue, el.opSliderDisplay].forEach((node) => {
+      if (!node) return;
+      // The stylesheet keys off the `dyn-` prefixed classes; adding the bare
+      // zone name left the dial uncoloured and let stale zones pile up.
+      node.classList.remove('dyn-under', 'dyn-target', 'dyn-over');
+      if (zone) node.classList.add(`dyn-${zone}`);
+    });
+    // Snap cue only when the crate would stop centred on the flag
+    if (target > 0 && Math.abs(engine.landingOffsetFor(force)) < 6) sfx.playTargetSnap();
+  }
+
+  /** Operator readouts per lab stage: the two value nodes and how to fill them. */
+  const LAB_READOUTS = {
+    shadow: {
+      nodes: ['opSunAngle', 'opShadowLength'],
+      memoKey: 'lastShadowZone',
+      zone: (eng) => eng.zoneForSun(),
+      values: (eng) => [`${Math.round(eng.elevationDeg())}°`, `${Math.round(eng.shadowLength())} px`]
+    },
+    mirror: {
+      nodes: ['opMirrorAngle', 'opBeamReach'],
+      memoKey: 'lastMirrorZone',
+      zone: (eng) => eng.zoneForBeam(),
+      values: (eng) => [`${Math.round(eng.angleDeg())}°`, eng.beamTip().landed ? `${Math.round(eng.beamReach())} px` : 'OFF']
+    },
+    ramp: {
+      nodes: ['opRampAngle', 'opCartRun'],
+      memoKey: 'lastRampZone',
+      zone: (eng) => eng.zoneForRun(),
+      values: (eng) => {
+        const run = eng.cartRun();
+        return [`${Math.round(eng.angleDeg())}°`, run > 0 ? `${Math.round(run)} px` : 'STUCK'];
+      }
+    }
+  };
+
+  /**
+   * Paint a lab stage's Operator readouts. With `zoneCue` (solo, where the pad
+   * is visible) the values also take the short/inside/long colour and a snap
+   * plays on entering the pad; the blind co-op Operator gets plain figures —
+   * colouring them would reveal where the pad is.
+   */
+  function paintLabReadouts(kind, engine, el, { zoneCue = false, state = null, sfx = null } = {}) {
+    if (!engine) return;
+    const spec = LAB_READOUTS[kind];
+    const nodes = spec.nodes.map((name) => el[name]);
+    spec.values(engine).forEach((text, i) => { if (nodes[i]) nodes[i].textContent = text; });
+    if (!zoneCue) return;
+    const zone = spec.zone(engine);
+    nodes.forEach((node) => {
+      if (!node) return;
+      node.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
+      if (zone) node.classList.add(`shadow-${zone}`);
+    });
+    if (zone && state[spec.memoKey] !== zone) {
+      if (zone === 'inside') sfx.playTargetSnap();
+      state[spec.memoKey] = zone;
+    }
+  }
+
+  /** Archive card caption for a mission type. */
+  function levelCardLabel(levelType, surfaceType) {
+    return {
+      quiz: 'SPACE EXAM',
+      shadow: 'SHADOW',
+      mirror: 'MIRROR',
+      ramp: 'RAMP'
+    }[levelType] || String(surfaceType || '').toUpperCase();
+  }
+
+  const LOCK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+
+  /**
+   * The mission archive grid. `cards` are { number, type, surface, unlocked,
+   * stars, current }; `onPick(number)` runs for an open card, `onLocked(number)`
+   * for a locked one.
+   */
+  function renderLevelGrid(grid, cards, { onPick, onLocked }) {
+    if (!grid) return;
+    grid.innerHTML = '';
+    cards.forEach((c) => {
+      const card = document.createElement('button');
+      card.className = `level-card elastic-btn ${c.unlocked ? 'unlocked' : 'locked'} ${c.current ? 'current' : ''}`;
+      card.setAttribute('aria-label', `Mission ${c.number}, ${c.unlocked ? levelCardLabel(c.type, c.surface) : 'locked'}, ${c.stars} of 3 stars`);
+      card.innerHTML = `
+        <span class="level-card-num">${c.number}</span>
+        <span class="level-card-surface">${c.unlocked ? levelCardLabel(c.type, c.surface) : 'LOCKED'}</span>
+        <span class="level-card-stars">${renderStarsMini(c.stars)}</span>
+        ${c.unlocked ? '' : `<span class="level-lock-icon">${LOCK_SVG}</span>`}
+      `;
+      card.addEventListener('click', () => (c.unlocked ? onPick(c.number) : onLocked(c.number)));
+      grid.appendChild(card);
+    });
   }
 
   window.MissionUI = {
     ICONS,
+    createNotifier,
+    createMissionTimer,
+    setRestartLabel,
+    setDynReadout,
+    applyForceZone,
+    paintLabReadouts,
+    levelCardLabel,
+    renderLevelGrid,
     calculateStars,
     formatElapsed,
     renderStars,

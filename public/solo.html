@@ -90,7 +90,7 @@
   </header>
 
   <!-- Notification Banner -->
-  <div id="notification-bar" class="notification-bar hidden"></div>
+  <div id="notification-bar" class="notification-bar hidden" role="status" aria-live="polite"></div>
 
   <!-- MAIN CONTAINER -->
   <main class="lab-container">
@@ -221,7 +221,7 @@
             <div class="speaker-cone-icon" aria-hidden="true">
               <iconify-icon icon="pixelarticons:volume-2" class="receiver-speaker-icon"></iconify-icon>
             </div>
-            <div class="receiver-msg-bubble">
+            <div class="receiver-msg-bubble" aria-live="polite">
               <span class="radio-sender">GUIDE:</span>
               <span class="radio-text" id="guide-radio-prompt">Standby for the next transmission...</span>
             </div>
@@ -394,7 +394,7 @@
             <div class="stage-header">
               <div class="stage-info">
                 <span class="surface-badge">
-                  <iconify-icon icon="pixelarticons:database" class="badge-icon"></iconify-icon>
+                  <iconify-icon icon="pixelarticons:trending" class="badge-icon"></iconify-icon>
                   <span>INCLINED RAMP LAB</span>
                 </span>
                 <span class="friction-badge">STEEPER SLOPE, LONGER COAST</span>
@@ -447,7 +447,7 @@
   </main>
 
   <!-- ==================== FEEDBACK / LEVEL COMPLETION OVERLAY ==================== -->
-  <div id="feedback-modal" class="modal-overlay hidden">
+  <div id="feedback-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-card notebook-sheet" id="modal-content-card">
       <div class="modal-stamp" id="modal-stamp-badge">REPORT</div>
       <h3 id="modal-title" class="modal-heading">LEVEL COMPLETED!</h3>
@@ -484,7 +484,7 @@
   </div>
 
   <!-- ==================== GAME COMPLETE OVERLAY ==================== -->
-  <div id="victory-modal" class="modal-overlay hidden">
+  <div id="victory-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Campaign complete">
     <div class="modal-card notebook-sheet victory-card">
       <div class="stamp-badge victory-stamp">MISSION ACCOMPLISHED</div>
       <h2 class="modal-heading">Outstanding Solo Work!</h2>
@@ -501,7 +501,7 @@
   </div>
 
   <!-- ==================== VOCABULARY NOTEBOOK OVERLAY ==================== -->
-  <div id="notebook-overlay" class="modal-overlay hidden">
+  <div id="notebook-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Vocabulary notebook">
     <div class="modal-card notebook-sheet notebook-card">
       <div class="tape-strip top-tape"></div>
       <div class="stamp-badge">CLIL NOTEBOOK</div>
@@ -524,8 +524,8 @@
   <script src="mirror-eval.js"></script>
   <script src="ramp-eval.js"></script>
   <script src="sfx.js"></script>
-  <script src="physics.js"></script>
   <script src="lab-engine.js"></script>
+  <script src="physics.js"></script>
   <script src="shadow.js"></script>
   <script src="mirror.js"></script>
   <script src="ramp.js"></script>

@@ -91,7 +91,7 @@
   </header>
 
   <!-- Notification Banner -->
-  <div id="notification-bar" class="notification-bar hidden"></div>
+  <div id="notification-bar" class="notification-bar hidden" role="status" aria-live="polite"></div>
 
   <!-- MAIN CONTAINER -->
   <main class="lab-container">
@@ -329,7 +329,7 @@
                 <button class="radio-preset-btn elastic-btn" data-preset="ready">"Apply the force now, over!"</button>
               </div>
               <div class="custom-radio-row">
-                <input type="text" id="guide-radio-custom-input" placeholder="Type custom radio order..." maxlength="60">
+                <input type="text" id="guide-radio-custom-input" placeholder="Type custom radio order..." maxlength="60" aria-label="Custom radio order">
                 <button id="guide-btn-send-radio" class="btn btn-terracotta elastic-btn">
                   <iconify-icon icon="pixelarticons:send" class="btn-icon-sm"></iconify-icon>
                   <span>PTT OVER</span>
@@ -468,7 +468,7 @@
               <div class="speaker-cone-icon" aria-hidden="true">
                 <iconify-icon icon="pixelarticons:volume-2" class="receiver-speaker-icon"></iconify-icon>
               </div>
-              <div class="receiver-msg-bubble">
+              <div class="receiver-msg-bubble" aria-live="polite">
                 <span class="radio-sender" id="operator-radio-sender">GUIDE:</span>
                 <span class="radio-text" id="operator-radio-text">Awaiting transmission from Guide... Listen to your partner!</span>
               </div>
@@ -644,7 +644,7 @@
             <div class="stage-header">
               <div class="stage-info">
                 <span class="surface-badge">
-                  <iconify-icon icon="pixelarticons:database" class="badge-icon"></iconify-icon>
+                  <iconify-icon icon="pixelarticons:trending" class="badge-icon"></iconify-icon>
                   <span>INCLINED RAMP LAB</span>
                 </span>
                 <span class="friction-badge">STEEPER SLOPE, LONGER COAST</span>
@@ -689,7 +689,7 @@
   </main>
 
   <!-- ==================== FEEDBACK / LEVEL COMPLETION OVERLAY ==================== -->
-  <div id="feedback-modal" class="modal-overlay hidden">
+  <div id="feedback-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-card notebook-sheet" id="modal-content-card">
       <div class="modal-stamp" id="modal-stamp-badge">REPORT</div>
       <h3 id="modal-title" class="modal-heading">LEVEL COMPLETED!</h3>
@@ -732,7 +732,7 @@
   </div>
 
   <!-- ==================== GAME COMPLETE OVERLAY ==================== -->
-  <div id="victory-modal" class="modal-overlay hidden">
+  <div id="victory-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Campaign complete">
     <div class="modal-card notebook-sheet victory-card">
       <div class="stamp-badge victory-stamp">MISSION ACCOMPLISHED</div>
       <h2 class="modal-heading">Outstanding Teamwork!</h2>
@@ -749,7 +749,7 @@
   </div>
 
   <!-- ==================== RECONNECT OVERLAY ==================== -->
-  <div id="reconnect-overlay" class="modal-overlay reconnect-overlay hidden">
+  <div id="reconnect-overlay" class="modal-overlay reconnect-overlay hidden" role="alertdialog" aria-modal="true" aria-label="Connection to your partner lost">
     <div class="reconnect-card">
       <button id="reconnect-close" class="reconnect-close elastic-btn" title="Close message (Discard and continue)">
         <iconify-icon icon="pixelarticons:x" class="reconnect-close-icon"></iconify-icon>
@@ -766,7 +766,7 @@
   </div>
 
   <!-- ==================== VOCABULARY NOTEBOOK OVERLAY ==================== -->
-  <div id="notebook-overlay" class="modal-overlay hidden">
+  <div id="notebook-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Vocabulary notebook">
     <div class="modal-card notebook-sheet notebook-card">
       <div class="tape-strip top-tape"></div>
       <div class="stamp-badge">CLIL NOTEBOOK</div>
@@ -785,7 +785,7 @@
   </div>
 
   <!-- ==================== ROLE SWAP TRANSITION OVERLAY ==================== -->
-  <div id="swap-overlay" class="modal-overlay swap-overlay hidden">
+  <div id="swap-overlay" class="modal-overlay swap-overlay hidden" role="dialog" aria-modal="true" aria-label="Roles swapped">
     <div class="swap-card">
       <div class="swap-arrows" aria-hidden="true">
         <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -808,8 +808,8 @@
   <script src="mirror-eval.js"></script>
   <script src="ramp-eval.js"></script>
   <script src="sfx.js"></script>
-  <script src="physics.js"></script>
   <script src="lab-engine.js"></script>
+  <script src="physics.js"></script>
   <script src="shadow.js"></script>
   <script src="mirror.js"></script>
   <script src="ramp.js"></script>

@@ -10,6 +10,11 @@
 'use strict';
 
 const EXAM_BANK = require('../exam-bank.json');
+const { httpRateLimit } = require('./limits');
+
+// A class may sit behind one school NAT address, so the cap is per address
+// but sized for a whole room submitting in the same minute.
+const submitLimit = httpRateLimit(60, 1);
 
 /** Questions exactly as students may see them: no correct_index, no explanation. */
 const EXAM_PUBLIC_QUESTIONS = EXAM_BANK.questions.map((q) => ({
@@ -71,7 +76,7 @@ function mountExam(app, examStore) {
    * review (correct index + explanation per question) — this is the single
    * moment the key may travel: after the attempt is locked in and scored.
    */
-  app.post('/api/exam/submit', async (req, res) => {
+  app.post('/api/exam/submit', submitLimit, async (req, res) => {
     const body = req.body || {};
     const phase = body.phase === 'post' ? 'post' : 'pre';
     const name = String(body.name || '').trim().slice(0, 24);

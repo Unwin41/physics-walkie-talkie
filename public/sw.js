@@ -26,7 +26,7 @@
 // the sanitized copy the student sees always comes from /api/exam/bank (in
 // PASS_THROUGH below — the instrument must never be answered from a stale
 // offline snapshot).
-const CACHE_NAME = 'pwt-d807ae5c5d7f';
+const CACHE_NAME = 'pwt-7a33aa9ced90';
 const PASS_THROUGH = [/^\/socket\.io(?:\/|$)/, /^\/api\//];
 
 const CORE = [

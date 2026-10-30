@@ -3052,6 +3052,13 @@ iconify-icon {
   cursor: not-allowed;
 }
 
+/* ==================== KEYBOARD FOCUS ==================== */
+/* Lab stages take focus for arrow-key control; show where the keys go. */
+canvas:focus-visible {
+  outline: 3px solid var(--color-terracotta);
+  outline-offset: 2px;
+}
+
 /* ==================== PHONE TITLE SIZE (MUST STAY LAST) ====================
    The theme block above re-declares .game-title with a single-class selector,
    so an identical selector in the responsive block lost the cascade and the

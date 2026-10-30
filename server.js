@@ -12,7 +12,8 @@
  *   store.js    data/rooms.json + data/exams.json persistence
  *
  * Environment: PORT (default 3000), TEACHER_KEY (optional console secret),
- * DATA_DIR (default ./data).
+ * DATA_DIR (default ./data), CORS_ORIGINS (optional comma-separated list of
+ * other sites allowed to open the co-op socket).
  */
 
 'use strict';
@@ -23,7 +24,8 @@ const PORT = process.env.PORT || 3000;
 
 const instance = createServer({
   dataDir: process.env.DATA_DIR,
-  teacherKey: process.env.TEACHER_KEY
+  teacherKey: process.env.TEACHER_KEY,
+  corsOrigins: process.env.CORS_ORIGINS
 });
 
 process.on('SIGINT', () => { instance.flushSync(); process.exit(0); });

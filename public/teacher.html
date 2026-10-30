@@ -440,12 +440,12 @@
     </section>
   </main>
 
-  <div class="t-key-overlay" id="t-key-overlay">
+  <div class="t-key-overlay" id="t-key-overlay" role="dialog" aria-modal="true" aria-label="Panel anahtarı">
     <form class="t-key-box" id="t-key-form">
       <h2>PANEL ANAHTARI</h2>
       <p>Sunucu <code>TEACHER_KEY</code> ile korumalı. Anahtarı girin; tarayıcınızda saklanır.</p>
       <div class="t-key-row">
-        <input class="t-input" id="t-key-input" type="password" autocomplete="off" placeholder="Anahtar...">
+        <input class="t-input" id="t-key-input" type="password" autocomplete="off" placeholder="Anahtar..." aria-label="Panel anahtarı">
         <button class="t-btn" type="submit">AÇ</button>
       </div>
       <div class="t-key-error" id="t-key-error"></div>

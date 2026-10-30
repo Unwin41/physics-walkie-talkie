@@ -29,8 +29,6 @@ function bootGame() {
     currentLevelNumber: 1,
     totalLevels: 10,
     levelData: null,
-    levelStartTime: null,
-    timerInterval: null,
     physicsEngine: null,
     effectsCannon: null,
     // Scoring
@@ -49,7 +47,6 @@ function bootGame() {
     lastDynWhole: 0,
     lastStatusEmit: 0,
     simStatusSent: false,
-    notifyTimer: null,
     // Space exam rounds: one locked answer per attempt
     quizLocked: false,
     // Sun & shadow missions: live feed of the Operator's sun position
@@ -98,7 +95,7 @@ function bootGame() {
   // Lives in the shared public/sfx.js module (also used by solo.js).
   const sfx = new window.SoundFX(() => state.audioEnabled);
   const MissionUI = window.MissionUI; // shared mission screens (mission-ui.js)
-  const { calculateStars, renderStars, renderStarsMini, pulseDynValue } = MissionUI;
+  const { calculateStars, renderStars } = MissionUI;
 
   document.addEventListener('click', (e) => {
     if (e.target.closest('button')) sfx.playClick();
@@ -229,6 +226,8 @@ function bootGame() {
     btnSkipLevelSelect: document.getElementById('btn-skip-level-select'),
     btnOpenAllLevels: document.getElementById('btn-open-all-levels')
   };
+  const notify = MissionUI.createNotifier(el.notificationBar);
+  const missionTimer = MissionUI.createMissionTimer(el.levelTimerDisplay);
 
   // ==================== VIEW MANAGEMENT ====================
   function showView(viewId) {
@@ -247,10 +246,7 @@ function bootGame() {
   }
 
   function showNotification(msg, duration = 4000) {
-    el.notificationBar.textContent = msg;
-    el.notificationBar.classList.remove('hidden');
-    if (state.notifyTimer) clearTimeout(state.notifyTimer);
-    state.notifyTimer = setTimeout(() => el.notificationBar.classList.add('hidden'), duration);
+    notify(msg, duration);
   }
 
   // ==================== PROGRESS TRACKER ====================
@@ -261,22 +257,11 @@ function bootGame() {
 
   // ==================== TIMER ====================
   function startMissionTimer() {
-    if (state.timerInterval) clearInterval(state.timerInterval);
-    state.levelStartTime = Date.now();
-    const updateDisplay = () => {
-      const elapsed = Math.floor((Date.now() - state.levelStartTime) / 1000);
-      const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
-      const secs = String(elapsed % 60).padStart(2, '0');
-      if (el.levelTimerDisplay) el.levelTimerDisplay.textContent = `${mins}:${secs}`;
-    };
-    updateDisplay();
-    state.timerInterval = setInterval(updateDisplay, 1000);
+    missionTimer.start();
   }
 
   function stopMissionTimer() {
-    if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
-    const elapsed = Math.floor((Date.now() - state.levelStartTime) / 1000);
-    return { seconds: elapsed, formatted: elapsed >= 60 ? `${Math.floor(elapsed / 60)}m ${elapsed % 60}s` : `${elapsed}s` };
+    return missionTimer.stop();
   }
 
   // ==================== LATENCY PING ====================
@@ -360,37 +345,17 @@ function bootGame() {
   // but every frequency becomes dialable — the server accepts the force flag
   // so a demonstrator can jump into level 11 without the campaign grind.
   function populateLevelGrid(data) {
-    if (!el.levelSelectGrid) return;
     state.levelListData = data;
-    el.levelSelectGrid.innerHTML = '';
-    (data.levels || []).forEach((lvl) => {
-      const unlocked = state.openAllLevels || lvl.level_number <= data.unlockedLevels;
-      const stars = (data.levelStars && data.levelStars[lvl.level_number]) || 0;
-      const card = document.createElement('button');
-      card.className = `level-card elastic-btn ${unlocked ? 'unlocked' : 'locked'} ${lvl.level_number === state.currentLevelNumber ? 'current' : ''}`;
-      const label = lvl.level_type === 'quiz'
-        ? 'SPACE EXAM'
-        : lvl.level_type === 'shadow'
-          ? 'SHADOW'
-          : lvl.level_type === 'mirror'
-            ? 'MIRROR'
-            : lvl.level_type === 'ramp'
-              ? 'RAMP'
-              : String(lvl.surface_type || '').toUpperCase();
-      card.innerHTML = `
-        <span class="level-card-num">${lvl.level_number}</span>
-        <span class="level-card-surface">${unlocked ? label : 'LOCKED'}</span>
-        <span class="level-card-stars">${renderStarsMini(stars)}</span>
-        ${unlocked ? '' : '<span class="level-lock-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>'}
-      `;
-      if (unlocked) {
-        card.addEventListener('click', () => {
-          socket.emit('select_level', { level_number: lvl.level_number, force: state.openAllLevels });
-        });
-      } else {
-        card.addEventListener('click', () => showNotification(`Level ${lvl.level_number} is locked. Complete earlier missions first!`));
-      }
-      el.levelSelectGrid.appendChild(card);
+    MissionUI.renderLevelGrid(el.levelSelectGrid, (data.levels || []).map((lvl) => ({
+      number: lvl.level_number,
+      type: lvl.level_type,
+      surface: lvl.surface_type,
+      unlocked: state.openAllLevels || lvl.level_number <= data.unlockedLevels,
+      stars: (data.levelStars && data.levelStars[lvl.level_number]) || 0,
+      current: lvl.level_number === state.currentLevelNumber
+    })), {
+      onPick: (number) => socket.emit('select_level', { level_number: number, force: state.openAllLevels }),
+      onLocked: (number) => showNotification(`Level ${number} is locked. Complete earlier missions first!`)
     });
   }
 
@@ -681,7 +646,7 @@ function bootGame() {
       state.physicsEngine = window.createPhysicsEngine(authority);
       wireEngineAudio();
     }
-    setRestartButtonLabel(levelType !== 'physics');
+    setRestartButtonLabel(levelType === 'physics');
     if (state.role === 'guide') renderGuideHUD(level);
     else if (state.role === 'operator') {
       if (levelType === 'quiz') renderQuizHUD(level);
@@ -753,13 +718,7 @@ function bootGame() {
   // Neutral on purpose, exactly like the shadow readouts: no zone colouring,
   // no snap cue — the receiver pad lives on the Guide's screen only.
   function updateMirrorReadouts() {
-    const eng = state.mirrorEngine;
-    if (!eng) return;
-    if (el.opMirrorAngle) el.opMirrorAngle.textContent = `${Math.round(eng.angleDeg())}°`;
-    if (el.opBeamReach) {
-      const tip = eng.beamTip();
-      el.opBeamReach.textContent = tip.landed ? `${Math.round(eng.beamReach())} px` : 'OFF';
-    }
+    MissionUI.paintLabReadouts('mirror', state.mirrorEngine, el);
   }
 
   function renderMirrorHUD(level) {
@@ -770,7 +729,7 @@ function bootGame() {
     el.shadowStage.classList.add('hidden');
     el.rampStage.classList.add('hidden');
     el.mirrorStage.classList.remove('hidden');
-    setRestartButtonLabel(true);
+    setRestartButtonLabel(false);
     state.lastMirrorZone = null;
     updateMirrorReadouts();
   }
@@ -786,7 +745,7 @@ function bootGame() {
     el.shadowStage.classList.add('hidden');
     el.mirrorStage.classList.add('hidden');
     el.rampStage.classList.remove('hidden');
-    setRestartButtonLabel(true);
+    setRestartButtonLabel(false);
     state.lastRampZone = null;
     updateRampReadouts();
   }
@@ -810,22 +769,13 @@ function bootGame() {
   // Neutral on purpose: no zone colouring, no snap cue — the landing pad is
   // the Guide's knowledge, a solo-minded Operator cannot finish on their own.
   function updateRampReadouts() {
-    const eng = state.rampEngine;
-    if (!eng) return;
-    if (el.opRampAngle) el.opRampAngle.textContent = `${Math.round(eng.angleDeg())}°`;
-    if (el.opCartRun) {
-      const run = eng.cartRun();
-      el.opCartRun.textContent = run > 0 ? `${Math.round(run)} px` : 'STUCK';
-    }
+    MissionUI.paintLabReadouts('ramp', state.rampEngine, el);
   }
 
-  // The top strip's reset button restarts the mission for every stage; for
-  // shadow rounds "Reset Crate" would read nonsense, so swap the label.
-  function setRestartButtonLabel(isShadow) {
-    const span = el.btnRestartLevel ? el.btnRestartLevel.querySelector('span') : null;
-    if (!span) return;
-    if (!span.dataset.defaultLabel) span.dataset.defaultLabel = span.textContent;
-    span.textContent = isShadow ? 'Reset Mission' : span.dataset.defaultLabel;
+  // The top strip's reset button restarts the mission for every stage;
+  // "Reset Crate" only reads right on a force round.
+  function setRestartButtonLabel(isCrateRound) {
+    MissionUI.setRestartLabel(el.btnRestartLevel, isCrateRound);
   }
 
   // Live shadow HUD on the Operator's stage header (elevation + tip length).
@@ -834,10 +784,7 @@ function bootGame() {
   // knowledge, so a solo-minded Operator cannot finish a shadow mission that
   // never tells them where the flag stands.
   function updateShadowReadouts() {
-    const eng = state.shadowEngine;
-    if (!eng) return;
-    if (el.opSunAngle) el.opSunAngle.textContent = `${Math.round(eng.elevationDeg())}°`;
-    if (el.opShadowLength) el.opShadowLength.textContent = `${Math.round(eng.shadowLength())} px`;
+    MissionUI.paintLabReadouts('shadow', state.shadowEngine, el);
   }
 
   // Engine has already been built in level_start (both roles need one: the
@@ -850,7 +797,7 @@ function bootGame() {
     el.mirrorStage.classList.add('hidden');
     el.rampStage.classList.add('hidden');
     el.shadowStage.classList.remove('hidden');
-    setRestartButtonLabel(true);
+    setRestartButtonLabel(false);
     state.lastShadowZone = null;
     updateShadowReadouts();
   }
@@ -1325,13 +1272,7 @@ function bootGame() {
 
   // ==================== SLIDER & CANVAS SYNC ====================
   function setDynReadout(force) {
-    const whole = Math.round(force);
-    el.opSliderDisplay.textContent = `${force.toFixed(1)} N`;
-    el.opDynValue.textContent = `${force.toFixed(1)} N`;
-    if (state.lastDynWhole !== whole) {
-      state.lastDynWhole = whole;
-      pulseDynValue(el.opDynValue);
-    }
+    MissionUI.setDynReadout(el, state, force);
   }
 
   // Force-zone coloring: amber under-force / emerald in range / terracotta
@@ -1339,21 +1280,7 @@ function bootGame() {
   // (physics-eval.js), so "green" here is exactly what the server calls a
   // success — the dial can no longer look correct on a shot that misses.
   function applyForceZoneUI(force) {
-    const eng = state.physicsEngine;
-    if (!eng) return;
-    const target = eng.targetForce || eng.state.targetForce;
-    const zone = !(target > 0) ? '' : eng.zoneForForce(force);
-    [el.opDynValue, el.opSliderDisplay].forEach(node => {
-      if (!node) return;
-      // The stylesheet keys off the `dyn-` prefixed classes; adding the bare
-      // zone name left the dial uncoloured and let stale zones pile up.
-      node.classList.remove('dyn-under', 'dyn-target', 'dyn-over');
-      if (zone) node.classList.add(`dyn-${zone}`);
-    });
-    // Snap cue only when the crate would stop centred on the flag
-    if (target > 0 && Math.abs(eng.landingOffsetFor(force)) < 6) {
-      sfx.playTargetSnap();
-    }
+    MissionUI.applyForceZone(el, state.physicsEngine, force, sfx);
   }
 
   el.opForceRange.addEventListener('input', (e) => {
@@ -1704,7 +1631,7 @@ function bootGame() {
       state.physicsEngine = window.createPhysicsEngine(state.role === 'operator');
       wireEngineAudio();
     }
-    setRestartButtonLabel(swapLevelType !== 'physics');
+    setRestartButtonLabel(swapLevelType === 'physics');
 
     if (data.level) {
       state.levelData = data.level;

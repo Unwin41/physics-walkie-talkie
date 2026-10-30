@@ -175,6 +175,11 @@ class MirrorSimulation extends LabSimulation {
     this.setAngle(deg);
   }
 
+  // Right/Up tilt the strip one way, Left/Down the other.
+  nudge(dx, dy, big) {
+    this.setAngle(this.state.angle + (dx || -dy) * (big ? 5 : 0.5));
+  }
+
   startRemote(telemetry) {
     this.netAngle = telemetry.angle;
   }
@@ -256,7 +261,7 @@ class MirrorSimulation extends LabSimulation {
     ctx.strokeStyle = 'rgba(43, 53, 57, 0.45)';
     ctx.fillStyle = 'rgba(43, 53, 57, 0.55)';
     ctx.lineWidth = 1.5;
-    ctx.font = '6px "Press Start 2P", monospace';
+    ctx.font = this.font(6);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     for (let d = -420; d <= 420; d += 60) {
@@ -335,7 +340,7 @@ class MirrorSimulation extends LabSimulation {
     }
 
     ctx.save();
-    ctx.font = '700 11px "Press Start 2P", monospace';
+    ctx.font = this.font(11, 700, LAB_LABEL_SCALE_MAX);
     ctx.fillStyle = MIRROR_INKC;
     ctx.textAlign = 'center';
     ctx.fillText('RECEIVER', view.targetX, groundY - 34);
@@ -474,7 +479,7 @@ class MirrorSimulation extends LabSimulation {
     ctx.arc(p.x, p.y, 24, aOut, aN);
     ctx.stroke();
 
-    ctx.font = '7px "Press Start 2P", monospace';
+    ctx.font = this.font(7);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const mid = (from, to, r) => ({ x: p.x + Math.cos((from + to) / 2) * r, y: p.y + Math.sin((from + to) / 2) * r });
@@ -487,14 +492,14 @@ class MirrorSimulation extends LabSimulation {
 
     // Live reading of the law, tucked under the normal.
     const label = `i = r = ${incidence}°`;
-    ctx.font = '7px "Press Start 2P", monospace';
-    const w = ctx.measureText(label).width + 10;
+    const w = ctx.measureText(label).width + 10 * this.textScale;
+    const h = 14 * this.textScale;
     const lx = p.x + n.x * 58 - w / 2;
-    const ly = Math.min(MIRROR_GROUND_Y - 30, p.y + n.y * 58 + 4);
+    const ly = Math.min(MIRROR_GROUND_Y - 16 - h, p.y + n.y * 58 + 4);
     ctx.fillStyle = 'rgba(250, 248, 244, 0.9)';
-    ctx.fillRect(lx, ly, w, 14);
+    ctx.fillRect(lx, ly, w, h);
     ctx.fillStyle = MIRROR_INKC;
-    ctx.fillText(label, lx + w / 2, ly + 7.5);
+    ctx.fillText(label, lx + w / 2, ly + h / 2 + 0.5);
     ctx.restore();
   }
 
@@ -531,7 +536,7 @@ class MirrorSimulation extends LabSimulation {
       ctx.strokeRect(left, top, w, h);
     }
 
-    ctx.font = '6px "Press Start 2P", monospace';
+    ctx.font = this.font(6);
     ctx.fillStyle = 'rgba(43, 53, 57, 0.6)';
     ctx.textAlign = 'center';
     ctx.fillText('LASER', left + w / 2, top - 8);
@@ -567,7 +572,7 @@ class MirrorSimulation extends LabSimulation {
     // Grab knob on the free (east) end so the draggable end reads clearly.
     ctx.fillStyle = '#E06D53';
     ctx.beginPath();
-    ctx.arc(half + 2, -5, MIRROR_HANDLE_RADIUS - 7, 0, Math.PI * 2);
+    ctx.arc(half + 2, -5, (MIRROR_HANDLE_RADIUS - 7) * this.handleScale, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = MIRROR_INKC;
     ctx.lineWidth = 2;
@@ -588,24 +593,7 @@ class MirrorSimulation extends LabSimulation {
 
     // Angle chip (same tag style as the sun's elevation chip), parked west
     // of the stand so it never covers the normal or the reflected ray.
-    const chipText = `${Math.round(view.angle)}°`;
-    ctx.save();
-    ctx.font = '9px "Press Start 2P", monospace';
-    const chipW = ctx.measureText(chipText).width + 16;
-    const chipX = p.x - chipW - 34;
-    const chipY = p.y - 40;
-    ctx.fillStyle = '#FAF8F4';
-    ctx.strokeStyle = MIRROR_INKC;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect(chipX, chipY, chipW, 22, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = MIRROR_INKC;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(chipText, chipX + chipW / 2, chipY + 11);
-    ctx.restore();
+    this.drawChip(ctx, `${Math.round(view.angle)}°`, p.x - 34, p.y - 18 - 22 * this.textScale, 'right');
   }
 
   drawDragRing(ctx, view) {
@@ -697,6 +685,7 @@ MirrorSimulation.prototype.loadTextures();
 
 MirrorSimulation.CANVAS_W = MIRROR_CANVAS_W;
 MirrorSimulation.CANVAS_H = MIRROR_CANVAS_H;
+MirrorSimulation.KEY_HELP = 'Mirror stage. Arrow keys tilt the mirror, hold Shift for big steps.';
 MirrorSimulation.TELEMETRY_KEYS = MIRROR_TELEMETRY_KEYS;
 
 LabSimulation.install(MirrorSimulation, {
