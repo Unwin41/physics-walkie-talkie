@@ -1322,6 +1322,9 @@ window.addCanvas = function (parentId, canvasId, width, height) {
   if (!parent) return null;
   const old = document.getElementById(canvasId);
   if (old) old.remove();
+  // Each container shows one feed. The Guide's mini monitor is shared by every
+  // engine type under different ids, so drop any previous engine's canvas too.
+  parent.querySelectorAll(':scope > canvas').forEach((c) => c.remove());
   const canvas = document.createElement('canvas');
   canvas.id = canvasId;
   canvas.width = width;
