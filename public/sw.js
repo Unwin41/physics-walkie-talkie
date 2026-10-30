@@ -17,16 +17,16 @@
  */
 'use strict';
 
-// Bumped to v2: the CLIL research layer joined the shell (test.html + test.js).
-// Bumped to v3: playtest fixes across the shell, plus the planet sprites and
-// app icons, which a fully offline first run of the space exam used to miss.
-// Bumped to v4: the light lab's pixel-art props (lab_*.png) joined the shell.
+// CACHE_NAME is a content hash of this file and every CORE entry, written by
+// `npm run stamp-sw`; `npm test` fails while it is stale. Never edit it by
+// hand: any change to the shell must produce a new name, or installed copies
+// keep serving the old build.
 // The exam bank (exam-bank.json) is deliberately NOT precached: it lives at
 // the project root outside public/ precisely so it is not a static file, and
 // the sanitized copy the student sees always comes from /api/exam/bank (in
 // PASS_THROUGH below — the instrument must never be answered from a stale
 // offline snapshot).
-const CACHE_NAME = 'pwt-v4';
+const CACHE_NAME = 'pwt-d807ae5c5d7f';
 const PASS_THROUGH = [/^\/socket\.io(?:\/|$)/, /^\/api\//];
 
 const CORE = [
@@ -36,6 +36,7 @@ const CORE = [
   'test.html',
   'manifest.webmanifest',
   'config.js',
+  'mission-ui.js',
   'app.js',
   'solo.js',
   'teacher.js',
@@ -47,6 +48,7 @@ const CORE = [
   'icons.js',
   'physics.js',
   'physics-eval.js',
+  'lab-engine.js',
   'shadow.js',
   'shadow-eval.js',
   'mirror.js',
@@ -116,7 +118,7 @@ self.addEventListener('fetch', (event) => {
 
   // Cache-first: for an offline classroom the copy on disk IS the truth. There
   // is deliberately no background revalidation — a new game build ships by
-  // bumping CACHE_NAME above (this is a bundled classroom asset, not hot-push
+  // re-stamping CACHE_NAME above (this is a bundled classroom asset, not hot-push
   // web content). The miss path also runtime-caches anything the shell grew.
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);

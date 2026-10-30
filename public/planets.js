@@ -57,6 +57,40 @@
     btn.appendChild(name);
   }
 
+  /**
+   * One-line scanner file per planet, shown in the verdict modal after every
+   * pick. A wrong pick only describes the planet that was chosen, so it never
+   * names the right answer — it hands the pair figures to compare instead.
+   */
+  const PLANET_FACTS = {
+    Mercury: 'Mercury is the 1st planet from the Sun, 4,879 km wide (about 2/5 of Earth), with no moons.',
+    Venus: 'Venus is the 2nd planet from the Sun, 12,104 km wide (almost Earth-sized), with no moons; its thick clouds trap heat at about 464 °C.',
+    Earth: 'Earth is the 3rd planet from the Sun, 12,742 km wide, with 1 moon.',
+    Mars: 'Mars is the 4th planet from the Sun, 6,779 km wide (about half of Earth), with 2 small moons.',
+    Jupiter: 'Jupiter is the 5th planet from the Sun, 139,820 km wide (about 11 Earths), with more than 90 moons.',
+    Saturn: 'Saturn is the 6th planet from the Sun, 116,460 km wide (about 9 Earths), with bright rings and more than 270 moons.',
+    Uranus: 'Uranus is the 7th planet from the Sun, 50,724 km wide (about 4 Earths), with more than 25 moons; it spins on its side.',
+    Neptune: 'Neptune is the 8th planet from the Sun, 49,244 km wide (about 4 Earths), with 16 moons.',
+    Pluto: 'Pluto is a dwarf planet beyond Neptune, 2,377 km wide (smaller than our Moon), with 5 moons.'
+  };
+
+  /** Scanner file line for a planet, or '' for names not in the table. */
+  function planetFact(planetName) {
+    return PLANET_FACTS[planetName] || '';
+  }
+
+  /** Fisher–Yates copy: each attempt shows the candidates in a new order. */
+  function shuffled(list) {
+    const out = list.slice();
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+
   window.PW_PLANET_ART = PLANET_ART;
   window.PW_applyPlanetOption = applyPlanetOption;
+  window.PW_planetFact = planetFact;
+  window.PW_shuffled = shuffled;
 })();

@@ -1,0 +1,286 @@
+/**
+ * End-to-end checks of the co-op server: HTTP APIs, the room protocol, the
+ * information gap between the seats, server-judged verdicts and persistence.
+ * Each test boots its own server on a free port with a throwaway data dir.
+ */
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { io: connect } = require('socket.io-client');
+
+const { createServer } = require('../server/index');
+const LEVELS = require('../public/levels.json');
+const MirrorEval = require('../public/mirror-eval.js');
+
+async function boot(options = {}) {
+  const dataDir = options.dataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'pwt-test-'));
+  const instance = createServer(Object.assign({ dataDir }, options));
+  const port = await instance.listen(0);
+  const url = `http://localhost:${port}`;
+  const clients = [];
+  return {
+    instance,
+    url,
+    dataDir,
+    client() {
+      const socket = connect(url, { transports: ['websocket'], forceNew: true });
+      clients.push(socket);
+      return socket;
+    },
+    async stop() {
+      clients.forEach((socket) => socket.disconnect());
+      await instance.close();
+    }
+  };
+}
+
+function once(socket, event) {
+  return new Promise((resolve) => socket.once(event, resolve));
+}
+
+/** Guide creates, Operator joins; resolves with both sockets and the room code. */
+async function pair(ctx) {
+  const guide = ctx.client();
+  const created = once(guide, 'room_created');
+  guide.emit('create_room', { name: 'Echo' });
+  const { roomId } = await created;
+
+  const operator = ctx.client();
+  const guideStart = once(guide, 'level_start');
+  const opStart = once(operator, 'level_start');
+  operator.emit('join_room', { roomId, name: 'Bravo' });
+  const [guideLevel, opLevel] = await Promise.all([guideStart, opStart]);
+  return { guide, operator, roomId, guideLevel, opLevel };
+}
+
+async function selectLevel(p, number) {
+  const both = Promise.all([once(p.guide, 'level_start'), once(p.operator, 'level_start')]);
+  p.guide.emit('select_level', { level_number: number, force: true });
+  const [guideLevel, opLevel] = await both;
+  return { guideLevel, opLevel };
+}
+
+test('health and exam bank keep the answer key on the server', async () => {
+  const ctx = await boot();
+  try {
+    const health = await (await fetch(`${ctx.url}/health`)).json();
+    assert.equal(health.status, 'ok');
+    assert.equal(health.levels, 25);
+
+    const bank = await (await fetch(`${ctx.url}/api/exam/bank`)).json();
+    assert.ok(bank.questions.length > 0);
+    bank.questions.forEach((q) => {
+      assert.equal(q.correct_index, undefined);
+      assert.equal(q.explanation, undefined);
+    });
+
+    // exam-bank.json is not a static file.
+    assert.equal((await fetch(`${ctx.url}/exam-bank.json`)).status, 404);
+  } finally {
+    await ctx.stop();
+  }
+});
+
+test('exam submit scores, dedupes retakes and is saved to disk', async () => {
+  const ctx = await boot();
+  try {
+    const bank = await (await fetch(`${ctx.url}/api/exam/bank`)).json();
+    const answers = bank.questions.map((q) => ({ id: q.id, picked: 0 }));
+    const post = (body) => fetch(`${ctx.url}/api/exam/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+
+    assert.equal((await post({ phase: 'pre', answers })).status, 400); // no name
+
+    const first = await (await post({ phase: 'pre', name: 'Ada', roomCode: 'abcd', answers })).json();
+    assert.equal(first.retake, false);
+    assert.equal(first.total, bank.questions.length);
+    assert.equal(first.review.length, bank.questions.length);
+
+    const again = await (await post({ phase: 'pre', name: 'ada ', roomCode: 'ABCD', answers })).json();
+    assert.equal(again.retake, true);
+
+    const saved = JSON.parse(fs.readFileSync(path.join(ctx.dataDir, 'exams.json'), 'utf8'));
+    assert.equal(Object.keys(saved.attempts).length, 1);
+
+    const feed = await (await fetch(`${ctx.url}/api/teacher/rooms`)).json();
+    assert.equal(feed.exams.length, 1);
+    assert.equal(feed.examQuestionIds.length, bank.questions.length);
+  } finally {
+    await ctx.stop();
+  }
+});
+
+test('teacher key guards the feed when set', async () => {
+  const ctx = await boot({ teacherKey: 's3cret' });
+  try {
+    assert.equal((await fetch(`${ctx.url}/api/teacher/rooms`)).status, 401);
+    const ok = await fetch(`${ctx.url}/api/teacher/rooms?key=s3cret`);
+    assert.equal(ok.status, 200);
+    assert.equal((await ok.json()).teacherKeyRequired, true);
+  } finally {
+    await ctx.stop();
+  }
+});
+
+test('each seat only gets its half of the mission', async () => {
+  const ctx = await boot();
+  try {
+    const p = await pair(ctx);
+    // Physics: the Operator holds the force, the Guide the English brief.
+    assert.equal(p.guideLevel.target_force, undefined);
+    assert.ok(p.guideLevel.guide_data);
+    assert.equal(typeof p.opLevel.target_force, 'number');
+    assert.equal(p.opLevel.guide_data, undefined);
+
+    // Blind stages: pad figures are Guide-only.
+    for (const number of [11, 16, 21]) {
+      const { guideLevel, opLevel } = await selectLevel(p, number);
+      assert.equal(typeof guideLevel.distance, 'number', `mission ${number}`);
+      assert.equal(opLevel.distance, undefined, `mission ${number}`);
+      assert.equal(opLevel.target_width, undefined, `mission ${number}`);
+    }
+
+    // Quiz: the answer never leaves the server before a correct pick.
+    const { opLevel } = await selectLevel(p, 6);
+    assert.equal(opLevel.quiz_options.length, 4);
+    assert.equal(JSON.stringify(opLevel).includes('correct'), false);
+  } finally {
+    await ctx.stop();
+  }
+});
+
+test('server judges a crate push and unlocks the next mission', async () => {
+  const ctx = await boot();
+  try {
+    const p = await pair(ctx);
+    const op = LEVELS[0].operator_data;
+
+    // A miss counts and does not unlock.
+    let result = once(p.guide, 'evaluation_result');
+    p.operator.emit('submit_force', { force: 0.5 });
+    assert.equal((await result).outcome, 'too_low');
+
+    // Only the Operator may push.
+    p.guide.emit('submit_force', { force: op.target_force });
+    // The exact target force lands.
+    result = once(p.guide, 'evaluation_result');
+    p.operator.emit('submit_force', { force: op.target_force });
+    const win = await result;
+    assert.equal(win.outcome, 'success');
+    assert.ok(win.stars >= 1 && win.stars <= 3);
+
+    const list = once(p.guide, 'level_list_data');
+    p.guide.emit('level_list');
+    assert.equal((await list).unlockedLevels, 2);
+
+    const next = once(p.operator, 'level_start');
+    p.guide.emit('next_level');
+    assert.equal((await next).level_number, 2);
+  } finally {
+    await ctx.stop();
+  }
+});
+
+test('next_level is refused until the mission is solved', async () => {
+  const ctx = await boot();
+  try {
+    const p = await pair(ctx);
+    const refused = once(p.guide, 'select_level_error');
+    p.guide.emit('next_level');
+    assert.match((await refused).message, /Complete this mission/);
+  } finally {
+    await ctx.stop();
+  }
+});
+
+test('quiz answer is judged by the operator seat only', async () => {
+  const ctx = await boot();
+  try {
+    const p = await pair(ctx);
+    await selectLevel(p, 6);
+    const quiz = LEVELS[5].quiz_data;
+    const wrongPick = quiz.options.find((o) => o !== quiz.correct_option);
+
+    let result = once(p.guide, 'evaluation_result');
+    p.operator.emit('submit_answer', { answer: wrongPick });
+    const miss = await result;
+    assert.equal(miss.outcome, 'wrong');
+    assert.equal(miss.correctAnswer, undefined);
+
+    result = once(p.guide, 'evaluation_result');
+    p.operator.emit('submit_answer', { answer: quiz.correct_option });
+    const hit = await result;
+    assert.equal(hit.outcome, 'success');
+    assert.equal(hit.correctAnswer, quiz.correct_option);
+  } finally {
+    await ctx.stop();
+  }
+});
+
+test('the Guide locks a mirror verdict without pad figures on the wire', async () => {
+  const ctx = await boot();
+  try {
+    const p = await pair(ctx);
+    await selectLevel(p, 16);
+    const md = LEVELS[15].mirror_data;
+    let winning = null;
+    for (let a = -MirrorEval.ANGLE_LIMIT; a <= MirrorEval.ANGLE_LIMIT; a += 0.1) {
+      if (MirrorEval.outcomeFor(a, md.pivot_x, md.pivot_y, md.pivot_x + md.distance, md.target_width) === 'success') {
+        winning = a;
+        break;
+      }
+    }
+    assert.notEqual(winning, null);
+
+    const result = once(p.operator, 'evaluation_result');
+    p.guide.emit('submit_mirror', { angle: winning });
+    const verdict = await result;
+    assert.equal(verdict.outcome, 'success');
+    assert.equal(verdict.mode, 'mirror');
+    assert.equal(verdict.distance, undefined);
+    assert.equal(verdict.target_width, undefined);
+  } finally {
+    await ctx.stop();
+  }
+});
+
+test('a campaign survives a server restart and seats return by call sign', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pwt-test-'));
+  let ctx = await boot({ dataDir });
+  let roomId;
+  try {
+    const p = await pair(ctx);
+    roomId = p.roomId;
+    await selectLevel(p, 12);
+  } finally {
+    await ctx.stop();
+  }
+
+  const saved = JSON.parse(fs.readFileSync(path.join(dataDir, 'rooms.json'), 'utf8'));
+  assert.equal(saved.rooms[roomId].levelIndex, 11);
+
+  ctx = await boot({ dataDir });
+  try {
+    // A stranger cannot take a reserved seat.
+    const stranger = ctx.client();
+    const refused = once(stranger, 'join_error');
+    stranger.emit('join_room', { roomId, name: 'Nobody' });
+    assert.match((await refused).message, /original call signs/);
+
+    const operator = ctx.client();
+    const joined = once(operator, 'room_joined');
+    const start = once(operator, 'level_start');
+    operator.emit('join_room', { roomId, name: 'bravo' });
+    assert.equal((await joined).role, 'operator');
+    assert.equal((await start).level_number, 12);
+  } finally {
+    await ctx.stop();
+  }
+});

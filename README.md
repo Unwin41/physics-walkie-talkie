@@ -7,7 +7,10 @@
 - Kasa hedef bayrağın üzerinde durursa görev tamamlanır. Skor, süre ve hata sayısına göre 1–3 yıldız verilir.
 - **6–10. görevler uzay sınavıdır:** kasa yerine çoktan seçmeli gezegen soruları gelir
   ("en büyük gezegen hangisi?", "en sıcak gezegen?" gibi). Guide soruyu İngilizce okur,
-  Operator dört gezegenden birini seçer; doğru cevap yıldız kazandırır.
+  Operator dört gezegenden birini seçer; doğru cevap yıldız kazandırır. Seçenekler her
+  denemede karışık sırayla gelir (tekrar denemede konum ezberlenemez, gezegen telsizden
+  adıyla söylenmeli); yanlış cevapta seçilen gezegenin "scanner file" bilgi kartı
+  (Güneş'ten sırası, çapı, uydu sayısı) gösterilir, doğru gezegenin adı verilmez.
 - **11–15. görevler gölge laboratuvarıdır (kooperatif 2 kimlikli Oyun):** Operator gökyüzünde
   Güneş'i sürükler ama **hedef bayrağı göremez** — bayrak, target pad'i ve başarı rengi yalnızca
   Guide'ın CRT ekranındadır. Guide telsiz brifinginden bayrağın mesafesini/doğrultusunu okur
@@ -25,7 +28,8 @@
   kullandığı için ekrandaki ışık ile karar her zaman aynıdır. Solo modda pad görünür ve
   kilitleme yereldir.
 - **21–25. görevler eğimli rampa laboratuvarıdır:** Kartı rampasının tepesinde durur;
-  Operator kartın sallantı kolu bitisini sürükleyerek rampayı **kör** eğim yapar (iniş
+  Operator tahtanın tepesindeki kolu sürükleyerek rampayı ayağı etrafında bir kaldıraç
+  gibi **kör** eğim yapar (rampa her zaman gerçek açısıyla çizilir; iniş
   pad'i Operator'ın tuvalinde yoktur). Okul enerji modeli: tepe serbest bırakılan kartın
   düzlem üzeri stopping mesafesi
   `runOut(θ) = (H / μ_zemin) · (1 − μ_rampa / tanθ)`.
@@ -125,8 +129,8 @@ karşılaştırılır ve madde analizi ile desteklenir. Sonuç, panelin istatist
 
 - **Kampanya kalıcılığı:** her oda, ilerlemesi (görev indeksi, açılan görevler,
   yıldızlar, etkinlik defteri) ve koltuk çağrı adlarıyla
-  `data/rooms.json`'a yazılır (1,5 sn aralıklı debounce + kapanışta flush,
-  24 saat TTL, atomik tmp+rename). Sunucu çöksüp yeniden başladığında
+  `data/rooms.json`'a yazılır (1,5 sn aralıklı debounce, asenkron yazma +
+  kapanışta senkron flush, 24 saat TTL, atomik tmp+rename). Sunucu çöksüp yeniden başladığında
   öğrenciler aynı 4 karakterlik frekansı girip kaldıkları görevden devam eder;
   kendi çağrı adlarını yazanlar koltuklarına (rolüne) geri oturur.
 - **Yıldız otoritesi sunucudadır:** her "başarılı" kararı sunucu tarafından
@@ -148,6 +152,20 @@ npm install        # node_modules klasörü zaten geldiyse gerekmez
 npm start
 ```
 
+Ortam değişkenleri: `PORT` (varsayılan 3000), `TEACHER_KEY` (öğretmen paneli şifresi,
+isteğe bağlı), `DATA_DIR` (varsayılan `./data`).
+
+### Testler ve sürüm hazırlığı
+
+```bash
+npm test           # 25 görevin çözülebilirlik taraması + sunucu uçtan uca testleri
+npm run stamp-sw   # public/ değiştiyse: sw.js önbellek adını içerikten yeniden üretir
+```
+
+`npm test`, `sw.js`'deki `CACHE_NAME` güncel değilse başarısız olur: çevrimdışı kurulumlar
+yeni sürümü ancak bu ad değişince alır, bu yüzden `public/` altındaki her değişiklikten
+sonra `npm run stamp-sw` çalıştırın.
+
 Ardından tarayıcıda **http://localhost:3000** adresini aç.
 
 - `index.html` → iki kişilik (co-op) mod, Socket.IO sunucusu üzerinden çalışır.
@@ -168,8 +186,16 @@ veya `public/config.js` içindeki `window.PHYSICS_WALKIE_SERVER` değeri kullan�
 
 ```
 project/
-├── server.js              # Express + Socket.IO co-op sunucusu (oda, rol, hakemlik,
-│                          #   yıldız otoritesi, kalıcılık, öğretmen + sınav API)
+├── server.js              # giriş noktası (npm start): server/ modüllerini başlatır
+├── server/
+│   ├── index.js           # Express 5 + Socket.IO kurulumu, createServer()
+│   ├── rooms.js           # oda/rol protokolü, hakemlik, yıldız otoritesi
+│   ├── levels.js          # levels.json + role göre süzülmüş görev paketleri
+│   ├── teacher.js         # /api/teacher/rooms (salt okunur öğretmen akışı)
+│   ├── exam.js            # /api/exam/* (ön/son test, sunucuda puanlama)
+│   └── store.js           # data/rooms.json + data/exams.json (asenkron, atomik)
+├── test/                  # node:test testleri (npm test)
+├── scripts/stamp-sw.js    # sw.js önbellek adını içerikten üretir
 ├── package.json
 ├── exam-bank.json         # 20 soruluk ön/son test havuzu + CEVAP ANAHTARI
 │                          #   (bilerek public/ dışında: statik indirilemez)
@@ -186,6 +212,11 @@ project/
     ├── sw.js              # servis çalışanı (taşınabilir kurulum tam çevrimdışı)
     ├── physics.js         # kasa fiziği, canvas, telemetri
     ├── physics-eval.js    # iniş hesabı (tarayıcı ve sunucu aynı modülü kullanır)
+    ├── lab-engine.js      # gölge/ayna/rampa motorlarının ortak çekirdeği (canvas,
+    │                      #   sürükleme, telemetri, Guide canlı feed döngüsü)
+    ├── mission-ui.js      # co-op ve solo'nun ortak görev ekranları (ilerleme,
+    │                      #   yıldızlar, sonuç penceresi)
+    ├── planets.js         # gezegen sprite'ları + bilgi kartları
     ├── shadow.js          # gölge görevleri (11-15): Güneş sürükleme motoru
     ├── shadow-eval.js     # gölge kararı (tarayıcı ve sunucu aynı modülü kullanır)
     ├── mirror.js          # ışık & ayna görevleri (16-20): ayna eğim motoru

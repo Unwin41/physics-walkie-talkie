@@ -124,6 +124,8 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const sfx = new window.SoundFX(() => state.audioEnabled);
+  const MissionUI = window.MissionUI; // shared mission screens (mission-ui.js)
+  const { calculateStars, renderStars, renderStarsMini, pulseDynValue } = MissionUI;
 
   // ==================== PROGRESS PERSISTENCE ====================
   // Some embeds (third-party iframes) refuse storage access, so this must never
@@ -169,25 +171,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ==================== SHARED HUD HELPERS ====================
   function renderProgressTracker(current, total) {
-    if (!el.stepsContainer) return;
-    el.stepsContainer.innerHTML = '';
-    for (let i = 1; i <= total; i++) {
-      const step = document.createElement('div');
-      step.className = 'step-node';
-      if (i < current) {
-        step.classList.add('completed');
-        step.innerHTML = '<iconify-icon icon="pixelarticons:check" style="width: 13px; height: 13px;"></iconify-icon>';
-      } else {
-        step.classList.add('active');
-        step.textContent = i;
-      }
-      el.stepsContainer.appendChild(step);
-      if (i < total) {
-        const connector = document.createElement('div');
-        connector.className = `step-connector ${i < current ? 'completed' : ''}`;
-        el.stepsContainer.appendChild(connector);
-      }
-    }
+    MissionUI.renderProgressTracker(el.stepsContainer, current, total);
   }
 
   function startMissionTimer() {
@@ -207,35 +191,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
     const elapsed = Math.floor((Date.now() - state.startTime) / 1000);
     return { seconds: elapsed, formatted: elapsed >= 60 ? `${Math.floor(elapsed / 60)}m ${elapsed % 60}s` : `${elapsed}s` };
-  }
-
-  function calculateStars(elapsedSeconds, errors) {
-    if (errors === 0 && elapsedSeconds < 20) return 3;
-    if (errors <= 1 || elapsedSeconds < 40) return 2;
-    return 1;
-  }
-
-  function renderStars(count) {
-    const filledStar = `<svg width="22" height="22" viewBox="0 0 24 24" fill="#E8B949" stroke="#2B3539" stroke-width="1.5"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>`;
-    const emptyStar = `<svg width="22" height="22" viewBox="0 0 24 24" fill="#D9D0C8" stroke="#2B3539" stroke-width="1.5"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>`;
-    let html = '<div class="star-row">';
-    for (let i = 1; i <= 3; i++) html += (i <= count ? filledStar : emptyStar);
-    return html + '</div>';
-  }
-
-  function renderStarsMini(count) {
-    let html = '';
-    for (let i = 1; i <= 3; i++) {
-      html += `<svg width="11" height="11" viewBox="0 0 24 24" fill="${i <= count ? '#E8B949' : 'none'}" stroke="#2B3539" stroke-width="2"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>`;
-    }
-    return html;
-  }
-
-  function pulseDynValue(node) {
-    if (!node) return;
-    node.classList.remove('tick');
-    void node.offsetWidth; // restart the CSS animation
-    node.classList.add('tick');
   }
 
   function setDynReadout(force) {
@@ -373,7 +328,7 @@ document.addEventListener('DOMContentLoaded', () => {
     el.levelTag.classList.remove('hidden');
     el.surfaceTag.classList.remove('hidden');
     el.btnOpenNotebook.classList.remove('hidden');
-    setRestartButtonLabel(isShadow || isMirror || isRamp);
+    setRestartButtonLabel(isQuiz || isShadow || isMirror || isRamp);
 
     // Levels with their own stage swap the physics deck out for their own:
     // 6-10 are planet quizzes (answer deck), 11-15 sun & shadow rounds,
@@ -502,7 +457,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (el.quizCount) el.quizCount.textContent = String(options.length);
 
     el.quizOptions.innerHTML = '';
-    options.forEach((option) => {
+    // A fresh order every attempt: a retry cannot be won by position, the
+    // planet has to be picked by its name.
+    const order = typeof window.PW_shuffled === 'function' ? window.PW_shuffled(options) : options;
+    order.forEach((option) => {
       const btn = document.createElement('button');
       btn.className = 'quiz-option-btn elastic-btn';
       btn.type = 'button';
@@ -791,205 +749,31 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // ==================== VERDICT MODAL ====================
-  const svgSuccessTarget = `
-    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="var(--color-sage)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="10"></circle>
-      <circle cx="12" cy="12" r="6"></circle>
-      <circle cx="12" cy="12" r="2" fill="var(--color-sage)"></circle>
-    </svg>`;
-
-  const svgTooHighCrash = `
-    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="var(--color-terracotta)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-      <line x1="12" y1="9" x2="12" y2="13"></line>
-      <line x1="12" y1="17" x2="12.01" y2="17"></line>
-    </svg>`;
-
-  const svgTooLowStall = `
-    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="var(--color-charcoal)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="10"></circle>
-      <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
-    </svg>`;
-
-  // Shadow verdict banner data: stamp text, heading and report icon per
-  // shadow-eval outcome (success never reaches here). The "did not reach"
-  // icon is the blocked circle, "overshot" gets the crash triangle.
-  function shadowVerdictKind(outcome) {
-    if (outcome === 'too_long') {
-      return { stamp: 'LONG SHADOW', title: 'Shadow Too Long!', svg: svgTooHighCrash };
-    }
-    if (outcome === 'wrong_side') {
-      return { stamp: 'WRONG SIDE', title: 'Wrong Direction!', svg: svgTooLowStall };
-    }
-    return { stamp: 'SHORT SHADOW', title: 'Shadow Too Short!', svg: svgTooLowStall };
-  }
-
-  // Mirror verdict banner data — same icon language, optics wording. The
-  // wrong_side outcome covers both "flew past vertical" (no landing) and
-  // "bounced back west" (landed behind the mirror).
-  function mirrorVerdictKind(outcome) {
-    if (outcome === 'too_long') {
-      return { stamp: 'LONG REACH', title: 'Light Too Far!', svg: svgTooHighCrash };
-    }
-    if (outcome === 'wrong_side') {
-      return { stamp: 'OFF COURSE', title: 'The Light Never Landed!', svg: svgTooLowStall };
-    }
-    return { stamp: 'SHORT REACH', title: 'Light Too Short!', svg: svgTooLowStall };
-  }
-
-  // Ramp verdict banner data — the mirror set plus the too_shallow case
-  // where static friction won and the cart never left the board.
-  function rampVerdictKind(outcome) {
-    if (outcome === 'too_long') {
-      return { stamp: 'OVERSHOT', title: 'Cart Too Far!', svg: svgTooHighCrash };
-    }
-    if (outcome === 'too_shallow') {
-      return { stamp: 'TOO SHALLOW', title: 'The Cart Never Started!', svg: svgTooLowStall };
-    }
-    return { stamp: 'SHORT COAST', title: 'Cart Too Short!', svg: svgTooLowStall };
-  }
-
-  // Non-success light reports open with the numbers of the attempt, then the
-  // radio feedback — the modal is where the measurement becomes readable.
-  function buildShadowFeedback(evaluation) {
-    if (evaluation.mode !== 'shadow') return evaluation.feedbackText;
-    const stats = `Sun at ${evaluation.sunElevation}°, shadow ${evaluation.shadowLength} px.`;
-    return `${stats} ${evaluation.feedbackText || ''}`.trim();
-  }
-
-  function buildMirrorFeedback(evaluation) {
-    if (evaluation.mode !== 'mirror') return evaluation.feedbackText;
-    const stats = `Mirror at ${evaluation.playerAngle}°, beam ${evaluation.beamLength} px.`;
-    return `${stats} ${evaluation.feedbackText || ''}`.trim();
-  }
-
-  // Ramp twin: the coast run is the cart's own measurable figure.
-  function buildRampFeedback(evaluation) {
-    if (evaluation.mode !== 'ramp') return evaluation.feedbackText;
-    const stats = `Board at ${evaluation.playerAngle}°, coast ${evaluation.runLength} px.`;
-    return `${stats} ${evaluation.feedbackText || ''}`.trim();
-  }
-
+  // Shared screens live in mission-ui.js. Solo sees the whole lab, so every
+  // report carries the measured figures and the target force.
   function showEvaluationModal(evaluation) {
-    const isQuiz = evaluation.mode === 'quiz';
-    const isShadow = evaluation.mode === 'shadow';
-    const isMirror = evaluation.mode === 'mirror';
-    const isRamp = evaluation.mode === 'ramp';
-    const isLight = isShadow || isMirror || isRamp;
     const timerResult = stopMissionTimer();
-    el.statTimeTaken.textContent = timerResult.formatted;
-    if (isQuiz || isLight) {
-      // No force figures in these rounds: the feedback text is the report.
-      el.modalStatsBox.classList.add('hidden');
-      el.modalMessage.textContent = evaluation.outcome === 'success'
-        ? [evaluation.feedbackText, evaluation.explanation].filter(Boolean).join(' ')
-        : isMirror ? buildMirrorFeedback(evaluation)
-          : isRamp ? buildRampFeedback(evaluation)
-            : buildShadowFeedback(evaluation);
-    } else {
-      el.modalStatsBox.classList.remove('hidden');
-      el.statAppliedForce.textContent = `${evaluation.appliedForce.toFixed(1)} N`;
-      // The window that truly lands — the legacy ±tolerance is looser on ice.
-      const range = evaluation.successRange;
-      el.statTargetForce.textContent = range
-        ? `${evaluation.targetForce} N (${range.min.toFixed(1)}–${range.max.toFixed(1)} N)`
-        : `${evaluation.targetForce} N (±${evaluation.tolerance} N)`;
-      el.modalMessage.textContent = evaluation.feedbackText;
-    }
+    MissionUI.paintVerdictReport(el, evaluation, {
+      formattedTime: timerResult.formatted,
+      showFigures: true
+    });
 
     const levelNumber = state.index + 1;
-
+    let stars = 0;
     if (evaluation.outcome === 'success') {
-      sfx.playSuccessChime();
       state.cannon.burst(85);
-
-      const stars = calculateStars(timerResult.seconds, state.errors);
+      stars = calculateStars(timerResult.seconds, state.errors);
       state.stars[levelNumber] = Math.max(state.stars[levelNumber] || 0, stars);
       if (levelNumber < state.levels.length) {
         state.unlocked = Math.max(state.unlocked, levelNumber + 1);
       }
       saveProgress();
-
-      el.modalContentCard.className = 'modal-card notebook-sheet success-theme';
-      el.modalStampBadge.textContent = 'LEVEL COMPLETED';
-      el.modalTitle.textContent = 'LEVEL COMPLETED!';
-      el.modalIcon.innerHTML = svgSuccessTarget;
-      el.modalStarsBox.innerHTML = renderStars(stars);
-      el.modalStarsBox.classList.remove('hidden');
-      el.btnModalRetry.classList.add('hidden');
-      el.btnModalNext.classList.remove('hidden');
-
-      if (levelNumber < state.levels.length) {
-        el.btnModalNext.querySelector('span').textContent = 'Next Level (Sonraki Seviye)';
-      } else {
-        el.btnModalNext.querySelector('span').textContent = 'Finish Campaign';
-      }
-    } else if (isQuiz) {
-      sfx.playErrorThud();
-      el.modalStarsBox.classList.add('hidden');
-      el.modalContentCard.className = 'modal-card notebook-sheet';
-      el.modalStampBadge.textContent = 'WRONG PLANET';
-      el.modalTitle.textContent = 'Wrong Answer!';
-      el.modalIcon.innerHTML = svgTooHighCrash;
-      el.btnModalRetry.classList.remove('hidden');
-      el.btnModalNext.classList.add('hidden');
-    } else if (isShadow) {
-      // Shadow verdicts reuse the force report icons (blocked circle = did not
-      // reach, crash = overshot) — the stamp + title carry the shadow wording.
-      const kind = shadowVerdictKind(evaluation.outcome);
-      sfx.playErrorThud();
-      el.modalStarsBox.classList.add('hidden');
-      el.modalContentCard.className = 'modal-card notebook-sheet';
-      el.modalStampBadge.textContent = kind.stamp;
-      el.modalTitle.textContent = kind.title;
-      el.modalIcon.innerHTML = kind.svg;
-      el.btnModalRetry.classList.remove('hidden');
-      el.btnModalNext.classList.add('hidden');
-    } else if (isMirror) {
-      // Mirror verdicts: same icons, optics wording ("short/long reach",
-      // "off course" for beams that never touched the ground).
-      const kind = mirrorVerdictKind(evaluation.outcome);
-      sfx.playErrorThud();
-      el.modalStarsBox.classList.add('hidden');
-      el.modalContentCard.className = 'modal-card notebook-sheet';
-      el.modalStampBadge.textContent = kind.stamp;
-      el.modalTitle.textContent = kind.title;
-      el.modalIcon.innerHTML = kind.svg;
-      el.btnModalRetry.classList.remove('hidden');
-      el.btnModalNext.classList.add('hidden');
-    } else if (isRamp) {
-      // Ramp verdicts: same icons, ramp wording; too_shallow = static
-      // friction won, the cart never left the board.
-      const kind = rampVerdictKind(evaluation.outcome);
-      sfx.playErrorThud();
-      el.modalStarsBox.classList.add('hidden');
-      el.modalContentCard.className = 'modal-card notebook-sheet';
-      el.modalStampBadge.textContent = kind.stamp;
-      el.modalTitle.textContent = kind.title;
-      el.modalIcon.innerHTML = kind.svg;
-      el.btnModalRetry.classList.remove('hidden');
-      el.btnModalNext.classList.add('hidden');
-    } else if (evaluation.outcome === 'too_high') {
-      sfx.playErrorThud();
-      el.modalStarsBox.classList.add('hidden');
-      el.modalContentCard.className = 'modal-card notebook-sheet';
-      el.modalStampBadge.textContent = 'OVERSHOOT ERROR';
-      el.modalTitle.textContent = 'Too Much Force!';
-      el.modalIcon.innerHTML = svgTooHighCrash;
-      el.btnModalRetry.classList.remove('hidden');
-      el.btnModalNext.classList.add('hidden');
-    } else {
-      sfx.playErrorThud();
-      el.modalStarsBox.classList.add('hidden');
-      el.modalContentCard.className = 'modal-card notebook-sheet';
-      el.modalStampBadge.textContent = 'STALLED / FRICTION';
-      el.modalTitle.textContent = 'Insufficient Force!';
-      el.modalIcon.innerHTML = svgTooLowStall;
-      el.btnModalRetry.classList.remove('hidden');
-      el.btnModalNext.classList.add('hidden');
+      el.btnModalNext.querySelector('span').textContent = levelNumber < state.levels.length
+        ? 'Next Level (Sonraki Seviye)'
+        : 'Finish Campaign';
     }
 
-    el.feedbackModal.classList.remove('hidden');
+    MissionUI.paintVerdictBanner(el, evaluation, { stars, sfx });
   }
 
   el.btnModalRetry.addEventListener('click', () => {

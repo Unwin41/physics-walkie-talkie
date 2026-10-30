@@ -32,11 +32,6 @@ const SHADOW_GROUND_BODY = '#E2C496';
 
 const SHADOW_TELEMETRY_KEYS = ['sunX', 'sunY', 'elevation', 'tipX', 'targetX', 'isDragging'];
 
-function shadowTelemetryEquals(a, b) {
-  for (const k of SHADOW_TELEMETRY_KEYS) if (a[k] !== b[k]) return false;
-  return true;
-}
-
 // Colour lerp helper for the day-cycle sky (hex '#RRGGBB' pairs only).
 function shadowMixColor(hexA, hexB, t) {
   const pa = [
@@ -49,29 +44,14 @@ function shadowMixColor(hexA, hexB, t) {
   return `rgb(${mix[0]}, ${mix[1]}, ${mix[2]})`;
 }
 
-class ShadowSimulation {
-  constructor(canvasId, miniCanvasId = null, opts = {}) {
-    this.canvasId = canvasId;
-    this.miniCanvasId = miniCanvasId;
-    this.canvas = document.getElementById(canvasId);
-    this.ctx = this.canvas ? this.canvas.getContext('2d') : null;
-
-    this.miniCanvas = miniCanvasId ? document.getElementById(miniCanvasId) : null;
-    this.miniCtx = this.miniCanvas ? this.miniCanvas.getContext('2d') : null;
-
-    // Blind Operator build (co-op): sun, pole, shadow and ruler still draw,
-    // but the target pad/flag does not — only the Guide (and solo mode) sees
-    // it, so finding it stays a spoken-coordinates job between the two seats.
-    this.showTarget = opts.showTarget !== false;
-
-    if (window.ShadowEval) {
-      const SE = window.ShadowEval;
-      const drift = [];
-      if (SE.GROUND_Y !== SHADOW_GROUND_Y) drift.push(`GROUND_Y ${SE.GROUND_Y}!=${SHADOW_GROUND_Y}`);
-      if (SE.SKY_TOP !== SHADOW_SKY_TOP) drift.push(`SKY_TOP ${SE.SKY_TOP}!=${SHADOW_SKY_TOP}`);
-      if (SE.SKY_BOTTOM !== SHADOW_SKY_BOTTOM) drift.push(`SKY_BOTTOM ${SE.SKY_BOTTOM}!=${SHADOW_SKY_BOTTOM}`);
-      if (drift.length) throw new Error('shadow-eval.js out of sync with engine: ' + drift.join(', '));
-    }
+// Canvas, telemetry, drag and render loop come from LabSimulation (lab-engine.js).
+class ShadowSimulation extends LabSimulation {
+  initState() {
+    LabSimulation.assertEvalSync(window.ShadowEval, 'shadow-eval.js', {
+      GROUND_Y: SHADOW_GROUND_Y,
+      SKY_TOP: SHADOW_SKY_TOP,
+      SKY_BOTTOM: SHADOW_SKY_BOTTOM
+    });
 
     this.state = {
       sun: { x: 300, y: 70 },
@@ -81,79 +61,7 @@ class ShadowSimulation {
       outcome: null
     };
     this.sunStart = { x: 300, y: 70 };
-    this.outcomeFlash = 0;
-
-    this.globalTime = 0;
-    this.isAuthority = true;
-    this.lastMiniTelemetry = null;
-
     this.netSun = { x: 300, y: 70 };
-    this.hasRemoteTelemetry = false;
-
-    this.onShadowUpdate = null; // 30 FPS packet sink (socket / readouts / audio)
-    this.lastEmitTime = 0;
-    this.lastPayload = null;
-
-    this.rafId = null;
-    this.destroyed = false;
-    this.boundHandlers = [];
-
-    this.setupHiDPI();
-    this.initListeners();
-    this.startLoop();
-  }
-
-  // ===== High-DPI / Retina crispness (same pattern as physics.js) =====
-  setupHiDPI() {
-    const applyDpi = (canvas, ctx) => {
-      if (!canvas || !ctx) return;
-      const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
-      const logicalW = parseInt(canvas.getAttribute('width'), 10) || canvas.width;
-      const logicalH = parseInt(canvas.getAttribute('height'), 10) || canvas.height;
-      if (!canvas.dataset.logicalW) {
-        canvas.dataset.logicalW = String(logicalW);
-        canvas.dataset.logicalH = String(logicalH);
-      }
-      canvas.width = Math.round(logicalW * dpr);
-      canvas.height = Math.round(logicalH * dpr);
-      canvas.style.width = '100%';
-      canvas.style.height = 'auto';
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    applyDpi(this.canvas, this.ctx);
-    applyDpi(this.miniCanvas, this.miniCtx);
-
-    this.onResize = () => {
-      if (!this.destroyed) { applyDpi(this.canvas, this.ctx); applyDpi(this.miniCanvas, this.miniCtx); }
-    };
-    window.addEventListener('resize', this.onResize);
-    this.boundHandlers.push(['window', 'resize', this.onResize]);
-  }
-
-  // Logical (CSS-pixel) coordinate space used by ALL draw code.
-  get logicalSize() {
-    return {
-      w: this.canvas ? (parseInt(this.canvas.dataset.logicalW, 10) || SHADOW_CANVAS_W) : SHADOW_CANVAS_W,
-      h: this.canvas ? (parseInt(this.canvas.dataset.logicalH, 10) || SHADOW_CANVAS_H) : SHADOW_CANVAS_H
-    };
-  }
-
-  get miniLogicalSize() {
-    return {
-      w: this.miniCanvas ? (parseInt(this.miniCanvas.dataset.logicalW, 10) || 600) : 600,
-      h: this.miniCanvas ? (parseInt(this.miniCanvas.dataset.logicalH, 10) || 280) : 280
-    };
-  }
-
-  destroy() {
-    this.destroyed = true;
-    if (this.rafId) { cancelAnimationFrame(this.rafId); this.rafId = null; }
-    for (const [target, type, fn] of this.boundHandlers) {
-      const el = target === 'window' ? window : target;
-      el.removeEventListener(type, fn);
-    }
-    this.boundHandlers = [];
-    this.onShadowUpdate = null;
   }
 
   // ===== Mission setup =====
@@ -174,13 +82,9 @@ class ShadowSimulation {
   resetSun() {
     this.state.sun.x = this.sunStart.x;
     this.state.sun.y = this.sunStart.y;
-    this.state.dragging = false;
-    this.state.outcome = null;
-    this.outcomeFlash = 0;
-    this.hasRemoteTelemetry = false;
+    this.resetCommon();
     this.netSun = { x: this.state.sun.x, y: this.state.sun.y };
-    if (this.canvas) this.canvas.style.cursor = 'grab';
-    this.emitShadowUpdate(true);
+    this.emitUpdate(true);
   }
 
   // ===== Sun geometry (thin wrappers around the shared verdict module) =====
@@ -212,23 +116,13 @@ class ShadowSimulation {
       : { x: Math.max(26, Math.min(854, x)), y: Math.max(40, Math.min(SHADOW_SKY_BOTTOM, y)) };
     this.state.sun.x = c.x;
     this.state.sun.y = c.y;
-    this.emitShadowUpdate();
+    this.emitUpdate();
     window.dispatchEvent(new CustomEvent('shadowSunMove', { detail: { sunX: c.x, sunY: c.y } }));
   }
 
-  /** Paint the verdict colour on the tip for a second (called after evaluation). */
-  applyOutcome(outcome) {
-    this.state.outcome = outcome;
-    this.outcomeFlash = 1;
-  }
-
-  // ===== Telemetry (Operator → Guide feed, ~30 FPS, change-detected) =====
-  emitShadowUpdate(force = false) {
-    if (!this.onShadowUpdate) return;
-    const now = Date.now();
-    if (!force && now - this.lastEmitTime < 33) return;
-
-    const payload = {
+  // ===== LabSimulation hooks =====
+  telemetryPayload() {
+    return {
       sunX: Math.round(this.state.sun.x * 10) / 10,
       sunY: Math.round(this.state.sun.y * 10) / 10,
       elevation: Math.round(this.elevationDeg() * 10) / 10,
@@ -237,84 +131,30 @@ class ShadowSimulation {
       targetWidth: this.state.target.width,
       isDragging: this.state.dragging
     };
-
-    const last = this.lastPayload;
-    if (!force && last && shadowTelemetryEquals(last, payload)) return;
-
-    this.lastEmitTime = now;
-    this.lastPayload = payload;
-    this.onShadowUpdate(payload);
   }
 
-  // Latest Operator packet for the Guide's surveillance feed (LERP target).
-  pushTelemetry(telemetry) {
-    this.lastMiniTelemetry = telemetry;
+  grabTest(pos, slop) {
+    const dx = pos.x - this.state.sun.x;
+    const dy = pos.y - this.state.sun.y;
+    return (dx * dx + dy * dy) < (SHADOW_SUN_RADIUS + 18) * (SHADOW_SUN_RADIUS + 18) * slop;
   }
 
-  initListeners() {
-    if (!this.canvas) return;
+  dragTo(pos) {
+    this.setSun(pos.x, pos.y);
+  }
 
-    const getPos = (e) => {
-      const rect = this.canvas.getBoundingClientRect();
-      // HiDPI: map client coords into the logical (CSS-pixel) space
-      const scaleX = this.logicalSize.w / rect.width;
-      const scaleY = this.logicalSize.h / rect.height;
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
-    };
+  startRemote(telemetry) {
+    this.netSun = { x: telemetry.sunX, y: telemetry.sunY };
+  }
 
-    // Same hit-slop trick as the force handle: the stage shrinks on phones, so
-    // grabbing the sun needs a scaled capture radius, not a fixed pixel one.
-    const hitSlop = () => {
-      const width = this.canvas.getBoundingClientRect().width;
-      return Math.min(2.2, Math.max(1, this.logicalSize.w / (width || this.logicalSize.w)));
-    };
+  lerpRemote(telemetry, k) {
+    this.netSun.x += (telemetry.sunX - this.netSun.x) * k;
+    this.netSun.y += (telemetry.sunY - this.netSun.y) * k;
+    return { ...telemetry, sunX: this.netSun.x, sunY: this.netSun.y };
+  }
 
-    const onStart = (e) => {
-      if (!this.isAuthority || this.destroyed) return;
-      const pos = getPos(e);
-      const slop = hitSlop();
-      const dx = pos.x - this.state.sun.x;
-      const dy = pos.y - this.state.sun.y;
-      if ((dx * dx + dy * dy) < (SHADOW_SUN_RADIUS + 18) * (SHADOW_SUN_RADIUS + 18) * slop) {
-        this.state.dragging = true;
-        this.canvas.style.cursor = 'grabbing';
-        if (e.cancelable) e.preventDefault();
-        this.emitShadowUpdate(true);
-      }
-    };
-
-    const onMove = (e) => {
-      if (!this.state.dragging || this.destroyed) return;
-      if (e.cancelable) e.preventDefault();
-      const pos = getPos(e);
-      this.setSun(pos.x, pos.y);
-    };
-
-    const onEnd = () => {
-      if (this.state.dragging) {
-        this.state.dragging = false;
-        this.canvas.style.cursor = 'grab';
-        this.emitShadowUpdate(true);
-      }
-    };
-
-    this.canvas.addEventListener('mousedown', onStart);
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onEnd);
-    this.canvas.addEventListener('touchstart', onStart, { passive: false });
-    window.addEventListener('touchmove', onMove, { passive: false });
-    window.addEventListener('touchend', onEnd);
-
-    this.boundHandlers.push(
-      [this.canvas, 'mousedown', onStart],
-      ['window', 'mousemove', onMove],
-      ['window', 'mouseup', onEnd],
-      [this.canvas, 'touchstart', onStart],
-      ['window', 'touchmove', onMove],
-      ['window', 'touchend', onEnd]
-    );
+  outcomeFocus(view) {
+    return { x: Math.max(6, Math.min(SHADOW_CANVAS_W - 6, view.tipX)), y: SHADOW_GROUND_Y - 4 };
   }
 
   // ===== Scene rendering (all coordinates in the 880x380 logical space) =====
@@ -430,35 +270,7 @@ class ShadowSimulation {
     ctx.strokeRect(view.targetX - half, groundY, view.targetWidth, 22);
     ctx.restore();
 
-    this.drawFlagSprite(ctx, view.targetX, groundY);
-  }
-
-  // The shared pixel flag sprite from the force levels keeps every mission
-  // visually consistent; falls back to a drawn flag if the asset is missing.
-  drawFlagSprite(ctx, x, groundY) {
-    const img = this.textures && this.textures.target;
-    const size = 36;
-    const bob = Math.round(Math.sin(this.globalTime * 4) * 3);
-    if (img) {
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(img, Math.round(x - size / 2), Math.round(groundY - 76 + bob), size, size);
-      ctx.restore();
-    } else {
-      ctx.save();
-      ctx.fillStyle = '#2B3539';
-      ctx.fillRect(x - 1.5, groundY - 60 + bob, 3, 60);
-      ctx.fillStyle = '#E8B949';
-      ctx.fillRect(x + 1, groundY - 60 + bob, 20, 12);
-      ctx.restore();
-    }
-
-    ctx.save();
-    ctx.font = '700 11px "Press Start 2P", monospace';
-    ctx.fillStyle = '#2B3539';
-    ctx.textAlign = 'center';
-    ctx.fillText('TARGET', x, groundY - 82);
-    ctx.restore();
+    this.drawPlantedFlag(ctx, view.targetX, groundY, 'TARGET');
   }
 
   // The actual shadow: a tapered dark slab along the ground from the pole base
@@ -539,44 +351,69 @@ class ShadowSimulation {
     ctx.restore();
   }
 
-  // The striped measuring post (gnomon) + ball cap, standing at `poleX`.
+  // The gnomon is the rocket from the mission brief, standing on its launch
+  // pad. Its nose tip sits exactly at the pole top the shadow geometry uses,
+  // so the drawn light ray still grazes the tip that casts the shadow.
   drawPole(ctx, view) {
     const groundY = SHADOW_GROUND_Y;
-    const h = view.poleHeight;
     const w = SHADOW_POLE_WIDTH;
-    const x = view.poleX - w / 2;
-    const y = groundY - h;
+    const cx = view.poleX;
+    const x = cx - w / 2;
+    const tipY = groundY - view.poleHeight;
+    const padH = 6;
+    const noseH = Math.min(26, view.poleHeight * 0.3);
+    const bodyTop = tipY + noseH;
+    const bodyBottom = groundY - padH;
 
     ctx.save();
-
-    // Contact shadow under the post (same ink as the crate's).
-    ctx.fillStyle = 'rgba(43, 53, 57, 0.25)';
-    ctx.fillRect(Math.round(x) - 2, groundY + 2, w + 4, 5);
-
-    // Striped paper body
-    ctx.fillStyle = '#FAF8F4';
-    ctx.fillRect(x, y, w, h);
-    const seg = 14;
-    for (let sy = 0; y + sy < groundY; sy += seg) {
-      const idx = Math.round(sy / seg);
-      ctx.fillStyle = idx % 2 === 0 ? 'rgba(192, 87, 63, 0.16)' : 'rgba(74, 124, 89, 0.10)';
-      ctx.fillRect(x, y + sy, w, Math.min(seg, groundY - (y + sy)) - 2);
-      ctx.fillStyle = 'rgba(43, 53, 57, 0.35)';
-      ctx.fillRect(x, y + sy + seg - 2, w, 2);
-    }
+    ctx.lineJoin = 'round';
     ctx.strokeStyle = '#2B3539';
     ctx.lineWidth = 2;
-    ctx.strokeRect(x, y, w, h);
 
-    // Ball cap
-    ctx.fillStyle = '#2B3539';
+    // Contact shadow + steel launch pad.
+    ctx.fillStyle = 'rgba(43, 53, 57, 0.25)';
+    ctx.fillRect(Math.round(x) - 14, groundY + 2, w + 28, 5);
+    ctx.fillStyle = '#57656C';
+    ctx.fillRect(x - 12, bodyBottom, w + 24, padH);
+    ctx.strokeRect(x - 12, bodyBottom, w + 24, padH);
+
+    // Fins behind the body.
+    ctx.fillStyle = '#E06D53';
+    [[x, x - 9], [x + w, x + w + 9]].forEach(([root, tip]) => {
+      ctx.beginPath();
+      ctx.moveTo(root, bodyBottom - 24);
+      ctx.lineTo(tip, bodyBottom);
+      ctx.lineTo(root, bodyBottom);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    // Body, with a shaded east side and a red band.
+    ctx.fillStyle = '#FAF8F4';
+    ctx.fillRect(x, bodyTop, w, bodyBottom - bodyTop);
+    ctx.fillStyle = 'rgba(43, 53, 57, 0.12)';
+    ctx.fillRect(x + w - 6, bodyTop, 6, bodyBottom - bodyTop);
+    ctx.fillStyle = '#E06D53';
+    ctx.fillRect(x, bodyBottom - 12, w, 4);
+    ctx.strokeRect(x, bodyTop, w, bodyBottom - bodyTop);
+
+    // Porthole.
+    ctx.fillStyle = '#BDE4F0';
     ctx.beginPath();
-    ctx.arc(view.poleX, y - 5, 5.5, 0, Math.PI * 2);
+    ctx.arc(cx, bodyTop + 14, 5, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
+
+    // Nose cone, its point on the shadow-casting tip.
     ctx.fillStyle = '#E06D53';
     ctx.beginPath();
-    ctx.arc(view.poleX, y - 5, 3.5, 0, Math.PI * 2);
+    ctx.moveTo(x, bodyTop);
+    ctx.lineTo(cx, tipY);
+    ctx.lineTo(x + w, bodyTop);
+    ctx.closePath();
     ctx.fill();
+    ctx.stroke();
 
     ctx.restore();
   }
@@ -637,34 +474,7 @@ class ShadowSimulation {
   }
 
   drawDragRing(ctx, view) {
-    ctx.save();
-    const pulse = (Math.sin(this.globalTime * 9) + 1) / 2;
-    ctx.strokeStyle = 'rgba(224, 109, 83, 0.85)';
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([5, 4]);
-    ctx.beginPath();
-    ctx.arc(view.sunX, view.sunY, SHADOW_SUN_RADIUS + 8 + pulse * 4, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-  }
-
-  // Verdict feedback ring around the tip + a snap flash on the pad.
-  drawOutcomeFlash(ctx, view) {
-    const groundY = SHADOW_GROUND_Y;
-    const tipX = Math.max(6, Math.min(SHADOW_CANVAS_W - 6, view.tipX));
-    const success = view.outcome === 'success';
-    const color = success ? '#4A7C59' : '#E06D53';
-    const t = 1 - this.outcomeFlash;
-
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, this.outcomeFlash);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(tipX, groundY - 4, 10 + t * 26, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    this.drawPulseRing(ctx, view.sunX, view.sunY, SHADOW_SUN_RADIUS + 8);
   }
 
   // ===== Per-frame views =====
@@ -716,94 +526,10 @@ class ShadowSimulation {
     };
   }
 
-  renderMain() {
-    if (!this.ctx) return;
-    const ctx = this.ctx;
-    const { w, h } = this.logicalSize;
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, SHADOW_CANVAS_W, SHADOW_CANVAS_H);
-    this.drawScene(ctx, this.buildLocalView());
-    ctx.restore();
-  }
-
-  renderMini() {
-    if (!this.miniCtx || !this.lastMiniTelemetry) return;
-    const ctx = this.miniCtx;
-    const { w, h } = this.miniLogicalSize;
-
-    // 60 FPS LERP — glide toward the latest network sun position.
-    if (!this.hasRemoteTelemetry) {
-      this.netSun = { x: this.lastMiniTelemetry.sunX, y: this.lastMiniTelemetry.sunY };
-      this.hasRemoteTelemetry = true;
-    }
-    this.netSun.x += (this.lastMiniTelemetry.sunX - this.netSun.x) * 0.2;
-    this.netSun.y += (this.lastMiniTelemetry.sunY - this.netSun.y) * 0.2;
-    const view = this.buildRemoteView({ ...this.lastMiniTelemetry, sunX: this.netSun.x, sunY: this.netSun.y });
-
-    ctx.save();
-    // Same non-uniform squash the force feed uses: full scene, scaled down.
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.scale((w / SHADOW_CANVAS_W), (h / SHADOW_CANVAS_H));
-    // Outcome flash lives on the local canvas only; neutralise it on the feed.
-    const flash = this.outcomeFlash;
-    this.outcomeFlash = 0;
-    this.drawScene(ctx, view);
-    this.outcomeFlash = flash;
-    ctx.restore();
-
-    ctx.save();
-    ctx.font = '7px "Press Start 2P", monospace';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(43, 53, 57, 0.75)';
-    ctx.fillText('LIVE', 8, 15);
-    ctx.restore();
-  }
-
-  startLoop() {
-    let lastTime = performance.now();
-    let nextMiniRender = 0;
-    let mainVisible = true;
-    let miniVisible = false;
-
-    const isCanvasVisible = (canvas) => {
-      if (!canvas || document.hidden === true || canvas.isConnected === false) return false;
-      return canvas.offsetParent !== null;
-    };
-
-    const loop = (currentTime) => {
-      if (this.destroyed) return;
-
-      const dt = Math.min(0.04, Math.max(0.001, (currentTime - lastTime) / 1000));
-      lastTime = currentTime;
-      // Cheap advance always: cloud drift + flash decay, even while hidden.
-      this.globalTime += dt;
-      if (this.outcomeFlash > 0) this.outcomeFlash = Math.max(0, this.outcomeFlash - dt);
-
-      // Visibility is re-read every frame here: offsetParent reads are cheap
-      // enough for one canvas, and the stage swap happens mid-mission.
-      mainVisible = isCanvasVisible(this.canvas);
-      miniVisible = this.miniCanvas ? isCanvasVisible(this.miniCanvas) : false;
-
-      if (mainVisible) {
-        this.renderMain();
-      }
-      // The guide feed animates even while its OWN main canvas is hidden.
-      if (miniVisible && this.lastMiniTelemetry && currentTime >= nextMiniRender) {
-        nextMiniRender = currentTime + 33;
-        this.renderMini();
-      }
-
-      this.rafId = requestAnimationFrame(loop);
-    };
-    this.rafId = requestAnimationFrame(loop);
-  }
 }
+ShadowSimulation.CANVAS_W = SHADOW_CANVAS_W;
+ShadowSimulation.CANVAS_H = SHADOW_CANVAS_H;
+ShadowSimulation.TELEMETRY_KEYS = SHADOW_TELEMETRY_KEYS;
 
 // The flag sprite is shared with physics.js: same texture loader, same asset.
 ShadowSimulation.prototype.loadTextures = function () {
@@ -817,25 +543,9 @@ ShadowSimulation.prototype.loadTextures = function () {
 };
 ShadowSimulation.prototype.loadTextures();
 
-window.ShadowSimulation = ShadowSimulation;
-
-/** Clean teardown for shadow ↔ physics ↔ quiz level switches. */
-window.destroyShadowEngine = function () {
-  if (window.__shadowEngine) {
-    window.__shadowEngine.destroy();
-    window.__shadowEngine = null;
-  }
-};
-
-window.createShadowEngine = function (isAuthority, opts = {}) {
-  if (window.__shadowEngine) {
-    window.__shadowEngine.destroy();
-    window.__shadowEngine = null;
-  }
-  window.addCanvas('shadow-canvas-container', 'shadow-canvas', SHADOW_CANVAS_W, SHADOW_CANVAS_H);
-  window.addCanvas('mini-canvas-wrapper', 'mini-shadow-canvas', 600, 280);
-  const engine = new ShadowSimulation('shadow-canvas', 'mini-shadow-canvas', opts);
-  engine.isAuthority = isAuthority !== false;
-  window.__shadowEngine = engine;
-  return engine;
-};
+LabSimulation.install(ShadowSimulation, {
+  name: 'Shadow',
+  container: 'shadow-canvas-container',
+  canvasId: 'shadow-canvas',
+  miniCanvasId: 'mini-shadow-canvas'
+});

@@ -31,7 +31,7 @@
   var CANVAS_W = 880;
   var CANVAS_H = 380;
   var GROUND_Y = 290;
-  var RAMP_BASE_DEFAULT = 120;   // default WEST anchor x of the ramp foot
+  var RAMP_BASE_DEFAULT = 380;   // default x of the ramp foot (the ruler's zero)
   var RAMP_HEIGHT_DEFAULT = 150; // default height of the ramp top (px)
   var TARGET_WIDTH_DEFAULT = 64; // default success band (px)
   var ANGLE_MIN = 8;             // lowest useful tilt (degrees)
@@ -103,14 +103,15 @@
   }
 
   /**
-   * The drawn ramp is a schematic: at a true scale the top sits at
+   * The drawn ramp keeps the TRUE angle. At true scale the top sits at
    * topX = baseX − H / tanθ, which for the campaign's heights (≈150 px) runs
-   * 500–1200 px WEST of the foot at the flattest playable tilts — far off the
-   * 880 px canvas, dragging the draggable knob and the cart with it. So the
-   * scene squeezes the drawn run just enough that even θ = ANGLE_MIN keeps
-   * the knob on-canvas; the angle chip, the HUD readouts, the ruler, the pad
-   * and the park tick all stay true to the physics, only the plank's drawn
-   * slope is exaggerated. renderer + drag control share this one mapping.
+   * 500–1300 px WEST of the foot at the flattest playable tilts — off the
+   * 880 px canvas. So the whole triangle shrinks uniformly (run and height
+   * together) just enough to fit the room west of the foot: a gentle slope
+   * draws as a long low wedge, a steep one as a short tall wedge, and the
+   * plank's slope always matches the angle chip. The pad, the ruler and the
+   * park tick stay at true scale. Renderer and drag control share this one
+   * mapping.
    */
   var KNOB_MARGIN_WEST = 30; // px of canvas the knob always keeps on its west
 
@@ -118,34 +119,28 @@
     return Math.max(24, clampNumber(baseX) - KNOB_MARGIN_WEST);
   }
 
-  /** Horizontal room between the west canvas edge and the ramp foot. */
-  function drawScale(baseX, rampHeight) {
-    var H = clampNumber(rampHeight) || RAMP_HEIGHT_DEFAULT;
-    var flattest = H / Math.tan(ANGLE_MIN * Math.PI / 180);
-    return Math.min(1, knobRoom(baseX) / flattest);
-  }
-
-  /** Drawn (squeezed) run of the ramp top at θ — what the picture shows. */
-  function drawnRun(angleDeg, data) {
+  /** Drawn ramp top {x, y} at θ, plus the diagram's uniform scale. */
+  function diagramTop(angleDeg, data) {
     var d = data || {};
+    var baseX = d.ramp_base_x != null ? clampNumber(d.ramp_base_x) : RAMP_BASE_DEFAULT;
     var H = clampNumber(d.ramp_height) || RAMP_HEIGHT_DEFAULT;
     var theta = clampAngle(angleDeg) * Math.PI / 180;
-    return drawScale(d.ramp_base_x, H) * H / Math.tan(theta);
+    var run = H / Math.tan(theta);
+    var scale = Math.min(1, knobRoom(baseX) / run);
+    return { x: baseX - run * scale, y: GROUND_Y - H * scale, scale: scale };
   }
 
   /**
-   * Pointer position → ramp tilt: the exact inverse of the drawnRun mapping,
-   * so grabbing the knob always takes the tilt it is drawn at, pulling it
-   * WEST flattens the ramp and pushing it EAST toward the foot steepens it.
-   * Pure UX glue, but shared by client + server paths so the drag feels like
-   * what gets judged.
+   * Pointer position → ramp tilt: the board is a lever hinged at the foot, so
+   * it points at the pointer — low and far WEST flattens it, high or near the
+   * foot steepens it. Grabbing the knob at the drawn top takes exactly the
+   * tilt it is drawn at. Pure UX glue (the verdict never reads it).
    */
-  function pointerToAngle(pointerX, baseX, rampHeight) {
-    var H = clampNumber(rampHeight) || RAMP_HEIGHT_DEFAULT;
+  function pointerToAngle(pointerX, pointerY, baseX) {
     var dx = clampNumber(baseX) - clampNumber(pointerX); // knob WEST of the foot
-    var steepest = drawScale(baseX, H) * H / Math.tan(ANGLE_MAX * Math.PI / 180);
-    if (dx <= steepest) return ANGLE_MAX;                // knob at/past the foot: full tilt
-    return clampAngle(Math.atan2(drawScale(baseX, H) * H, dx) * 180 / Math.PI);
+    var dy = GROUND_Y - clampNumber(pointerY);           // knob above the floor
+    if (dx <= 0) return ANGLE_MAX;                       // at/past the foot: full tilt
+    return clampAngle(Math.atan2(Math.max(0, dy), dx) * 180 / Math.PI);
   }
 
   return {
@@ -162,7 +157,7 @@
     runTip: runTip,
     outcomeFor: outcomeFor,
     zoneFor: zoneFor,
-    drawnRun: drawnRun,
+    diagramTop: diagramTop,
     pointerToAngle: pointerToAngle
   };
 });
