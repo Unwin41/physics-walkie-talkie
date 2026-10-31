@@ -7,12 +7,10 @@
  *   index.js    builds the Express app, socket.io and the stores
  *   rooms.js    the Guide/Operator room protocol and every verdict
  *   levels.js   public/levels.json and the role-filtered level payloads
- *   teacher.js  the read-only /teacher feed
  *   exam.js     the CLIL pre/post test API
  *   store.js    data/rooms.json + data/exams.json persistence
  *
- * Environment: PORT (default 3000), TEACHER_KEY (optional console secret),
- * DATA_DIR (default ./data), CORS_ORIGINS (optional comma-separated list of
+ * Environment: PORT (default 3000), DATA_DIR (default ./data), CORS_ORIGINS (optional comma-separated list of
  * other sites allowed to open the co-op socket).
  */
 
@@ -24,7 +22,6 @@ const PORT = process.env.PORT || 3000;
 
 const instance = createServer({
   dataDir: process.env.DATA_DIR,
-  teacherKey: process.env.TEACHER_KEY,
   corsOrigins: process.env.CORS_ORIGINS
 });
 

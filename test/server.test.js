@@ -108,31 +108,6 @@ test('exam submit scores, dedupes retakes and is saved to disk', async () => {
 
     const saved = JSON.parse(fs.readFileSync(path.join(ctx.dataDir, 'exams.json'), 'utf8'));
     assert.equal(Object.keys(saved.attempts).length, 1);
-
-    const feed = await (await fetch(`${ctx.url}/api/teacher/rooms`)).json();
-    assert.equal(feed.exams.length, 1);
-    assert.equal(feed.examQuestionIds.length, bank.questions.length);
-  } finally {
-    await ctx.stop();
-  }
-});
-
-test('teacher key guards the feed from a header, and guessing is throttled', async () => {
-  const ctx = await boot({ teacherKey: 's3cret' });
-  const feed = (key) => fetch(`${ctx.url}/api/teacher/rooms`, { headers: key ? { 'X-Teacher-Key': key } : {} });
-  try {
-    assert.equal((await feed()).status, 401);
-    // The key no longer travels in the URL.
-    assert.equal((await fetch(`${ctx.url}/api/teacher/rooms?key=s3cret`)).status, 401);
-    const ok = await feed('s3cret');
-    assert.equal(ok.status, 200);
-    assert.equal((await ok.json()).teacherKeyRequired, true);
-
-    const statuses = [];
-    for (let i = 0; i < 6; i++) statuses.push((await feed('guess' + i)).status);
-    assert.equal(statuses.includes(429), true, statuses.join(','));
-    // The right key still works while wrong guesses are throttled.
-    assert.equal((await feed('s3cret')).status, 200);
   } finally {
     await ctx.stop();
   }
@@ -239,8 +214,7 @@ test('a solve records the team\'s best time for the leaderboard', async () => {
     };
 
     await solve();
-    const feed = async () => (await (await fetch(`${ctx.url}/api/teacher/rooms`)).json())
-      .rooms.find((room) => room.id === p.roomId);
+    const feed = async () => ctx.instance.rooms.get(p.roomId);
     const first = (await feed()).levelTimes[1];
     assert.equal(typeof first, 'number');
     assert.ok(first >= 0 && first < 5);

@@ -192,7 +192,7 @@ test('phone layout: no sideways scroll, stage labels are enlarged', async () => 
 
 test('every control has a name and icons stay out of the accessibility tree', async () => {
   const page = await openPage();
-  for (const url of ['index.html', 'teacher.html', 'test.html']) {
+  for (const url of ['index.html', 'test.html']) {
     await page.goto(`${base}/${url}`);
     await page.waitForLoadState('load');
     const report = await page.evaluate(() => {

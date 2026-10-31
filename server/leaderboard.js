@@ -2,7 +2,7 @@
  * Public "fastest teams" leaderboard for the lobby screen.
  *
  * Built from the best solve time per mission that rooms.js records with the
- * star clock. Unlike the teacher feed it is open to every student, so it
+ * star clock. It is open to every student, so it
  * carries call signs and times only — never a room code, which would let a
  * stranger dial into a team's empty seat.
  */

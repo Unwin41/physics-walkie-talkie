@@ -14,7 +14,6 @@ const { Server } = require('socket.io');
 const { TOTAL_LEVELS } = require('./levels');
 const { createRoomStore, createExamStore } = require('./store');
 const { mountExam } = require('./exam');
-const { mountTeacher } = require('./teacher');
 const { attachRooms } = require('./rooms');
 const { socketRateLimit } = require('./limits');
 
@@ -22,7 +21,6 @@ const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
 function createServer(options = {}) {
   const dataDir = options.dataDir || path.join(__dirname, '..', 'data');
-  const teacherKey = options.teacherKey || '';
   // Comma-separated browser origins allowed to open the co-op socket from
   // another site (a static host such as Vercel or itch.io). Unset keeps the
   // old open setting: the protocol carries no cookies or credentials, so an
@@ -56,7 +54,6 @@ function createServer(options = {}) {
     res.json({ status: 'ok', rooms: rooms.size, levels: TOTAL_LEVELS });
   });
 
-  mountTeacher(app, { rooms, roomStore, examStore, teacherKey });
   mountExam(app, examStore);
   const protocol = attachRooms(io, { rooms, roomStore });
 

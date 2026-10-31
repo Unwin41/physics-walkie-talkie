@@ -60,7 +60,7 @@
     "feedback": {
       "too_low": "Not enough muscle! The heavy friction stopped the crate short! Over!",
       "too_high": "Too much power! It overshot the drop zone! Recalibrate, over!",
-      "success": "Spot on! That high-force calculation was brilliant! Perfect teamwork!"
+      "success": "Spot on! 32 Newtons was just right for the sandpaper, over!"
     }
   },
   {
@@ -91,8 +91,8 @@
     },
     "feedback": {
       "too_low": "Whoops, not enough force! The wood friction held it back, over!",
-      "too_high": "Woah, easy there! Too much force, crate overshot, over!",
-      "success": "Masterful! The crate moved across the oak bench smoothly! Great job!"
+      "too_high": "Whoa, easy there! Too much force, and the crate overshot. Over!",
+      "success": "Good push! The crate slid across the oak bench and stopped on the mark, over!"
     }
   },
   {
@@ -124,14 +124,14 @@
     "feedback": {
       "too_low": "Stopped short on the long ice run! Give it a bit more power, over!",
       "too_high": "Too fast! It slid completely out of bounds! Over!",
-      "success": "Exceptional long-distance glide! Right on the flag, roger that!"
+      "success": "Long glide, right on the flag! Roger that!"
     }
   },
   {
     "level_id": 5,
-    "physics_concept": "Extreme Coarse Gravel (Çok Pürüzlü Çakıl Zemin)",
+    "physics_concept": "Very Coarse Gravel (Çok Pürüzlü Çakıl Zemin)",
     "guide_data": {
-      "radio_prompt": "Heavy cargo alert! Extremely coarse gravel surface with high friction resistance. Instruct your operator to pull with maximum strength: 40 Newtons, over!",
+      "radio_prompt": "Heavy cargo! This gravel is very coarse and has high friction. Tell your operator to pull with full strength: 40 Newtons, over!",
       "hints": [
         "Maximum = En Yüksek",
         "Coarse = İri Pürüzlü",
@@ -154,9 +154,9 @@
       "distance": 290
     },
     "feedback": {
-      "too_low": "The gravel is holding it firmly! We need full maximum power, over!",
+      "too_low": "The gravel is holding the crate! We need full power, over!",
       "too_high": "Over-pulled! It broke through the barrier! Recalibrate, over!",
-      "success": "Incredible strength! You both conquered the coarse gravel challenge!"
+      "success": "Strong pull! The crate crossed the gravel and stopped on the target, over!"
     }
   },
   {
@@ -223,8 +223,8 @@
       "explanation": "Venus is the hottest planet: its thick atmosphere traps heat at about 465 degrees Celsius."
     },
     "feedback": {
-      "success": "Exactly! Venus traps the heat with its thick atmosphere. Balance check passed, over!",
-      "wrong": "Not that one! Distance is not everything — one planet keeps its heat. Run the scan again, over!"
+      "success": "Exactly! Venus traps the heat with its thick atmosphere. Temperature logged, over!",
+      "wrong": "Not that one! Being close to the Sun is not enough. One planet traps its heat. Run the scan again, over!"
     }
   },
   {
@@ -254,7 +254,7 @@
         "Neptune"
       ],
       "correct_option": "Saturn",
-      "explanation": "Saturn has the most confirmed moons — more than 270 — ahead of Jupiter."
+      "explanation": "Saturn has the most confirmed moons (more than 270), ahead of Jupiter."
     },
     "feedback": {
       "success": "Correct! Saturn leads the moon count. Catalogue updated, over!",
@@ -288,7 +288,7 @@
         "Saturn"
       ],
       "correct_option": "Mars",
-      "explanation": "Mars looks red because iron oxide — rust — covers its surface."
+      "explanation": "Mars looks red because iron oxide (rust) covers its surface."
     },
     "feedback": {
       "success": "Correct! Mars is the Red Planet. Rover signal confirmed, over!",
@@ -325,7 +325,7 @@
       "explanation": "Neptune is the farthest planet from the Sun. Pluto is a dwarf planet, not a planet."
     },
     "feedback": {
-      "success": "GRAND MASTER ACHIEVEMENT! Neptune is the farthest planet and you graduated from the CLIL Space Academy!",
+      "success": "Correct! Neptune is the farthest planet from the Sun. You passed the space exam, over!",
       "wrong": "Negative! One of those is not even a planet. Re-run the scan, over!"
     }
   },
@@ -359,10 +359,10 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "Perfect morning survey! The long shadow ended right on the flag. Light travels in straight lines, over!",
+      "success": "Right on the flag! The low morning sun made a long shadow. Light travels in straight lines, over!",
       "too_short": "The shadow stopped before the flag! Lower the sun toward the horizon to stretch it longer, over!",
       "too_long": "The shadow ran past the flag! Lift the sun higher into the sky to shorten it, over!",
-      "wrong_side": "Wrong side, agent! The shadow always falls on the side AWAY from the sun. Move it to the opposite side, over!"
+      "wrong_side": "Wrong side, agent! The shadow always falls on the side AWAY from the sun. Move the sun to the other side, over!"
     }
   },
   {
@@ -395,10 +395,10 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "Exactly! High sun, short shadow, flag touched. You read the sky like a real navigator, over!",
-      "too_short": "Not there yet! The shadow is too short... wait, check: is the sun on the correct side? Only a sun on the EAST side throws a shadow to the WEST flag, over!",
+      "success": "Exactly! The high sun made a short shadow that just touches the flag, over!",
+      "too_short": "The shadow is too short! Lower the sun a little to stretch it, and keep the sun on the EAST side, over!",
       "too_long": "Too long! The sun is far too low. Raise it higher so the shadow shrinks to the flag, over!",
-      "wrong_side": "Argument error! The shadow went to the wrong side. The sun must sit on the side opposite the flag, over!"
+      "wrong_side": "Wrong side! The shadow went the wrong way. The sun must sit on the side opposite the flag, over!"
     }
   },
   {
@@ -406,11 +406,11 @@
     "level_type": "shadow",
     "physics_concept": "Shadows 3: Sunset Precision (Gün Batımı: Hassas Ölçüm)",
     "guide_data": {
-      "radio_prompt": "THIRD SHADOW MISSION! The sun is setting low in the WEST and the compass check needs precision: the flag sits 300 steps to the EAST, but only a narrow band counts! Drag the low evening sun until the long sunset shadow ends exactly on the flag. Steady hands, over!",
+      "radio_prompt": "Third shadow mission! The sun is setting low in the WEST. The flag is 300 steps to the EAST, and the target band is narrow. Drag the low evening sun until the long sunset shadow ends exactly on the flag. Steady hands, over!",
       "hints": [
         "Sunset = Gün batımı",
         "Precision = Hassaslık",
-        "Steady = Dikkatli"
+        "Steady = Sabit"
       ],
       "vocab": {
         "sunset": "gün batımı",
@@ -431,10 +431,10 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "SHADOW ACADEMY GRADUATE! The sunset silhouette ended exactly on the flag. Precision duty complete, over!",
+      "success": "The sunset silhouette ended exactly on the flag. Good precision, over!",
       "too_short": "Close but short! Nudge the sun even lower toward the horizon, then lock it in again, over!",
       "too_long": "Overshot! The shadow slipped past the flag. Raise the sun just a touch and retry, over!",
-      "wrong_side": "The shadow went the wrong way! For a sunset arrow to the EAST the sun must sit in the WEST, over!"
+      "wrong_side": "The shadow went the wrong way! For a shadow to the EAST, the sun must sit in the WEST, over!"
     }
   },
   {
@@ -467,8 +467,8 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "The giant shadow marched all the way east and touched the flag! Distance and a flat sun made it grow, over!",
-      "too_short": "Snow shadow stopped short! March the sun further WEST and keep it flat to stretch the shadow, over!",
+      "success": "The giant shadow marched all the way east and touched the flag, over!",
+      "too_short": "The shadow stopped short! March the sun further WEST and keep it low to stretch the shadow, over!",
       "too_long": "Overshot the wide band! Lift the sun just a little to pull the shadow back, over!",
       "wrong_side": "Wrong side! For an east flag the sun must stay on the WEST side, over!"
     }
@@ -503,7 +503,7 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "Pixel-perfect landing! The narrow band is filled exactly by the shadow tip. Maximum precision, over!",
+      "success": "Pixel-perfect! The shadow tip landed inside the narrow band, over!",
       "too_short": "So close, still short of the flag! Lower the sun toward the horizon to stretch it to the tip, over!",
       "too_long": "The tip slipped past the narrow band! Raise the sun a touch and retry, over!",
       "wrong_side": "Wrong side, agent! A west flag needs the sun parked on the EAST side, over!"
@@ -514,7 +514,7 @@
     "level_type": "mirror",
     "physics_concept": "Mirror 1: First Bounce (İlk Yansıma)",
     "guide_data": {
-      "radio_prompt": "Light lab open! A laser fires straight at the mirror and the receiver pad waits 150 steps to the EAST of the mirror. Tilt the mirror gently so the beam bends into the pad — the bounced angle is the angle you aimed, over!",
+      "radio_prompt": "Light lab open! A laser fires straight at the mirror, and the receiver pad is 150 steps EAST of the mirror. Tilt the mirror gently so the beam bounces onto the pad. Light leaves a mirror at the same angle it comes in, over!",
       "hints": [
         "Bounced angle comes back double (Yansıyan açı iki kat döner)",
         "Flat mirror = beam far ahead (Yatık ayna = ışık ileri)",
@@ -539,10 +539,10 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "First bounce, perfect landing! The beam bent straight into the receiver. The angle you bounce it is the angle you aim, over!",
+      "success": "First bounce, perfect landing! The beam went straight into the receiver, over!",
       "too_short": "The light fell short of the pad! Flatten the mirror a little so the beam bends less and lands further, over!",
       "too_long": "The light flew past the receiver! Tilt the mirror up a bit to shorten the throw, over!",
-      "wrong_side": "The beam never reached the ground! It flew back or up — re-aim the mirror gently, over!"
+      "wrong_side": "The beam never reached the ground! It flew back or up. Re-aim the mirror gently, over!"
     }
   },
   {
@@ -575,10 +575,10 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "Beautiful long throw! The reflected spot hit the receiver dead centre. Light obeyed the angle, over!",
+      "success": "Long throw! The reflected spot hit the receiver dead centre, over!",
       "too_short": "The spot stopped short of the receiver! Flatten the mirror and let the light fly, over!",
-      "too_long": "Too hot, the beam overshot the pad! Raise the tilt slightly to shrink the throw, over!",
-      "wrong_side": "No landing! The beam went up or backwards — set the mirror tilt gently, over!"
+      "too_long": "Too far, the beam overshot the pad! Raise the tilt slightly to shorten the throw, over!",
+      "wrong_side": "No landing! The beam went up or backwards. Set the mirror tilt gently, over!"
     }
   },
   {
@@ -586,7 +586,7 @@
     "level_type": "mirror",
     "physics_concept": "Mirror 3: Gentle Angle, Giant Throw (Nazik Açı, Dev Atış)",
     "guide_data": {
-      "radio_prompt": "Optics challenge! The receiver waits 320 steps EAST, almost at the wall. Only a very gentle tilt sends light that far: keep the mirror nearly flat. Small hands, big throw, over!",
+      "radio_prompt": "Optics challenge! The receiver waits 320 steps EAST, almost at the wall. Only a very gentle tilt sends light that far: keep the mirror nearly flat. Small tilt, big throw, over!",
       "hints": [
         "Gentle tilt = giant throw (Nazik eğim = dev atış)",
         "Small angles, big changes (Küçük açılar, büyük değişim)",
@@ -611,10 +611,10 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "The gentle tilt threw the beam all the way into the receiver! Small angle, giant effect, over!",
+      "success": "The gentle tilt threw the beam all the way into the receiver, over!",
       "too_short": "The beam dropped early! Make the mirror even flatter so the throw reaches the wall, over!",
       "too_long": "The beam crossed the pad and hit the wall beyond it! Tilt up a hair, over!",
-      "wrong_side": "The light never landed! It left the lab — flatten the mirror and re-aim, over!"
+      "wrong_side": "The light never landed! It left the lab. Flatten the mirror and re-aim, over!"
     }
   },
   {
@@ -646,10 +646,10 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "Amazing back-west bounce! You proved the mirror flips sides past 45 degrees, over!",
+      "success": "The beam bounced back west onto the receiver! Past 45 degrees the mirror sends the light to the other side, over!",
       "too_short": "The light is still chasing EAST! Steepen the mirror past 45 degrees to bend it back west, over!",
       "too_long": "The light flipped too far west and overshot past the receiver! Ease the tilt back a touch, over!",
-      "wrong_side": "The light is still chasing EAST or flew straight up! Past 45 degrees the bounce flips back west — steepen the mirror, over!"
+      "wrong_side": "The light is still chasing EAST or flew straight up! Past 45 degrees the bounce flips back west, so steepen the mirror, over!"
     }
   },
   {
@@ -657,7 +657,7 @@
     "level_type": "mirror",
     "physics_concept": "Mirror 5: Precision Optics (Hassas Optik)",
     "guide_data": {
-      "radio_prompt": "FINAL OPTICS EXAM! The receiver sits 380 steps EAST and the band is razor thin! Only one tiny window of tilt lands the light on it. Breathe steady, hands gentle. Graduation, over!",
+      "radio_prompt": "Final optics exam! The receiver is 380 steps EAST and the band is razor thin. Only a tiny range of tilt lands the light on it. Keep your hands steady and pass this one to graduate, over!",
       "hints": [
         "Razor thin band = pixel precision (Jilet gibi şerit)",
         "Signal steady! Hands gentle (Sinyal sakin, el yumuşak)",
@@ -683,10 +683,10 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "GRAND MASTER OPTICS GRADUATE! The beam kissed the thin receiver exactly. The light lab is proud, over!",
+      "success": "Optics exam passed! The beam landed exactly on the thin receiver, over!",
       "too_short": "The beam missed the thin band by a breath! Flatten the mirror by a hair, over!",
       "too_long": "A hair past the band! Raise the tilt by a breath, over!",
-      "wrong_side": "The beam escaped the lab without landing! Bring the tilt back into the golden window, over!"
+      "wrong_side": "The beam escaped the lab without landing! Bring the tilt back into the narrow window, over!"
     }
   },
   {
@@ -694,7 +694,7 @@
     "level_type": "ramp",
     "physics_concept": "Gentle Incline on the Wet Board (Islak Tahtada Düşük Eğim)",
     "guide_data": {
-      "radio_prompt": "Ramp mission! The cart sits on top of a gentle wet board ramp. A soft slope gives the cart a short coast. Guide the operator to release it so the cart stops 240 steps down the ramp, over!",
+      "radio_prompt": "Ramp mission! The cart sits on top of a gentle wet board ramp. A soft slope gives the cart a short coast. Tell your operator how to tilt the board so the released cart stops 240 steps from the foot of the ramp, over!",
       "hints": [
         "Wet board = ıslak tahta (kaygan rampa, cart kolay kayar)",
         "Gentle = hafif / düşük eğim",
@@ -719,10 +719,10 @@
       "unit": "px"
     },
     "feedback": {
-      "too_shallow": "The slope was too gentle! The cart never even started sliding — tilt it steeper, over!",
-      "too_short": "Almost there! The cart stopped before the landing pad — give it a steeper board next scan, over!",
+      "too_shallow": "The slope was too gentle! The cart never even started sliding. Tilt it steeper, over!",
+      "too_short": "Almost there! The cart stopped before the landing pad. Make the board a little steeper, over!",
       "too_long": "Too steep! The cart rocketed past the pad! Flatten the board a bit, over!",
-      "success": "Picture-perfect release! The cart kissed the pad and parked right on the mark! Outstanding teamwork!"
+      "success": "Good release! The cart parked right on the pad, over!"
     }
   },
   {
@@ -730,7 +730,7 @@
     "level_type": "ramp",
     "physics_concept": "Standard Wooden Ramp (Standart Ahşap Rampa)",
     "guide_data": {
-      "radio_prompt": "Attention agent! New terrain: a standard wooden ramp, medium slope yields a medium glide. Release the cart so it halts 200 steps from the ramp foot, over!",
+      "radio_prompt": "New terrain, agent: a standard wooden ramp. A medium slope gives a medium glide. Release the cart so it halts 200 steps from the foot of the ramp, over!",
       "hints": [
         "Wood = ahşap rampa",
         "Medium slope = orta eğim",
@@ -754,10 +754,10 @@
       "unit": "px"
     },
     "feedback": {
-      "too_shallow": "Static friction won — the cart stayed parked on the board! Raise the incline, over!",
-      "too_short": "Not enough angle! Short of the pad by a whisker — steepen the ramp, over!",
-      "too_long": "Whoa! Way past the pad — that was a rollercoaster! Ease up on the tilt, over!",
-      "success": "Bullseye! The wooden ramp delivered the cart exactly where it belongs! Splendid!"
+      "too_shallow": "Static friction won, and the cart stayed parked on the board! Raise the incline, over!",
+      "too_short": "Not enough angle! Just short of the pad. Steepen the ramp, over!",
+      "too_long": "Whoa! Way past the pad. Ease up on the tilt, over!",
+      "success": "Bullseye! The cart stopped exactly on the pad, over!"
     }
   },
   {
@@ -767,9 +767,9 @@
     "guide_data": {
       "radio_prompt": "Mission scan: this ramp is covered in rough carpet. Friction bites hard, so only a steep board can push the cart loose from rest. Target halt: 160 steps from the foot, over!",
       "hints": [
-        "Rough carpet = pürüzlü halı (aksak sürtünme!)",
+        "Rough carpet = pürüzlü halı (yüksek sürtünme!)",
         "Steep = dik",
-        "Critical slope = kritik eğim (altında arabacı kımıldamaz)"
+        "Critical slope = kritik eğim (altında araba kımıldamaz)"
       ],
       "vocab": {
         "carpet": "halı",
@@ -789,18 +789,18 @@
       "unit": "px"
     },
     "feedback": {
-      "too_shallow": "Carpet grabs everything — the cart never broke away! Go steep, way steeper, over!",
+      "too_shallow": "The carpet holds the cart and it never broke away! Make the board much steeper, over!",
       "too_short": "Still short of the pad! More tilt to beat the carpet, over!",
-      "too_long": "Blasting past the pad! Tame the angle down a notch, over!",
-      "success": "That steep-board read was textbook physics! The cart stopped dead on the pad! Bravo!"
+      "too_long": "Way past the pad! Bring the angle down a notch, over!",
+      "success": "Good call! The steep board got the cart moving, and it stopped dead on the pad, over!"
     }
   },
   {
     "level_id": 24,
     "level_type": "ramp",
-    "physics_concept": "Long Run-Out Glass Ramp (Uzun Duru Cam Rampa)",
+    "physics_concept": "Long Run-Out Glass Ramp (Uzun Kaymalı Cam Rampa)",
     "guide_data": {
-      "radio_prompt": "Final-step scan: a glassy ramp over a long slippery ground. The cart glides far, so the correct release angle is modest. Land the cart 300 steps out, over!",
+      "radio_prompt": "Next to last mission: a glass ramp over long, slippery ground. The cart glides far, so it needs only a modest angle. Land the cart 300 steps out, over!",
       "hints": [
         "Glass = cam (akıcı rampa)",
         "Long slippery ground = uzun kaygan zemin",
@@ -809,7 +809,7 @@
       "vocab": {
         "glass": "cam",
         "slippery": "kaygan",
-        "run-out": "durulma mesafesi",
+        "run-out": "duruş mesafesi",
         "momentum": "momentum"
       }
     },
@@ -824,10 +824,10 @@
       "unit": "px"
     },
     "feedback": {
-      "too_shallow": "Barely a nudge — the cart froze on the glass! Push the angle up, over!",
-      "too_short": "Atoms from the pad! A touch steeper finishes the job, over!",
-      "too_long": "Too much angle! The slick ground carried the cart miles past — calm it down, over!",
-      "success": "Silky run! The glass ramp swung the cart straight onto the pad! Precision flying, over!"
+      "too_shallow": "The cart did not move on the glass! Push the angle up, over!",
+      "too_short": "Just short of the pad! A touch steeper finishes the job, over!",
+      "too_long": "Too much angle! The slick ground carried the cart far past the pad. Lower the tilt, over!",
+      "success": "Smooth run! The cart glided down the glass ramp and stopped on the pad, over!"
     }
   },
   {
@@ -835,7 +835,7 @@
     "level_type": "ramp",
     "physics_concept": "Steep Gravel Ramp Grand Final (Dik Çakıl Rampa Final)",
     "guide_data": {
-      "radio_prompt": "Grand finale, agents! Coarse gravel on the ramp BRUTES the friction, so it needs the steepest release of the whole campaign. Park the cart 260 steps from the foot and bring the campaign home, over!",
+      "radio_prompt": "Last mission, agents! The ramp is covered in coarse gravel, so friction is high and the cart needs a steep release. Park the cart 260 steps from the foot and finish the campaign, over!",
       "hints": [
         "Gravel = çakıl (yüksek sürtünme)",
         "Steep release = dik bırakış",
@@ -858,10 +858,10 @@
       "unit": "px"
     },
     "feedback": {
-      "too_shallow": "The gravel pinned the cart — no motion at that tilt! Maximum steepness needed, over!",
-      "too_short": "So close! One notch steeper flips it onto the pad, over!",
+      "too_shallow": "The gravel held the cart, and it did not move at that tilt! Make it steeper, over!",
+      "too_short": "So close! One notch steeper puts it on the pad, over!",
       "too_long": "Cart overshot the pad badly! Pull the tilt back, over!",
-      "success": "CAMPAIGN COMPLETE! The steep gravel run dropped the cart dead-on the pad — you two are a legendary physics duo, over and out!!"
+      "success": "CAMPAIGN COMPLETE! The cart came down the steep gravel and stopped right on the pad. Great teamwork, you two. Over and out!"
     }
   }
 ]

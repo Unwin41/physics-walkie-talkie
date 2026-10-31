@@ -49,31 +49,7 @@ Kampanyayı sıfırdan oynamadan herhangi bir göreve başlamak için:
   **OPEN ALL MISSIONS · TEST** düğmesi tüm görevleri oturumluk açar (sunucu
   `select_level { force: true }` bayrağını kabul eder).
 
-## Öğretmen paneli
-
-`http://localhost:3000/teacher` adresi, sınıf içindeki tüm frekansları (odaları)
-canlı izleyen okunabilir bir konsol açar — saniyede yarım kez yenilenir:
-
-- Açık oda kodları, Rehber/Operatör koltukları ve bağlantı durumları
-- Her odanın güncel görevi, kavramı, açılan görev ilerlemesi ve
-  **görev başına yıldız matrisi** (1–25)
-- Etkinlik defteri: frekans davetleri, hata/başarı kararları, kopma-tutma bilgisi
-- Üst şeritte sınıf özeti: aktif frekans, bağlı öğrenci, toplam yıldız,
-  kampanyayı tamamlayan oda sayısı
-- Sunucu yeniden başlatılmış ama ekibi hiç gelmemiş kampanyalar **KAYITLI**
-  rozetiyle görünür; ekibin eski çağrı adlarından ikisi gelirse oda canlanır.
-
-Panel salt-okunurdur ve kasıtlı olarak **gizli bilgi taşımaz**: hedef kuvvet,
-tolerans, doğru cevap, pad mesafesi ve görev bilgisi (`guide_data`) asla
-snapshot'a girmez — öğrenci sayfasının kaynağını açsa da iki oyuncu arasındaki
-bilgi boşluğu kırılmaz.
-
-İsteğe bağlı koruma: sunucuyu `TEACHER_KEY=ornek-anahtar node server.js` ile
-başlatırsanız panel anahtar ister (öğretmenin tarayıcısında bir kez saklanır).
-Ağdaki herkes `/api/teacher/rooms`'a ulaşabilir; okul LAN'ında açık bırakmak
-sorun değil, internette açılırsa mutlaka anahtar kullanın.
-
-## Araştırma modu: ön/son test ve CSV dışa aktarım
+## Araştırma modu: ön/son test
 
 Oyunun CLIL iddiasını ölçülebilir kılmak için Araştırma katmanı: aynı ölçme
 aracı kampanyadan **önce (PRE)** ve **sonra (POST)** uygulanır, kazanım
@@ -97,29 +73,14 @@ yeniden girerse eski denemenin ÜZERİNE yazılır — tekrar test sınıf
 ortalamasını şişiremez. Ad eşleştirmesi büyük/küçük harf ve boşluk
 körlüdür.
 
-**Öğretmen paneli — ÖN/SON TEST bölümü:** panel aynı snapshot'tan
-(`/api/teacher/rooms` → `exams` + `examQuestionIds`) beslenir. ÖN↔SON
-satırları oda kodu + çağrı adına göre eşleştirilir; yalnızca eşleşen
-öğrenciler üzerinden ortalama kazanım (toplam, kavram, kelime) gösterilir,
-eşleşmemiş tek-faz denemeler ayrı tabloda listelenir.
-
-**CSV dışa aktarım** (panel düğmeleri; UTF-8 BOM + `;` ayraç — Türkçe Excel
-doğrudan açar):
-
-- `pwt-gorevler-*.csv` — oda başına bir satır: koltuklar, görev/tip/yüzey,
-  açılan görev, toplam yıldız ve görev başına yıldız sütunları
-  (`gorev1_yildiz`... `gorev25_yildiz`).
-- `pwt-testler-*.csv` — deneme başına bir satır: faz, öğrenci, oda, puan,
-  yüzde, kavram/kelime puanı, mükerrer (üzerine yazım) bayrağı, eşleşme ve
-  kazanç sütunu + her soru için 1 (doğru) / 0 (yanlış) sütunları
-  (`q1_c01`... `q20_v10`). Madde analizi (güçlü/zayıf soru, güçlü/zayıf
-  öğrenci) bu dosyadan yapılır.
+**Sonuçlar:** her deneme `data/exams.json` dosyasına kaydedilir (faz,
+öğrenci, oda kodu, puan ve her sorunun doğru/yanlış bilgisi). ÖN↔SON
+eşleştirmesi oda kodu + çağrı adıyla bu dosyadan yapılır.
 
 **Çalışma deseni (önerilen):** A sınıfı 25 görevlik kampanyayı oynar, B
 sınıfı (kontrol) aynı konuları geleneksel yöntemle işler. Her iki sınıfa da
 PRE ve POST uygulanır; ortalama kazanç (POST−PRE) iki grup arasında
-karşılaştırılır ve madde analizi ile desteklenir. Sonuç, panelin istatistik
-şeridinde ve iki CSV dosyasında hazır bekler.
+karşılaştırılır ve madde analizi ile desteklenir.
 
 ## Kampanya dayanıklılığı ve yıldız otoritesi
 
@@ -146,13 +107,11 @@ npm install        # node_modules klasörü zaten geldiyse gerekmez
 npm start
 ```
 
-Ortam değişkenleri: `PORT` (varsayılan 3000), `TEACHER_KEY` (öğretmen paneli şifresi,
-isteğe bağlı; panel onu `X-Teacher-Key` başlığında gönderir, URL'de değil), `DATA_DIR`
-(varsayılan `./data`), `CORS_ORIGINS` (co-op soketine bağlanabilecek başka siteler,
+Ortam değişkenleri: `PORT` (varsayılan 3000), `DATA_DIR` (varsayılan `./data`), `CORS_ORIGINS` (co-op soketine bağlanabilecek başka siteler,
 virgülle ayrılmış; boşsa herkese açık — protokolde çerez ya da kimlik bilgisi yok).
 
 Sunucu taşkın korumalıdır: socket olayları (kilitleme/gönderme, telsiz, telemetri) ve
-sınav/öğretmen API'leri istemci başına hız sınırlıdır; sınırı aşan paketler düşürülür,
+sınav API'leri istemci başına hız sınırlıdır; sınırı aşan paketler düşürülür,
 oyun diğer herkes için devam eder.
 
 ### Testler ve sürüm hazırlığı
@@ -169,7 +128,6 @@ Ardından tarayıcıda **http://localhost:3000** adresini aç.
 
 - `index.html` → iki kişilik (co-op) mod, Socket.IO sunucusu üzerinden çalışır.
 - `/test` → öğrenci ön/son test sayfası (Araştırma modu, aşağıda).
-- `/teacher` → öğretmen konsolu: canlı sınıf izleme + CSV dışa aktarım.
 
 İki oyuncu için iki ayrı tarayıcı sekmesi/pencere açın:
 
@@ -189,10 +147,9 @@ project/
 │   ├── index.js           # Express 5 + Socket.IO kurulumu, createServer()
 │   ├── rooms.js           # oda/rol protokolü, hakemlik, yıldız otoritesi
 │   ├── levels.js          # levels.json + role göre süzülmüş görev paketleri
-│   ├── teacher.js         # /api/teacher/rooms (salt okunur öğretmen akışı)
 │   ├── exam.js            # /api/exam/* (ön/son test, sunucuda puanlama)
 │   ├── store.js           # data/rooms.json + data/exams.json (asenkron, atomik)
-│   └── limits.js          # hız sınırları (socket + HTTP), sabit zamanlı şifre karşılaştırma
+│   └── limits.js          # hız sınırları (socket + HTTP)
 ├── test/                  # node:test testleri (npm test); test/e2e: tarayıcı testleri
 ├── package.json
 ├── exam-bank.json         # 20 soruluk ön/son test havuzu + CEVAP ANAHTARI
@@ -202,8 +159,6 @@ project/
 └── public/
     ├── index.html         # co-op lobi + Guide / Operator HUD
     ├── app.js             # co-op istemci denetleyicisi
-    ├── teacher.html       # öğretmen paneli (canlı sınıf izleme + CSV)
-    ├── teacher.js         # panel istemcisi (2 sn'de bir snapshot çeker)
     ├── test.html          # öğrenci ön/son test sayfası (Araştırma modu)
     ├── test.js            # test istemcisi (banka + puanlama API'si)
     ├── physics.js         # kasa fiziği, canvas, telemetri

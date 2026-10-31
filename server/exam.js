@@ -27,7 +27,6 @@ const EXAM_PUBLIC_QUESTIONS = EXAM_BANK.questions.map((q) => ({
 
 const EXAM_CONCEPT_TOTAL = EXAM_BANK.questions.filter((q) => q.type === 'concept').length;
 const EXAM_VOCAB_TOTAL = EXAM_BANK.questions.length - EXAM_CONCEPT_TOTAL;
-const EXAM_QUESTION_IDS = EXAM_BANK.questions.map((q) => q.id);
 
 /** Dedupe key: phase + room code + case-blind call sign. A retake overwrites
  *  only its own phase's attempt, so re-testing cannot inflate class means. */
@@ -39,27 +38,8 @@ function examKey(phase, roomCode, name) {
   ].join('|');
 }
 
-/** Raw PRE/POST rows for the teacher snapshot, oldest first. `items` is the
- *  0/1 correctness vector aligned to EXAM_QUESTION_IDS. */
-function examRows(examStore) {
-  return Array.from(examStore.attempts.values())
-    .sort((a, b) => a.submittedAt - b.submittedAt)
-    .map((attempt) => ({
-      phase: attempt.phase,
-      name: attempt.name,
-      roomCode: attempt.roomCode,
-      submittedAt: attempt.submittedAt,
-      score: attempt.score,
-      total: attempt.total,
-      conceptScore: attempt.conceptScore,
-      vocabScore: attempt.vocabScore,
-      retake: !!attempt.retake,
-      items: (attempt.answers || []).map((a) => a.correct)
-    }));
-}
-
 function mountExam(app, examStore) {
-  /** The whole instrument with the key stripped. No teacher key: every student
+  /** The whole instrument with the key stripped. Open to all: every student
    *  page needs it to run the test, and it carries nothing private. */
   app.get('/api/exam/bank', (req, res) => {
     res.json({
@@ -147,4 +127,4 @@ function mountExam(app, examStore) {
   });
 }
 
-module.exports = { mountExam, examRows, examKey, EXAM_QUESTION_IDS };
+module.exports = { mountExam, examKey };

@@ -23,15 +23,8 @@ const { buildLeaderboard } = require('./leaderboard');
 /** How long a player's seat is held after a dropped connection (ms). */
 const RECONNECT_GRACE_MS = 10000;
 
-const ROOM_LOG_LIMIT = 24;
-
 // Unambiguous alphabet: no 0/O, 1/I/L. Codes are always 4 characters.
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-
-/** Turkish role labels for the teacher console activity trail. */
-function roleTr(role) {
-  return role === 'guide' ? 'Rehber' : 'Operatör';
-}
 
 function otherRole(role) {
   return role === 'guide' ? 'operator' : 'guide';
@@ -102,7 +95,7 @@ function currentLevelSolved(room) {
 
 /**
  * Wire the room protocol onto `io`. `rooms` (roomId -> room) is shared with
- * the teacher feed; `roomStore` persists campaigns between restarts.
+ * the server instance; `roomStore` persists campaigns between restarts.
  */
 function attachRooms(io, { rooms, roomStore }) {
   /** socket.id -> { roomId, role }; kept through a disconnect so a rejoin can claim it. */
@@ -129,22 +122,13 @@ function attachRooms(io, { rooms, roomStore }) {
           const reserved = room.savedSeats && room.savedSeats[role];
           return live || reserved ? { role, name: live || reserved } : null;
         })
-        .filter(Boolean),
-      log: (room.log || []).slice(-ROOM_LOG_LIMIT)
+        .filter(Boolean)
     });
   }
 
-  /**
-   * Append to the room's activity trail (rendered on the teacher console) and
-   * bump the room's last-activity stamp. Messages carry finished facts only —
-   * never a target force, tolerance, quiz answer or mission brief — so the feed
-   * cannot leak the information gap between the two seats. (Results the game
-   * itself broadcasts to both players, like a wrong quiz pick, are fair game.)
-   */
-  function logRoom(room, message) {
+  /** Bump the room's last-activity stamp. */
+  function touchRoom(room) {
     room.lastActivity = Date.now();
-    room.log.push({ t: Date.now(), msg: message });
-    if (room.log.length > ROOM_LOG_LIMIT) room.log.splice(0, room.log.length - ROOM_LOG_LIMIT);
   }
 
   /**
@@ -173,11 +157,10 @@ function attachRooms(io, { rooms, roomStore }) {
 
   /**
    * Shared tail of every verdict: count a miss, unlock the next mission on a
-   * win, award stars, log for the teacher and send the result to both seats.
-   * `fields` holds the mode-specific evaluation figures; `logs` is the
-   * [success, miss] teacher-log pair.
+   * win, award stars and send the result to both seats. `fields` holds the
+   * mode-specific evaluation figures.
    */
-  function publishVerdict(room, level, outcome, fields, logs) {
+  function publishVerdict(room, level, outcome, fields) {
     const success = outcome === 'success';
     if (!success) room.levelErrors += 1;
     if (success) {
@@ -199,7 +182,7 @@ function attachRooms(io, { rooms, roomStore }) {
       evaluation.stars = storeStarsForSuccess(room, room.levelIndex + 1);
     }
 
-    logRoom(room, `Görev ${room.levelIndex + 1} ${success ? logs[0] : logs[1]}`);
+    touchRoom(room);
     io.to(room.id).emit('evaluation_result', evaluation);
   }
 
@@ -234,7 +217,6 @@ function attachRooms(io, { rooms, roomStore }) {
       createdAt: state.createdAt || Date.now(),
       lastActivity: Date.now(),
       finished: !!state.finished,
-      log: Array.isArray(state.log) ? state.log.slice() : [],
       levelErrors: 0,
       levelStartedAt: 0,
       revived: true,
@@ -244,7 +226,6 @@ function attachRooms(io, { rooms, roomStore }) {
       }, {})
     };
     rooms.set(code, room);
-    logRoom(room, `Frekans kayıtlardan geri geldi — ${room.levelIndex + 1}. görevden devam`);
     return room;
   }
 
@@ -302,8 +283,7 @@ function attachRooms(io, { rooms, roomStore }) {
   /** Remove a player for good and tell the partner the frequency is closed. */
   function removePlayer(room, role, message) {
     const partnerRole = otherRole(role);
-    const leaverName = room.players[role] ? room.players[role].name : null;
-    logRoom(room, `${leaverName ? `${roleTr(role)} ${leaverName}` : roleTr(role)} frekansı kapattı`);
+    touchRoom(room);
     detachSeat(room, role);
 
     const partner = room.players[partnerRole];
@@ -377,7 +357,6 @@ function attachRooms(io, { rooms, roomStore }) {
         createdAt: Date.now(),
         lastActivity: Date.now(),
         finished: false,
-        log: [],
         levelErrors: 0,
         levelStartedAt: 0,
         authoritativeStars: {},
@@ -385,7 +364,6 @@ function attachRooms(io, { rooms, roomStore }) {
       };
       rooms.set(room.id, room);
       joinRoom(room, 'guide', socket, name);
-      logRoom(room, `Rehber ${name} frekansı açtı`);
       persistRoom(room);
 
       socket.emit('room_created', { roomId: room.id, role: 'guide', name });
@@ -413,7 +391,7 @@ function attachRooms(io, { rooms, roomStore }) {
           seats.delete(prevSocketId);
           seatSocket(room, role, socket.id);
           socket.join(room.id);
-          logRoom(room, `${roleTr(role)} ${seat.name} yeniden bağlandı`);
+          touchRoom(room);
 
           socket.emit('room_joined', { roomId: room.id, role, name: seat.name, reconnected: true });
           socket.emit('room_update', roomUpdatePayload(room));
@@ -456,17 +434,14 @@ function attachRooms(io, { rooms, roomStore }) {
           : 'The seats on this frequency belong to its original call signs. Join with the radio name your partner knows you by.';
         socket.emit('join_error', { message });
         // A rejected caller must not leave a revived room live with nobody in
-        // it: it would never be cleaned up and /teacher would stop showing it
-        // as KAYITLI. The save on disk is untouched.
+        // it: it would never be cleaned up. The save on disk is untouched.
         if (room.revived && !room.players.guide && !room.players.operator) rooms.delete(roomId);
         return;
       }
 
       joinRoom(room, claimRole, socket, name);
       if (claimRole === 'operator') room.operatorReady = true;
-      logRoom(room, claimRole === 'operator'
-        ? `Operatör ${name} bağlandı — ${room.levelIndex + 1}. görev başladı`
-        : `Rehber ${name} koltuğuna geri döndü`);
+      touchRoom(room);
 
       socket.emit('room_joined', { roomId: room.id, role: claimRole, name: room.players[claimRole].name });
       io.to(room.id).emit('room_update', roomUpdatePayload(room));
@@ -519,7 +494,7 @@ function attachRooms(io, { rooms, roomStore }) {
       }
 
       room.levelIndex = requested - 1;
-      logRoom(room, force ? `Görev ${requested} seçildi (test modu)` : `Görev ${requested} seçildi`);
+      touchRoom(room);
       io.to(room.id).emit('stars_reported', { levelStars: room.levelStars });
       emitLevelStart(room);
       persistRoom(room);
@@ -528,7 +503,7 @@ function attachRooms(io, { rooms, roomStore }) {
     socket.on('restart_level', () => {
       const hit = seatedRoom();
       if (!hit) return;
-      logRoom(hit.room, `Görev ${hit.room.levelIndex + 1} yeniden başlatıldı`);
+      touchRoom(hit.room);
       emitLevelStart(hit.room);
     });
 
@@ -546,14 +521,14 @@ function attachRooms(io, { rooms, roomStore }) {
 
       if (room.levelIndex + 1 >= TOTAL_LEVELS) {
         room.finished = true;
-        logRoom(room, 'Kampanya tamamlandı — tebrikler!');
+        touchRoom(room);
         persistRoom(room);
         io.to(room.id).emit('game_completed');
         return;
       }
       room.levelIndex += 1;
       room.unlockedLevels = Math.max(room.unlockedLevels, room.levelIndex + 1);
-      logRoom(room, `Görev ${room.levelIndex + 1} açıldı`);
+      touchRoom(room);
       emitLevelStart(room);
       persistRoom(room);
     });
@@ -569,7 +544,7 @@ function attachRooms(io, { rooms, roomStore }) {
       room.authoritativeStars = {};
       room.levelTimes = {};
       room.finished = false;
-      logRoom(room, 'Kampanya sıfırlandı');
+      touchRoom(room);
       // Both screens drop the old star map (only the clicker cleared it locally).
       io.to(room.id).emit('stars_reported', { levelStars: room.levelStars });
       emitLevelStart(room);
@@ -606,10 +581,7 @@ function attachRooms(io, { rooms, roomStore }) {
           op.friction_coefficient, op.target_force, op.distance, PhysicsEval.TARGET_WIDTH
         ),
         unit: op.unit
-      }, [
-        'iniş başarılı — kasa hedefte durdu',
-        `iniş başarısız — ${outcome === 'too_low' ? 'kasa hedefin önünde kaldı' : 'hedef aşıldı'}`
-      ]);
+      });
     });
 
     // ---------- space exam (quiz levels) ----------
@@ -634,10 +606,7 @@ function attachRooms(io, { rooms, roomStore }) {
         fields.correctAnswer = level.quiz_data.correct_option;
         fields.explanation = level.quiz_data.explanation;
       }
-      publishVerdict(hit.room, level, correct ? 'success' : 'wrong', fields, [
-        `uzay sınavı — doğru cevap: ${answer}`,
-        `uzay sınavı — yanlış cevap: ${answer}`
-      ]);
+      publishVerdict(hit.room, level, correct ? 'success' : 'wrong', fields);
     });
 
     // ---------- sun & shadow missions (levels 11-15) ----------
@@ -674,10 +643,7 @@ function attachRooms(io, { rooms, roomStore }) {
         playerSun: sun,
         sunElevation: Math.round(elevation * 10) / 10,
         shadowLength: Math.round(tip.length)
-      }, [
-        'gölge görevi — gölge bayrağın üzerine düştü',
-        'gölge görevi — gölge hedefi ıskaladı'
-      ]);
+      });
     });
 
     /**
@@ -706,10 +672,7 @@ function attachRooms(io, { rooms, roomStore }) {
         beamAngle: MirrorEval.outgoingAngleRad(angle) * 180 / Math.PI,
         beamLanded: tip.landed,
         beamLength: tip.landed ? Math.round(MirrorEval.beamReach(md.pivot_x, md.pivot_y, angle)) : 0
-      }, [
-        "ayna görevi — ışık alıcı pad'e ulaştı",
-        'ayna görevi — hüzme hedefi ıskaladı'
-      ]);
+      });
     });
 
     /**
@@ -736,10 +699,7 @@ function attachRooms(io, { rooms, roomStore }) {
         // The run length is the cart's own ground run — NOT the pad distance,
         // which stays the Guide's knowledge (mirror the shadow/mirror payloads).
         runLength: Math.round(Math.min(run, RampEval.CANVAS_W))
-      }, [
-        "rampa görevi — arabacı pad'e durdu",
-        'rampa görevi — araba hedefe varmadı'
-      ]);
+      });
     });
 
     socket.on('report_stars', (data) => {
@@ -869,7 +829,7 @@ function attachRooms(io, { rooms, roomStore }) {
       // Keep the seat (and the socket map, so the old id can claim it back) and
       // tell the partner we are holding the frequency open.
       player.connected = false;
-      logRoom(room, `${roleTr(role)} ${player.name} bağlantısı koptu — koltuk ${RECONNECT_GRACE_MS / 1000} sn tutuluyor`);
+      touchRoom(room);
       const partner = room.players[otherRole(role)];
       if (partner && partner.connected) {
         io.to(partner.id).emit('partner_reconnecting', {

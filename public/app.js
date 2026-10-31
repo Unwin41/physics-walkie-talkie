@@ -869,18 +869,18 @@ function bootGame() {
     const presets = isMirror ? {
       increase: '"Flatten the mirror!"',
       decrease: '"Steepen the mirror!"',
-      pull_right: '"Bounce it past 45 — flip the light!"',
-      ready: '"Hold that tilt — locking in now, over!"'
+      pull_right: '"Tilt past 45° to flip the light!"',
+      ready: '"Hold that tilt, locking in now, over!"'
     } : isShadow ? {
       increase: '"Move the sun higher!"',
       decrease: '"Move the sun lower!"',
       pull_right: '"Push the sun the other way!"',
-      ready: '"Hold it there — locking in now, over!"'
+      ready: '"Hold it there, locking in now, over!"'
     } : isRamp ? {
       increase: '"Steepen the ramp!"',
       decrease: '"Flatten the ramp!"',
       pull_right: '"Hold the cart steady!"',
-      ready: '"Hold the board there — locking the release, over!"'
+      ready: '"Hold the board there, locking the release, over!"'
     } : {
       increase: '"Increase the force!"',
       decrease: '"Decrease the force!"',
@@ -1399,7 +1399,7 @@ function bootGame() {
     el.btnGuideLockSun.addEventListener('click', () => {
       const packet = state.lastShadowPacket;
       if (!packet) {
-        addGuideLogItem('system', 'No telemetry yet — ask the Operator to move the sun first, over!');
+        addGuideLogItem('system', 'No telemetry yet. Ask the Operator to move the sun first, over!');
         return;
       }
       sfx.playRogerBeep();
@@ -1433,7 +1433,7 @@ function bootGame() {
     el.btnGuideLockMirror.addEventListener('click', () => {
       const packet = state.lastMirrorPacket;
       if (!packet) {
-        addGuideLogItem('system', 'No telemetry yet — ask the Operator to tilt the mirror, over!');
+        addGuideLogItem('system', 'No telemetry yet. Ask the Operator to tilt the mirror, over!');
         return;
       }
       sfx.playRogerBeep();
@@ -1466,7 +1466,7 @@ function bootGame() {
     el.btnGuideLockRamp.addEventListener('click', () => {
       const packet = state.lastRampPacket;
       if (!packet) {
-        addGuideLogItem('system', 'No telemetry yet — ask the Operator to tilt the ramp, over!');
+        addGuideLogItem('system', 'No telemetry yet. Ask the Operator to tilt the ramp, over!');
         return;
       }
       sfx.playRogerBeep();
@@ -1722,7 +1722,7 @@ function bootGame() {
     if (subEl) {
       subEl.textContent = isGuide
         ? 'You now read the radio orders. Physics data is hidden from you.'
-        : 'You now control the force vectors. No more text instructions!';
+        : 'You now work the lab. The text instructions are hidden from you.';
     }
     el.swapOverlay.classList.remove('hidden');
     el.swapOverlay.classList.remove('swap-animate');

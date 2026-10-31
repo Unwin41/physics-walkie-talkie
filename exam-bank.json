@@ -64,7 +64,7 @@
       "question": "A cart is released from the SAME height, but on a steeper ramp. Its stopping distance on the flat ground becomes ______.",
       "options": ["shorter", "longer, up to the ceiling H / mu_ground", "zero", "random"],
       "correct_index": 1,
-      "explanation": "A steeper ramp wastes less distance fighting ramp friction, so the flat run grows — but never beyond the ceiling H / mu_ground."
+      "explanation": "On a steeper ramp, ramp friction takes less from the cart, so the flat run grows. It never goes beyond the ceiling H / mu_ground."
     },
     {
       "id": "c08",
@@ -82,7 +82,7 @@
       "question": "Which planet is the LARGEST in our Solar System?",
       "options": ["Earth", "Saturn", "Jupiter", "Neptune"],
       "correct_index": 2,
-      "explanation": "Jupiter is the giant of the Solar System — more than twice the mass of all the other planets combined."
+      "explanation": "Jupiter is the giant of the Solar System: it has more than twice the mass of all the other planets combined."
     },
     {
       "id": "c10",
@@ -118,7 +118,7 @@
       "question": "Which Turkish meaning matches the English word SHADOW?",
       "options": ["ışık", "gölge", "güneş", "batı"],
       "correct_index": 1,
-      "explanation": "shadow = gölge. 'The flag is 240 steps to the WEST' — the shadow tip is your aiming tool in missions 11-15."
+      "explanation": "shadow = gölge. In missions 11-15 you aim with the shadow tip: 'The flag is 240 steps to the WEST'."
     },
     {
       "id": "v04",
@@ -145,7 +145,7 @@
       "question": "Which Turkish meaning matches the English word INCLINE (slope)?",
       "options": ["eğim", "hız", "kütle", "süre"],
       "correct_index": 0,
-      "explanation": "incline / slope = eğim. 'Steepen the ramp!' — the Operator's drag changes the incline."
+      "explanation": "incline / slope = eğim. When the Guide says 'Steepen the ramp!', the Operator drags to change the incline."
     },
     {
       "id": "v07",
@@ -154,7 +154,7 @@
       "question": "Which Turkish meaning matches the English word RELEASE (verb, a cart)?",
       "options": ["bırakmak", "itmek", "çekmek", "tutmak"],
       "correct_index": 0,
-      "explanation": "release = bırakmak. 'LOCK IN RELEASE' — the cart is released from rest at the top of the ramp."
+      "explanation": "release = bırakmak. When the Guide locks the release, the cart starts from rest at the top of the ramp."
     },
     {
       "id": "v08",

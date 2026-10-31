@@ -108,7 +108,7 @@
     var name = els.nameInput.value.trim().slice(0, 24);
     var code = els.codeInput.value.trim().toUpperCase().slice(0, 4);
     if (!name) {
-      els.startError.textContent = 'Write your name / call sign first — the researcher pairs PRE and POST by it.';
+      els.startError.textContent = 'Write your name / call sign first. The researcher uses it to match your PRE and POST tests.';
       els.nameInput.focus();
       return;
     }
@@ -200,7 +200,7 @@
     if (state.submitting) return;
     var unanswered = state.answers.filter(function (a) { return a === null; }).length;
     if (unanswered > 0) {
-      els.quizError.textContent = unanswered + ' question(s) still open — use BACK to reach them. An empty question counts as wrong.';
+      els.quizError.textContent = unanswered + ' question(s) still open. Use BACK to reach them. An empty question counts as wrong.';
       return;
     }
     els.quizError.textContent = '';
@@ -233,7 +233,7 @@
         state.submitting = false;
         els.btnSubmit.disabled = false;
         var message = err && err.message === 'name_required' ? 'The server wants a name.' :
-          err && err.message === 'answers_required' ? 'No answers reached the server — try again.' :
+          err && err.message === 'answers_required' ? 'No answers reached the server. Try again.' :
           'Could not reach the server (' + (err && err.message ? err.message : 'network') + '). Nothing was saved; your picks are still on screen.';
         els.quizError.textContent = message;
       });
@@ -244,7 +244,7 @@
   function paintResult(result) {
     var retake = !!result.retake;
     els.resultHeading.textContent =
-      (state.phase === 'post' ? 'POST-TEST' : 'PRE-TEST') + ' — ' +
+      (state.phase === 'post' ? 'POST-TEST' : 'PRE-TEST') + ' · ' +
       result.score + '/' + result.total;
 
     els.scoreRow.innerHTML =
@@ -253,8 +253,8 @@
       scoreCard('VOCABULARY', result.vocabScore, '/' + result.vocabTotal);
 
     els.resultNote.textContent = retake
-      ? 'Note: this phase already had an attempt under this call sign, so it was OVERWRITTEN — the researcher always sees your latest attempt only.'
-      : 'Your attempt is saved. The researcher pairs it with the other phase later — same call sign, same room code.';
+      ? 'Note: you already took this phase under this call sign, so this attempt REPLACED the old one. The researcher only sees your latest attempt.'
+      : 'Your attempt is saved. The researcher will match it with your other test by call sign and room code.';
 
     els.review.innerHTML = result.review.map(function (item, i) {
       var pickedText = item.picked === null ? '— empty —' : item.options[item.picked];
@@ -344,7 +344,7 @@
     })
     .catch(function () {
       els.startError.textContent =
-        'The question bank could not be loaded — is the game server running? Reload the page once the radio is on air.';
+        'The question bank could not be loaded. Is the game server running? Reload the page once the radio is on air.';
       els.btnStart.disabled = true;
     });
 })();

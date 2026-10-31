@@ -9,7 +9,6 @@
  */
 'use strict';
 
-const crypto = require('crypto');
 
 function createBucket(burst, perSec) {
   let tokens = burst;
@@ -92,11 +91,4 @@ function httpRateLimit(burst, perSec) {
   };
 }
 
-/** Constant-time string comparison for the teacher key. */
-function sameSecret(given, expected) {
-  const a = Buffer.from(String(given || ''));
-  const b = Buffer.from(String(expected || ''));
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
-module.exports = { createBucket, socketRateLimit, httpRateLimit, sameSecret, SOCKET_BUCKETS };
+module.exports = { createBucket, socketRateLimit, httpRateLimit, SOCKET_BUCKETS };
