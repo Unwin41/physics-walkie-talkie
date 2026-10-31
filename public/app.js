@@ -218,6 +218,10 @@ function bootGame() {
     notebookVocabList: document.getElementById('notebook-vocab-list'),
     btnOpenNotebook: document.getElementById('btn-open-notebook'),
     btnCloseNotebook: document.getElementById('btn-close-notebook'),
+    leaderboardOverlay: document.getElementById('leaderboard-overlay'),
+    leaderboardList: document.getElementById('leaderboard-list'),
+    btnOpenLeaderboard: document.getElementById('btn-open-leaderboard'),
+    btnCloseLeaderboard: document.getElementById('btn-close-leaderboard'),
     swapOverlay: document.getElementById('swap-overlay'),
     levelSelectGrid: document.getElementById('level-select-grid'),
     btnSkipLevelSelect: document.getElementById('btn-skip-level-select'),
@@ -470,11 +474,65 @@ function bootGame() {
   });
 
   // ==================== LOBBY ACTIONS ====================
+  // A phone that slept or switched networks can hold a socket that still
+  // reports "connected" although the server dropped it; anything emitted on it
+  // is lost and the tap seems to do nothing. Lobby requests therefore wait for
+  // a reply, and when none comes they force a fresh connection and resend.
+  const LOBBY_REPLY_MS = 6000;
+  const LOBBY_ATTEMPTS = 3;
+  let lobbyRequest = null;
+
+  function setLobbyBusy(busy) {
+    el.btnCreateRoom.disabled = busy;
+    el.btnJoinRoom.disabled = busy;
+  }
+
+  function finishLobbyRequest() {
+    if (!lobbyRequest) return;
+    clearTimeout(lobbyRequest.timer);
+    socket.off('connect', lobbyRequest.send);
+    lobbyRequest = null;
+    setLobbyBusy(false);
+  }
+
+  function sendLobbyRequest(event, payload) {
+    if (lobbyRequest) return; // a double tap must not open two rooms
+    const request = { attempts: 0, timer: null, send: null };
+    request.send = () => {
+      if (lobbyRequest !== request) return;
+      // While offline nothing is emitted: the queued copy would arrive on
+      // reconnect alongside the resend and open a second room.
+      if (!socket.connected) {
+        socket.once('connect', request.send);
+        if (!socket.active) socket.connect();
+        return;
+      }
+      request.attempts += 1;
+      socket.emit(event, payload);
+      clearTimeout(request.timer);
+      request.timer = setTimeout(() => {
+        if (lobbyRequest !== request) return;
+        if (request.attempts >= LOBBY_ATTEMPTS) {
+          finishLobbyRequest();
+          showNotification('The radio server is not answering. Check your connection and try again.', 5000);
+          return;
+        }
+        showNotification('Reconnecting to the radio server...', 3000);
+        socket.once('connect', request.send);
+        socket.disconnect().connect();
+      }, LOBBY_REPLY_MS);
+    };
+    lobbyRequest = request;
+    setLobbyBusy(true);
+    if (!socket.connected) showNotification('Connecting to the radio server...', 3000);
+    request.send();
+  }
+
   el.btnCreateRoom.addEventListener('click', () => {
     sfx.init();
     const name = el.createNameInput.value.trim() || 'Echo Leader';
     state.playerName = name;
-    socket.emit('create_room', { name });
+    sendLobbyRequest('create_room', { name });
   });
 
   el.btnJoinRoom.addEventListener('click', () => {
@@ -483,7 +541,7 @@ function bootGame() {
     const name = el.joinNameInput.value.trim() || 'Field Agent';
     if (roomId.length !== 4) { showNotification('Please enter a valid 4-digit room code.'); return; }
     state.playerName = name;
-    socket.emit('join_room', { roomId, name });
+    sendLobbyRequest('join_room', { roomId, name });
   });
 
   el.btnCopyCode.addEventListener('click', () => {
@@ -496,6 +554,7 @@ function bootGame() {
 
   // ==================== SOCKET: ROOM EVENTS ====================
   socket.on('room_created', (data) => {
+    finishLobbyRequest();
     state.roomId = data.roomId;
     state.role = data.role;
     el.roomTag.classList.remove('hidden');
@@ -510,6 +569,7 @@ function bootGame() {
   });
 
   socket.on('room_joined', (data) => {
+    finishLobbyRequest();
     state.roomId = data.roomId;
     state.role = data.role;
     el.roomTag.classList.remove('hidden');
@@ -528,6 +588,7 @@ function bootGame() {
   });
 
   socket.on('join_error', (data) => {
+    finishLobbyRequest();
     sfx.playErrorThud();
     showNotification(data.message);
   });
@@ -1778,6 +1839,64 @@ function bootGame() {
   if (el.btnCloseNotebook) {
     el.btnCloseNotebook.addEventListener('click', () => {
       if (el.notebookOverlay) el.notebookOverlay.classList.add('hidden');
+    });
+  }
+
+  // ==================== LEADERBOARD OVERLAY ====================
+  function formatRaceTime(seconds) {
+    if (seconds < 60) return `${seconds.toFixed(1)}s`;
+    const m = Math.floor(seconds / 60);
+    const rest = seconds - m * 60;
+    return `${m}:${rest < 10 ? '0' : ''}${rest.toFixed(1)}`;
+  }
+
+  function renderLeaderboard(data) {
+    const list = el.leaderboardList;
+    if (!list) return;
+    const teams = (data && data.teams) || [];
+    list.innerHTML = '';
+    if (!teams.length) {
+      list.innerHTML = '<p class="notebook-empty">No missions solved yet. Be the first team on the board!</p>';
+      return;
+    }
+    teams.forEach((row, i) => {
+      const item = document.createElement('div');
+      item.className = `leaderboard-row${i < 3 ? ` leaderboard-top-${i + 1}` : ''}`;
+      const rank = document.createElement('span');
+      rank.className = 'leaderboard-rank';
+      rank.textContent = String(i + 1);
+      const team = document.createElement('span');
+      team.className = 'leaderboard-team';
+      team.textContent = row.team; // call signs are student input: never innerHTML
+      const solved = document.createElement('span');
+      solved.className = 'leaderboard-solved';
+      solved.textContent = `${row.solved}/${data.totalLevels} missions`;
+      const time = document.createElement('span');
+      time.className = 'leaderboard-time';
+      time.textContent = formatRaceTime(row.total);
+      item.append(rank, team, solved, time);
+      list.appendChild(item);
+    });
+  }
+
+  socket.on('leaderboard_data', renderLeaderboard);
+
+  if (el.btnOpenLeaderboard) {
+    el.btnOpenLeaderboard.addEventListener('click', () => {
+      if (!el.leaderboardOverlay) return;
+      if (el.leaderboardList) {
+        el.leaderboardList.innerHTML = socket.connected
+          ? '<p class="notebook-empty">Loading the leaderboard...</p>'
+          : '<p class="notebook-empty">Server offline. Try again once the radio connects.</p>';
+      }
+      socket.emit('leaderboard_request');
+      el.leaderboardOverlay.classList.remove('hidden');
+    });
+  }
+
+  if (el.btnCloseLeaderboard) {
+    el.btnCloseLeaderboard.addEventListener('click', () => {
+      if (el.leaderboardOverlay) el.leaderboardOverlay.classList.add('hidden');
     });
   }
 

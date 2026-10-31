@@ -18,8 +18,19 @@
   <script src="config.js"></script>
   <script>
     (function () {
+      // The Android app ships this page inside the APK, where there is no
+      // same-origin server, so the address typed into the error banner is
+      // remembered on the device. ?server= also updates the remembered one.
+      var SERVER_KEY = 'pwt-server';
+      function readSaved() {
+        try { return localStorage.getItem(SERVER_KEY) || ''; } catch (e) { return ''; }
+      }
+      function save(value) {
+        try { localStorage.setItem(SERVER_KEY, value); } catch (e) { /* private mode */ }
+      }
       var params = new URLSearchParams(window.location.search);
-      var base = (params.get('server') || window.PHYSICS_WALKIE_SERVER || '').replace(/\/+$/, '');
+      if (params.get('server')) save(params.get('server'));
+      var base = (params.get('server') || readSaved() || window.PHYSICS_WALKIE_SERVER || '').replace(/\/+$/, '');
       window.PHYSICS_WALKIE_SERVER = base;
 
       var socketTag = document.createElement('script');
@@ -36,7 +47,18 @@
         banner.className = 'server-error-banner';
         banner.innerHTML = '<strong>Co-op server unreachable.</strong> ' +
           'Tried <code>' + (base || 'this page\'s own origin') + '</code>. ' +
-          'Open this page with <code>?server=https://your-server</code>.';
+          'Open this page with <code>?server=https://your-server</code>, or enter the address below.' +
+          '<form class="server-form">' +
+          '<input type="url" name="server" required placeholder="http://192.168.1.35:3000" autocomplete="url">' +
+          '<button type="submit">Connect</button>' +
+          '</form>';
+        var input = banner.querySelector('input');
+        input.value = base;
+        banner.querySelector('form').addEventListener('submit', function (event) {
+          event.preventDefault();
+          save(input.value.trim().replace(/\/+$/, ''));
+          window.location.replace(window.location.pathname);
+        });
         document.body.appendChild(banner);
       };
       document.head.appendChild(socketTag);
@@ -170,6 +192,13 @@
               <span>Connect to Radio</span>
             </button>
           </div>
+        </div>
+
+        <div class="lobby-leaderboard-row">
+          <button id="btn-open-leaderboard" class="btn btn-secondary elastic-btn">
+            <iconify-icon icon="pixelarticons:clock" class="btn-icon"></iconify-icon>
+            <span>Leaderboard</span>
+          </button>
         </div>
       </div>
     </section>
@@ -778,6 +807,25 @@
         <button id="btn-close-notebook" class="btn btn-secondary elastic-btn">
           <iconify-icon icon="pixelarticons:x" class="btn-icon-sm"></iconify-icon>
           <span>Close Notebook</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LEADERBOARD OVERLAY ==================== -->
+  <div id="leaderboard-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="leaderboard-title">
+    <div class="modal-card notebook-sheet leaderboard-card">
+      <div class="tape-strip top-tape"></div>
+      <div class="stamp-badge">FASTEST TEAMS</div>
+      <h3 id="leaderboard-title" class="modal-heading">Leaderboard</h3>
+      <p class="section-desc">Most missions solved wins; ties go to the lower total time (each team's best time per mission).</p>
+      <div id="leaderboard-list" class="leaderboard-list" aria-live="polite">
+        <!-- Populated dynamically via app.js -->
+      </div>
+      <div class="modal-actions">
+        <button id="btn-close-leaderboard" class="btn btn-secondary elastic-btn">
+          <iconify-icon icon="pixelarticons:x" class="btn-icon-sm"></iconify-icon>
+          <span>Close</span>
         </button>
       </div>
     </div>

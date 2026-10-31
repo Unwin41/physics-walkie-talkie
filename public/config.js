@@ -12,3 +12,9 @@
  * testing a fresh deployment (or an itch.io build) without editing files.
  */
 window.PHYSICS_WALKIE_SERVER = '';
+
+// The Android app (Capacitor) has no same-origin server, so it talks to the
+// deployed one. Browsers opening server.js keep using their own origin.
+if (window.Capacitor) {
+  window.PHYSICS_WALKIE_SERVER = 'https://physics-walkie-talkie-1.onrender.com';
+}

@@ -1873,6 +1873,25 @@ body.notebook-theme {
   border-radius: 4px;
 }
 .server-error-banner a { color: var(--color-terracotta-dark); font-weight: 700; }
+.server-error-banner .server-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.server-error-banner .server-form input {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 2px solid var(--color-charcoal);
+  border-radius: 8px;
+  font: inherit;
+}
+.server-error-banner .server-form button {
+  padding: 8px 16px;
+  border: 2px solid var(--color-charcoal);
+  border-radius: 8px;
+  background: var(--color-terracotta-dark);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
 
 /* ==================== DYNAMOMETER FORCE ZONES ==================== */
 .dyn-under { color: var(--color-chalk-yellow); }
@@ -3154,4 +3173,65 @@ canvas:focus-visible {
   .quiz-instruction { margin: 0 12px; }
   .quiz-option-btn { padding: 12px 10px 10px; font-size: 0.95rem; }
   .quiz-option-art { width: 64px; height: 64px; }
+}
+
+/* Lobby buttons wait for the server's reply after a tap (see sendLobbyRequest). */
+.lobby-actions-container .btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* ==================== LOBBY LEADERBOARD ==================== */
+.lobby-leaderboard-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 18px;
+}
+.leaderboard-card { max-width: 640px; max-height: 84vh; overflow-y: auto; }
+.leaderboard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0 6px;
+}
+.leaderboard-row {
+  display: grid;
+  grid-template-columns: 34px 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--color-paper);
+  border: 2px solid var(--color-charcoal);
+  border-radius: 8px;
+  box-shadow: var(--shadow-card-sm);
+}
+.leaderboard-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--color-charcoal);
+  border-radius: 50%;
+  background: var(--color-paper-shade);
+  font-family: 'Press Start 2P', monospace;
+  font-size: 10px;
+}
+.leaderboard-top-1 .leaderboard-rank { background: var(--color-chalk-yellow); }
+.leaderboard-top-2 .leaderboard-rank { background: #D9D6CF; }
+.leaderboard-top-3 .leaderboard-rank { background: #D9A273; }
+.leaderboard-team {
+  font-weight: bold;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.leaderboard-solved { color: var(--color-slate-muted); font-size: 0.9em; white-space: nowrap; text-align: left; }
+.leaderboard-time { font-family: 'Space Mono', monospace; font-weight: bold; white-space: nowrap; }
+
+@media (max-width: 520px) {
+  .leaderboard-row { grid-template-columns: 30px 1fr auto; row-gap: 2px; }
+  .leaderboard-solved { grid-column: 2; grid-row: 2; }
+  .leaderboard-time { grid-column: 3; grid-row: 1 / span 2; }
 }

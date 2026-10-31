@@ -44,6 +44,9 @@
     keyForm: document.getElementById('t-key-form'),
     keyInput: document.getElementById('t-key-input'),
     keyError: document.getElementById('t-key-error'),
+    boardSection: document.getElementById('t-board-section'),
+    boardTable: document.getElementById('t-board-table'),
+    boardRecords: document.getElementById('t-board-records'),
     examSection: document.getElementById('t-exam-section'),
     examStats: document.getElementById('t-exam-stats'),
     examTable: document.getElementById('t-exam-table'),
@@ -247,8 +250,92 @@
         return roomCard(room, data);
       }).join('');
       els.empty.hidden = (data.rooms || []).length > 0;
+      paintLeaderboard(data);
       paintExams(data);
     }
+  }
+
+  // ---------- en hızlı ekipler (leaderboard) ----------
+
+  /** Seconds as "12.3 sn" or "2:05.4" once past a minute. */
+  function fmtTime(seconds) {
+    if (seconds < 60) return seconds.toFixed(1) + ' sn';
+    var m = Math.floor(seconds / 60);
+    var rest = seconds - m * 60;
+    return m + ':' + (rest < 10 ? '0' : '') + rest.toFixed(1);
+  }
+
+  /** "Guide & Operator" call signs; an empty seat drops out of the label. */
+  function teamName(room) {
+    var names = [room.guide, room.operator]
+      .filter(Boolean)
+      .map(function (seat) { return seat.name; });
+    return names.length ? names.join(' & ') : '—';
+  }
+
+  /** One row per room with at least one timed solve, best first. */
+  function leaderboardRows(data) {
+    var rows = [];
+    (data.rooms || []).forEach(function (room) {
+      var times = room.levelTimes || {};
+      var solved = 0;
+      var total = 0;
+      for (var n in times) {
+        if (Object.prototype.hasOwnProperty.call(times, n) && typeof times[n] === 'number') {
+          solved += 1;
+          total += times[n];
+        }
+      }
+      if (solved) rows.push({ room: room, solved: solved, total: total });
+    });
+    rows.sort(function (a, b) {
+      return (b.solved - a.solved) || (a.total - b.total) || a.room.id.localeCompare(b.room.id);
+    });
+    return rows;
+  }
+
+  function paintLeaderboard(data) {
+    var rows = leaderboardRows(data);
+    els.boardSection.hidden = rows.length === 0;
+    if (!rows.length) return;
+
+    var body = rows.map(function (row, i) {
+      var rank = i + 1;
+      return (
+        '<tr>' +
+        '<td><span class="t-rank' + (rank <= 3 ? ' t-rank-' + rank : '') + '">' + rank + '</span></td>' +
+        '<td class="t-team">' + escapeHtml(teamName(row.room)) + '<small>' + escapeHtml(row.room.id) + '</small></td>' +
+        '<td class="t-num">' + row.solved + '/' + data.totalLevels + '</td>' +
+        '<td class="t-num">' + fmtTime(row.total) + '</td>' +
+        '<td class="t-num">' + fmtTime(row.total / row.solved) + '</td>' +
+        '</tr>'
+      );
+    });
+    els.boardTable.innerHTML =
+      '<table class="t-table"><thead><tr>' +
+      '<th>SIRA</th><th>EKİP</th><th class="t-num">ÇÖZÜLEN</th>' +
+      '<th class="t-num">TOPLAM SÜRE</th><th class="t-num">ORT. / GÖREV</th>' +
+      '</tr></thead><tbody>' + body.join('') + '</tbody></table>';
+
+    var cells = '';
+    for (var n = 1; n <= data.totalLevels; n += 1) {
+      var best = null;
+      rows.forEach(function (row) {
+        var t = row.room.levelTimes[n];
+        if (typeof t === 'number' && (!best || t < best.time)) best = { time: t, room: row.room };
+      });
+      cells += best
+        ? '<div class="t-record" title="Görev ' + n + ' rekoru">' +
+          '<div class="t-record-num">GÖREV ' + n + '</div>' +
+          '<div class="t-record-time">' + fmtTime(best.time) + '</div>' +
+          '<div class="t-record-team">' + escapeHtml(teamName(best.room)) + '</div>' +
+          '</div>'
+        : '<div class="t-record t-record-empty">' +
+          '<div class="t-record-num">GÖREV ' + n + '</div>' +
+          '<div>henüz çözülmedi</div>' +
+          '</div>';
+    }
+    els.boardRecords.innerHTML = cells;
   }
 
   // ---------- ön / son test (research layer) ----------

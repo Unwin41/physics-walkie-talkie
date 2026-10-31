@@ -18,6 +18,7 @@ const ShadowEval = require('../public/shadow-eval.js');
 const MirrorEval = require('../public/mirror-eval.js');
 const RampEval = require('../public/ramp-eval.js');
 const { LEVELS, TOTAL_LEVELS, levelType, levelPayload, levelListPayload } = require('./levels');
+const { buildLeaderboard } = require('./leaderboard');
 
 /** How long a player's seat is held after a dropped connection (ms). */
 const RECONNECT_GRACE_MS = 10000;
@@ -118,6 +119,7 @@ function attachRooms(io, { rooms, roomStore }) {
       unlockedLevels: room.unlockedLevels,
       levelStars: room.levelStars,
       authoritativeStars: room.authoritativeStars,
+      levelTimes: room.levelTimes,
       // A live seat wins; an empty one keeps its reservation. destroyRoom runs
       // after the seats are detached, so reading room.players alone used to
       // persist an empty list and let any newcomer take a returning pair's seats.
@@ -149,13 +151,21 @@ function attachRooms(io, { rooms, roomStore }) {
    * Award stars for a success the server itself just judged, remember the
    * verdict as authoritative (report_stars can never exceed it) and push the
    * star map to both screens. Time comes from the last level (re)start — the
-   * same moment the client starts its mission timer.
+   * same moment the client starts its mission timer. The same clock feeds
+   * the leaderboard: the team's best solve time per mission, in tenths of a
+   * second, kept only when it beats the previous best.
    */
   function storeStarsForSuccess(room, levelNumber) {
-    const seconds = Math.max(0, Math.round((Date.now() - room.levelStartedAt) / 1000));
+    const elapsedMs = Math.max(0, Date.now() - room.levelStartedAt);
+    const seconds = Math.round(elapsedMs / 1000);
     const stars = starsFor(room.levelErrors, seconds);
     room.authoritativeStars[levelNumber] = Math.max(room.authoritativeStars[levelNumber] || 0, stars);
     room.levelStars[levelNumber] = Math.max(room.levelStars[levelNumber] || 0, stars);
+    if (room.levelStartedAt > 0) {
+      const time = Math.round(elapsedMs / 100) / 10;
+      const best = room.levelTimes[levelNumber];
+      if (!(best <= time)) room.levelTimes[levelNumber] = time;
+    }
     io.to(room.id).emit('stars_reported', { levelStars: room.levelStars });
     persistRoom(room);
     return stars;
@@ -219,6 +229,7 @@ function attachRooms(io, { rooms, roomStore }) {
       unlockedLevels: state.unlockedLevels || 1,
       levelStars: state.levelStars || {},
       authoritativeStars: state.authoritativeStars || {},
+      levelTimes: state.levelTimes || {},
       graceTimers: {},
       createdAt: state.createdAt || Date.now(),
       lastActivity: Date.now(),
@@ -340,6 +351,12 @@ function attachRooms(io, { rooms, roomStore }) {
 
     // ---------- lobby ----------
 
+    // The lobby's LEADERBOARD button: open to any socket, seated or not, and
+    // free of room codes (see server/leaderboard.js).
+    socket.on('leaderboard_request', () => {
+      socket.emit('leaderboard_data', buildLeaderboard(rooms, savedRooms, TOTAL_LEVELS));
+    });
+
     socket.on('create_room', (data) => {
       const name = String((data && data.name) || 'Echo Leader').trim().slice(0, 16) || 'Echo Leader';
 
@@ -363,7 +380,8 @@ function attachRooms(io, { rooms, roomStore }) {
         log: [],
         levelErrors: 0,
         levelStartedAt: 0,
-        authoritativeStars: {}
+        authoritativeStars: {},
+        levelTimes: {}
       };
       rooms.set(room.id, room);
       joinRoom(room, 'guide', socket, name);
@@ -549,6 +567,7 @@ function attachRooms(io, { rooms, roomStore }) {
       room.unlockedLevels = 1;
       room.levelStars = {};
       room.authoritativeStars = {};
+      room.levelTimes = {};
       room.finished = false;
       logRoom(room, 'Kampanya sıfırlandı');
       // Both screens drop the old star map (only the clicker cleared it locally).

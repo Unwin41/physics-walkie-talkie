@@ -227,6 +227,66 @@ test('server judges a crate push and unlocks the next mission', async () => {
   }
 });
 
+test('a solve records the team\'s best time for the leaderboard', async () => {
+  const ctx = await boot();
+  try {
+    const p = await pair(ctx);
+    const op = LEVELS[0].operator_data;
+    const solve = async () => {
+      const result = once(p.guide, 'evaluation_result');
+      p.operator.emit('submit_force', { force: op.target_force });
+      assert.equal((await result).outcome, 'success');
+    };
+
+    await solve();
+    const feed = async () => (await (await fetch(`${ctx.url}/api/teacher/rooms`)).json())
+      .rooms.find((room) => room.id === p.roomId);
+    const first = (await feed()).levelTimes[1];
+    assert.equal(typeof first, 'number');
+    assert.ok(first >= 0 && first < 5);
+
+    // A slower retry never overwrites the best time.
+    const restarted = once(p.guide, 'level_start');
+    p.guide.emit('restart_level');
+    await restarted;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    await solve();
+    assert.equal((await feed()).levelTimes[1], first);
+
+    // A fresh campaign wipes the times with the stars.
+    const reset = once(p.guide, 'level_start');
+    p.guide.emit('restart_game');
+    await reset;
+    assert.deepEqual((await feed()).levelTimes, {});
+  } finally {
+    await ctx.stop();
+  }
+});
+
+test('the lobby leaderboard ranks teams without leaking room codes', async () => {
+  const ctx = await boot();
+  try {
+    const p = await pair(ctx);
+    const result = once(p.guide, 'evaluation_result');
+    p.operator.emit('submit_force', { force: LEVELS[0].operator_data.target_force });
+    await result;
+
+    // Any socket may ask, seated or not.
+    const visitor = ctx.client();
+    const reply = once(visitor, 'leaderboard_data');
+    visitor.emit('leaderboard_request');
+    const board = await reply;
+    assert.equal(board.totalLevels, 25);
+    assert.equal(board.teams.length, 1);
+    assert.equal(board.teams[0].team, 'Echo & Bravo');
+    assert.equal(board.teams[0].solved, 1);
+    assert.equal(typeof board.teams[0].total, 'number');
+    assert.ok(!JSON.stringify(board).includes(p.roomId));
+  } finally {
+    await ctx.stop();
+  }
+});
+
 test('next_level is refused until the mission is solved', async () => {
   const ctx = await boot();
   try {

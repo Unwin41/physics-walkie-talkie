@@ -64,6 +64,7 @@ function mountTeacher(app, { rooms, roomStore, examStore, teacherKey }) {
       }, missionFields(room.levelIndex), {
         unlockedLevels: room.unlockedLevels,
         levelStars: room.levelStars,
+        levelTimes: room.levelTimes || {},
         log: room.log
       }));
 
@@ -82,6 +83,7 @@ function mountTeacher(app, { rooms, roomStore, examStore, teacherKey }) {
       }, missionFields(state.levelIndex || 0), {
         unlockedLevels: state.unlockedLevels || 1,
         levelStars: state.levelStars || {},
+        levelTimes: state.levelTimes || {},
         log: state.log || []
       }));
     });
