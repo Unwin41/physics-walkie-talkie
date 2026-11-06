@@ -295,13 +295,13 @@ function bootGame() {
     if (!el.partnerStatusPill) return;
     const roleLabel = data.role === 'guide' ? 'Guide' : 'Operator';
     const statusMap = {
-      'adjusting_force': `${roleLabel} is setting force...`,
-      'adjusting_sun': `${roleLabel} is moving the sun...`,
-      'adjusting_mirror': `${roleLabel} is tilting the mirror...`,
-      'adjusting_ramp': `${roleLabel} is tilting the ramp...`,
-      'reading_prompt': `${roleLabel} is reading prompt...`,
+      'adjusting_force': `${roleLabel} is setting the force`,
+      'adjusting_sun': `${roleLabel} is moving the sun`,
+      'adjusting_mirror': `${roleLabel} is tilting the mirror`,
+      'adjusting_ramp': `${roleLabel} is tilting the ramp`,
+      'reading_prompt': `${roleLabel} is reading the orders`,
       'idle': `${roleLabel} is ready`,
-      'simulating': `${roleLabel} is simulating...`
+      'simulating': `${roleLabel} is running the lab`
     };
     const msg = statusMap[data.status] || `Partner: ${data.status}`;
     if (el.partnerStatusText) el.partnerStatusText.textContent = msg;
@@ -356,7 +356,7 @@ function bootGame() {
       current: lvl.level_number === state.currentLevelNumber
     })), {
       onPick: (number) => socket.emit('select_level', { level_number: number, force: state.openAllLevels }),
-      onLocked: (number) => showNotification(`Level ${number} is locked. Complete earlier missions first!`)
+      onLocked: (number) => showNotification(`Level ${number} is locked. Finish the missions before it first`)
     });
   }
 
@@ -396,7 +396,7 @@ function bootGame() {
 
   socket.on('partner_reconnected', (data) => {
     hideReconnectOverlay();
-    showNotification(`${data.role === 'guide' ? 'Guide' : 'Operator'} has reconnected!`, 3000);
+    showNotification(`${data.role === 'guide' ? 'Guide' : 'Operator'} is back on the channel`, 3000);
     sfx.playRogerBeep();
     // The returning partner rebuilds their feed from scratch — replay the
     // current scene so their screen is not blank until the next state change.
@@ -465,7 +465,7 @@ function bootGame() {
     el.audioIconBox.innerHTML = state.audioEnabled
       ? '<iconify-icon icon="pixelarticons:volume-2" class="ui-icon"></iconify-icon>'
       : '<iconify-icon icon="pixelarticons:volume-x" class="ui-icon"></iconify-icon>';
-    el.audioStatusText.textContent = state.audioEnabled ? 'Audio ON' : 'Audio OFF';
+    el.audioStatusText.textContent = state.audioEnabled ? 'Sound on' : 'Sound off';
     refreshIcons();
     if (state.audioEnabled) sfx.playRogerBeep();
     if (!state.audioEnabled) {
@@ -560,7 +560,7 @@ function bootGame() {
     el.roomTag.classList.remove('hidden');
     el.roleTag.classList.remove('hidden');
     el.displayRoomCode.textContent = state.roomId;
-    el.displayRole.textContent = 'GUIDE (CONTROLLER)';
+    el.displayRole.textContent = 'Guide';
     el.waitingCodeDisplay.textContent = state.roomId;
     el.waitingGuideName.textContent = `${state.playerName} (You)`;
     showView('waiting');
@@ -575,10 +575,10 @@ function bootGame() {
     el.roomTag.classList.remove('hidden');
     el.roleTag.classList.remove('hidden');
     el.displayRoomCode.textContent = state.roomId;
-    el.displayRole.textContent = state.role.toUpperCase();
+    el.displayRole.textContent = state.role === 'guide' ? 'Guide' : 'Operator';
     if (data.reconnected) {
       hideReconnectOverlay();
-      showNotification('Reconnected to your room!', 3000);
+      showNotification('Back in your room', 3000);
     } else if (state.role === 'guide') {
       showView('waiting');
     }
@@ -923,7 +923,7 @@ function bootGame() {
           <span class="vocab-en">${en}</span>
           <span class="vocab-tr">${tr}</span>
         `;
-        card.addEventListener('click', () => sendRadioMessage(`Vocabulary Tip: "${en}" means "${tr}"!`));
+        card.addEventListener('click', () => sendRadioMessage(`Vocabulary Tip: "${en}" means "${tr}"`));
         el.guideVocabContainer.appendChild(card);
       });
     }
@@ -948,27 +948,27 @@ function bootGame() {
       if (lvlType !== 'quiz' && level.surface_type) {
         const sName = level.surface_type.charAt(0).toUpperCase() + level.surface_type.slice(1);
         el.opSurfaceName.querySelector('span').textContent = `Surface: ${sName}`;
-        el.opFrictionCoeff.textContent = `Friction Coeff (μ): ${level.friction_coefficient.toFixed(2)}`;
+        el.opFrictionCoeff.textContent = `Friction (μ) ${level.friction_coefficient.toFixed(2)}`;
       }
     }
 
-    const sTitle = lvlType === 'quiz' ? 'SPACE EXAM'
-      : isShadow ? 'SHADOW MISSION'
-      : isMirror ? 'LIGHT & MIRROR'
-      : isRamp ? 'INCLINED RAMP'
-      : level.surface_type ? level.surface_type.toUpperCase() + ' SURFACE' : 'FIELD MISSION';
+    const sTitle = lvlType === 'quiz' ? 'Space exam'
+      : isShadow ? 'Shadow mission'
+      : isMirror ? 'Light and mirror'
+      : isRamp ? 'Inclined ramp'
+      : level.surface_type ? level.surface_type.charAt(0).toUpperCase() + level.surface_type.slice(1) + ' surface' : 'Field mission';
     el.miniSurfaceLabel.textContent = sTitle;
     el.miniForceLabel.textContent = isShadow || isMirror || isRamp ? '--' : '0.0 N';
     el.miniStatusLabel.textContent = 'Standby';
     if (el.miniForceCaption) {
       // Light stages stream their own live figure under the force slot.
       if (!el.miniForceCaption.dataset.defaultLabel) el.miniForceCaption.dataset.defaultLabel = el.miniForceCaption.textContent;
-      el.miniForceCaption.textContent = isShadow ? 'SUN ELEVATION:' : isMirror ? 'MIRROR TILT:' : isRamp ? 'CART TILT:' : el.miniForceCaption.dataset.defaultLabel;
+      el.miniForceCaption.textContent = isShadow ? 'Sun elevation' : isMirror ? 'Mirror tilt' : isRamp ? 'Cart tilt' : el.miniForceCaption.dataset.defaultLabel;
     }
 
     if (el.btnOpenNotebook) el.btnOpenNotebook.classList.remove('hidden');
 
-    addGuideLogItem('system', `Channel open: Level ${level.level_number} instructions received.`);
+    addGuideLogItem('system', `Mission ${level.level_number} orders received`);
     refreshIcons();
 
     // On exam rounds the Guide has no live footage to watch: hide the CRT
@@ -992,11 +992,11 @@ function bootGame() {
         el.gShadowLength.classList.add('shadow-inside');
       }
       if (el.gShadowDiff) {
-        el.gShadowDiff.textContent = 'AWAITING FEED';
+        el.gShadowDiff.textContent = 'Waiting for feed';
         el.gShadowDiff.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
         el.gShadowDiff.classList.add('shadow-inside');
       }
-      addGuideLogItem('system', `Shadow feed live: only YOU see the flag. Read its distance to the Operator, over!`);
+      addGuideLogItem('system', `Shadow feed live: only you see the flag. Read its distance to the Operator`);
     } else {
       state.lastShadowPacket = null;
       if (el.btnGuideLockSun) el.btnGuideLockSun.disabled = true;
@@ -1014,11 +1014,11 @@ function bootGame() {
         el.gBeamReach.classList.add('shadow-inside');
       }
       if (el.gBeamDiff) {
-        el.gBeamDiff.textContent = 'AWAITING FEED';
+        el.gBeamDiff.textContent = 'Waiting for feed';
         el.gBeamDiff.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
         el.gBeamDiff.classList.add('shadow-inside');
       }
-      addGuideLogItem('system', 'Mirror feed live: only YOU see the receiver pad. Read its distance to the Operator, over!');
+      addGuideLogItem('system', 'Mirror feed live: only you see the receiver pad. Read its distance to the Operator');
     } else {
       state.lastMirrorPacket = null;
       if (el.btnGuideLockMirror) el.btnGuideLockMirror.disabled = true;
@@ -1036,11 +1036,11 @@ function bootGame() {
         el.gCartRun.classList.add('shadow-inside');
       }
       if (el.gCartDiff) {
-        el.gCartDiff.textContent = 'AWAITING FEED';
+        el.gCartDiff.textContent = 'Waiting for feed';
         el.gCartDiff.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
         el.gCartDiff.classList.add('shadow-inside');
       }
-      addGuideLogItem('system', 'Ramp feed live: only YOU see the landing pad. Read its distance to the Operator, over!');
+      addGuideLogItem('system', 'Ramp feed live: only you see the landing pad. Read its distance to the Operator');
     } else {
       state.lastRampPacket = null;
       if (el.btnGuideLockRamp) el.btnGuideLockRamp.disabled = true;
@@ -1073,7 +1073,7 @@ function bootGame() {
 
     const sName = level.surface_type.charAt(0).toUpperCase() + level.surface_type.slice(1);
     el.opSurfaceName.querySelector('span').textContent = `Surface: ${sName}`;
-    el.opFrictionCoeff.textContent = `Friction Coeff (μ): ${level.friction_coefficient.toFixed(2)}`;
+    el.opFrictionCoeff.textContent = `Friction (μ) ${level.friction_coefficient.toFixed(2)}`;
     el.opForceRange.value = 0;
     setDynReadout(0);
     state.lastDynWhole = 0;
@@ -1158,9 +1158,9 @@ function bootGame() {
     const dir = Math.sign(target.x - originX) || 1;
     const half = target.width / 2;
     const off = (tipX - target.x) * dir; // < 0 short of the pad, > 0 past it
-    if (off < -half) return { text: `${Math.round(-off - half)} PX SHORT`, cls: 'shadow-short' };
-    if (off > half) return { text: `${Math.round(off - half)} PX LONG`, cls: 'shadow-long' };
-    return { text: 'ON THE PAD!', cls: 'shadow-inside' };
+    if (off < -half) return { text: `${Math.round(-off - half)} px short`, cls: 'shadow-short' };
+    if (off > half) return { text: `${Math.round(off - half)} px long`, cls: 'shadow-long' };
+    return { text: 'On the pad', cls: 'shadow-inside' };
   }
 
   // Shadow missions: the Operator's sun position streams into the Guide's CRT
@@ -1197,7 +1197,7 @@ function bootGame() {
     let { text: diffText, cls: diffClass } = padDiff(tipX, t, pole.x);
     // Same rule as shadow-eval: a real shadow behind the pole is aimed away.
     if (Math.abs(tipX - pole.x) > 2 && (tipX - pole.x) * toFlag < 0) {
-      diffText = 'WRONG SIDE';
+      diffText = 'Wrong side';
       diffClass = 'shadow-short';
     }
 
@@ -1251,7 +1251,7 @@ function bootGame() {
     const toPad = Math.sign(t.x - pivot.x) || 1;
     const onCourse = beam.landed && (beam.tipX - pivot.x) * toPad >= 0;
 
-    let diffText = 'OFF COURSE';
+    let diffText = 'Off course';
     let diffClass = 'shadow-long';
     if (onCourse) {
       ({ text: diffText, cls: diffClass } = padDiff(beam.tipX, t, pivot.x));
@@ -1300,9 +1300,9 @@ function bootGame() {
     const RE = window.RampEval;
     const run = RE ? RE.runOut(telemetry.angle, eng.modelData()) : Math.max(0, telemetry.tipX - eng.state.baseX);
 
-    let diffText = 'STUCK ON THE BOARD';
+    let diffText = 'Stuck on the board';
     let diffClass = 'shadow-short';
-    let runLabel = 'STUCK';
+    let runLabel = 'Stuck';
     if (run > 0) {
       runLabel = `${Math.round(run)} px`;
       ({ text: diffText, cls: diffClass } = padDiff(eng.state.baseX + run, t, eng.state.baseX));
@@ -1399,7 +1399,7 @@ function bootGame() {
     el.btnGuideLockSun.addEventListener('click', () => {
       const packet = state.lastShadowPacket;
       if (!packet) {
-        addGuideLogItem('system', 'No telemetry yet. Ask the Operator to move the sun first, over!');
+        addGuideLogItem('system', 'No telemetry yet. Ask the Operator to move the sun first');
         return;
       }
       sfx.playRogerBeep();
@@ -1433,7 +1433,7 @@ function bootGame() {
     el.btnGuideLockMirror.addEventListener('click', () => {
       const packet = state.lastMirrorPacket;
       if (!packet) {
-        addGuideLogItem('system', 'No telemetry yet. Ask the Operator to tilt the mirror, over!');
+        addGuideLogItem('system', 'No telemetry yet. Ask the Operator to tilt the mirror');
         return;
       }
       sfx.playRogerBeep();
@@ -1466,7 +1466,7 @@ function bootGame() {
     el.btnGuideLockRamp.addEventListener('click', () => {
       const packet = state.lastRampPacket;
       if (!packet) {
-        addGuideLogItem('system', 'No telemetry yet. Ask the Operator to tilt the ramp, over!');
+        addGuideLogItem('system', 'No telemetry yet. Ask the Operator to tilt the ramp');
         return;
       }
       sfx.playRogerBeep();
@@ -1618,7 +1618,7 @@ function bootGame() {
   // ==================== ROLE SWAP — FULL CLIENT REBUILD ====================
   socket.on('roles_swapped', (data) => {
     state.role = data.yourRole || data.role || state.role;
-    el.displayRole.textContent = state.role.toUpperCase();
+    el.displayRole.textContent = state.role === 'guide' ? 'Guide' : 'Operator';
 
     state.levelSelectShown = true;   // skip the dashboard; jump straight into the level
     state.levelErrors = 0;
@@ -1806,7 +1806,7 @@ function bootGame() {
     if (!el.guideLogStream) return;
     const item = document.createElement('div');
     item.className = `log-item ${role === 'guide' ? '' : 'system'}`;
-    item.textContent = `[${role.toUpperCase()}] ${text}`;
+    item.textContent = `${role.charAt(0).toUpperCase() + role.slice(1)}: ${text}`;
     el.guideLogStream.appendChild(item);
     el.guideLogStream.scrollTop = el.guideLogStream.scrollHeight;
   }
@@ -1819,7 +1819,7 @@ function bootGame() {
         el.notebookVocabList.innerHTML = '';
         const entries = Object.entries(state.allVocab);
         if (entries.length === 0) {
-          el.notebookVocabList.innerHTML = '<p class="notebook-empty">No vocabulary collected yet. Complete levels to build your notebook!</p>';
+          el.notebookVocabList.innerHTML = '<p class="notebook-empty">No vocabulary collected yet. Finish missions to fill your notebook</p>';
         } else {
           entries.forEach(([en, tr]) => {
             const row = document.createElement('div');
@@ -1856,7 +1856,7 @@ function bootGame() {
     const teams = (data && data.teams) || [];
     list.innerHTML = '';
     if (!teams.length) {
-      list.innerHTML = '<p class="notebook-empty">No missions solved yet. Be the first team on the board!</p>';
+      list.innerHTML = '<p class="notebook-empty">No missions solved yet. Be the first team on the board</p>';
       return;
     }
     teams.forEach((row, i) => {

@@ -95,7 +95,7 @@ test('co-op crate: a weak push stalls, the target force lands', async () => {
 
   await setForce('1');
   await operator.click('#btn-apply-force');
-  assert.equal((await verdict(operator)).title, 'Insufficient Force!');
+  assert.equal((await verdict(operator)).title, 'Not enough force');
   // Focus moves to the modal's next step.
   assert.equal(await operator.evaluate(() => document.activeElement.id), 'btn-modal-retry');
 
@@ -107,7 +107,7 @@ test('co-op crate: a weak push stalls, the target force lands', async () => {
   await operator.waitForFunction(() => window.__physicsEngine && window.__physicsEngine !== window.__staleEngine);
   await setForce('6');
   await operator.click('#btn-apply-force');
-  assert.equal((await verdict(operator)).title, 'LEVEL COMPLETED!');
+  assert.equal((await verdict(operator)).title, 'Mission complete');
   await closeAll(guide, operator);
 });
 
@@ -153,8 +153,8 @@ test('co-op crate: both seats get the verdict, only the Guide sees the target fo
     r.dispatchEvent(new Event('input', { bubbles: true }));
   });
   await operator.click('#btn-apply-force');
-  assert.equal((await verdict(guide)).title, 'LEVEL COMPLETED!');
-  assert.equal((await verdict(operator)).title, 'LEVEL COMPLETED!');
+  assert.equal((await verdict(guide)).title, 'Mission complete');
+  assert.equal((await verdict(operator)).title, 'Mission complete');
   assert.equal(await guide.locator('#stat-target-row').isHidden(), false);
   assert.equal(await operator.locator('#stat-target-row').isHidden(), true);
   await closeAll(guide, operator);

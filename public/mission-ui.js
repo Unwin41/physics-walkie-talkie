@@ -40,28 +40,28 @@
    */
   const MISS_BANNERS = {
     quiz: {
-      wrong: { stamp: 'WRONG PLANET', title: 'Wrong Answer!', svg: ICONS.crash }
+      wrong: { stamp: 'WRONG PLANET', title: 'Wrong answer', svg: ICONS.crash }
     },
     shadow: {
-      too_long: { stamp: 'LONG SHADOW', title: 'Shadow Too Long!', svg: ICONS.crash },
-      wrong_side: { stamp: 'WRONG SIDE', title: 'Wrong Direction!', svg: ICONS.stall },
-      default: { stamp: 'SHORT SHADOW', title: 'Shadow Too Short!', svg: ICONS.stall }
+      too_long: { stamp: 'LONG SHADOW', title: 'Shadow too long', svg: ICONS.crash },
+      wrong_side: { stamp: 'WRONG SIDE', title: 'Wrong direction', svg: ICONS.stall },
+      default: { stamp: 'SHORT SHADOW', title: 'Shadow too short', svg: ICONS.stall }
     },
     // "off course" = a beam that never touched the ground.
     mirror: {
-      too_long: { stamp: 'LONG REACH', title: 'Light Too Far!', svg: ICONS.crash },
-      wrong_side: { stamp: 'OFF COURSE', title: 'The Light Never Landed!', svg: ICONS.stall },
-      default: { stamp: 'SHORT REACH', title: 'Light Too Short!', svg: ICONS.stall }
+      too_long: { stamp: 'LONG REACH', title: 'Light too far', svg: ICONS.crash },
+      wrong_side: { stamp: 'OFF COURSE', title: 'The light never landed', svg: ICONS.stall },
+      default: { stamp: 'SHORT REACH', title: 'Light too short', svg: ICONS.stall }
     },
     // too_shallow = static friction won, the cart never left the board.
     ramp: {
-      too_long: { stamp: 'OVERSHOT', title: 'Cart Too Far!', svg: ICONS.crash },
-      too_shallow: { stamp: 'TOO SHALLOW', title: 'The Cart Never Started!', svg: ICONS.stall },
-      default: { stamp: 'SHORT COAST', title: 'Cart Too Short!', svg: ICONS.stall }
+      too_long: { stamp: 'OVERSHOT', title: 'Cart too far', svg: ICONS.crash },
+      too_shallow: { stamp: 'TOO SHALLOW', title: 'The cart never started', svg: ICONS.stall },
+      default: { stamp: 'SHORT COAST', title: 'Cart too short', svg: ICONS.stall }
     },
     physics: {
-      too_high: { stamp: 'OVERSHOOT ERROR', title: 'Too Much Force!', svg: ICONS.crash },
-      default: { stamp: 'STALLED / FRICTION', title: 'Insufficient Force!', svg: ICONS.stall }
+      too_high: { stamp: 'OVERSHOOT ERROR', title: 'Too much force', svg: ICONS.crash },
+      default: { stamp: 'STALLED / FRICTION', title: 'Not enough force', svg: ICONS.stall }
     }
   };
 
@@ -191,7 +191,7 @@
   function paintVerdictBanner(el, evaluation, { stars, sfx }) {
     const success = evaluation.outcome === 'success';
     const banner = success
-      ? { stamp: 'LEVEL COMPLETED', title: 'LEVEL COMPLETED!', svg: ICONS.success }
+      ? { stamp: 'LEVEL COMPLETED', title: 'Mission complete', svg: ICONS.success }
       : missBanner(evaluation);
 
     if (success) sfx.playSuccessChime();
@@ -260,7 +260,7 @@
     const span = button ? button.querySelector('span') : null;
     if (!span) return;
     if (!span.dataset.defaultLabel) span.dataset.defaultLabel = span.textContent;
-    span.textContent = isCrateRound ? span.dataset.defaultLabel : 'Reset Mission';
+    span.textContent = isCrateRound ? span.dataset.defaultLabel : 'Restart mission';
   }
 
   /** Dynamometer text + a tick pulse whenever the whole newton changes. */
@@ -298,13 +298,13 @@
     },
     mirror: {
       nodes: ['opMirrorAngle', 'opBeamReach'],
-      values: (eng) => [`${Math.round(eng.angleDeg())}°`, eng.beamTip().landed ? `${Math.round(eng.beamReach())} px` : 'OFF']
+      values: (eng) => [`${Math.round(eng.angleDeg())}°`, eng.beamTip().landed ? `${Math.round(eng.beamReach())} px` : 'Off']
     },
     ramp: {
       nodes: ['opRampAngle', 'opCartRun'],
       values: (eng) => {
         const run = eng.cartRun();
-        return [`${Math.round(eng.angleDeg())}°`, run > 0 ? `${Math.round(run)} px` : 'STUCK'];
+        return [`${Math.round(eng.angleDeg())}°`, run > 0 ? `${Math.round(run)} px` : 'Stuck'];
       }
     }
   };
@@ -323,11 +323,11 @@
   /** Archive card caption for a mission type. */
   function levelCardLabel(levelType, surfaceType) {
     return {
-      quiz: 'SPACE EXAM',
-      shadow: 'SHADOW',
-      mirror: 'MIRROR',
-      ramp: 'RAMP'
-    }[levelType] || String(surfaceType || '').toUpperCase();
+      quiz: 'Space exam',
+      shadow: 'Shadow',
+      mirror: 'Mirror',
+      ramp: 'Ramp'
+    }[levelType] || (s => s.charAt(0).toUpperCase() + s.slice(1))(String(surfaceType || ''));
   }
 
   const LOCK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
@@ -346,7 +346,7 @@
       card.setAttribute('aria-label', `Mission ${c.number}, ${c.unlocked ? levelCardLabel(c.type, c.surface) : 'locked'}, ${c.stars} of 3 stars`);
       card.innerHTML = `
         <span class="level-card-num">${c.number}</span>
-        <span class="level-card-surface">${c.unlocked ? levelCardLabel(c.type, c.surface) : 'LOCKED'}</span>
+        <span class="level-card-surface">${c.unlocked ? levelCardLabel(c.type, c.surface) : ''}</span>
         <span class="level-card-stars">${renderStarsMini(c.stars)}</span>
         ${c.unlocked ? '' : `<span class="level-lock-icon">${LOCK_SVG}</span>`}
       `;

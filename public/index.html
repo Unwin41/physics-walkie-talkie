@@ -78,17 +78,17 @@
           <iconify-icon icon="pixelarticons:radio" class="header-radio-icon"></iconify-icon>
           <h1 class="game-title">PHYSICS WALKIE-TALKIE</h1>
         </div>
-        <span class="sub-title">Physics & English CLIL Lab for Two</span>
+        <span class="sub-title">Physics and English CLIL lab for two</span>
       </div>
     </div>
 
     <div class="header-right">
       <div id="room-tag" class="tag-badge hidden">
-        <span class="badge-label">ROOM:</span>
+        <span class="badge-label">Room</span>
         <span id="display-room-code" class="badge-value">----</span>
       </div>
       <div id="role-tag" class="tag-badge hidden">
-        <span class="badge-label">ROLE:</span>
+        <span class="badge-label">Role</span>
         <span id="display-role" class="badge-value">---</span>
       </div>
       <div id="latency-badge" class="latency-badge hidden">Connected</div>
@@ -96,17 +96,17 @@
         <span class="status-indicator-dot"></span>
         <span id="partner-status-text">Partner is ready</span>
       </div>
-      <button id="btn-open-notebook" class="icon-btn hidden" title="Open Vocabulary Notebook">
+      <button id="btn-open-notebook" class="icon-btn hidden" title="Open vocabulary notebook">
         <span class="btn-icon-wrapper">
           <iconify-icon icon="pixelarticons:notebook" class="ui-icon"></iconify-icon>
         </span>
         <span>Notebook</span>
       </button>
-      <button id="audio-toggle-btn" class="icon-btn" title="Toggle Radio Sound Effects">
+      <button id="audio-toggle-btn" class="icon-btn" title="Turn radio sound on or off">
         <span class="btn-icon-wrapper" id="audio-icon-box">
           <iconify-icon icon="pixelarticons:volume-2" class="ui-icon"></iconify-icon>
         </span>
-        <span id="audio-status-text">Audio ON</span>
+        <span id="audio-status-text">Sound on</span>
       </button>
     </div>
   </header>
@@ -124,9 +124,9 @@
         
         <div class="lobby-intro">
           <div class="stamp-badge">CLIL FIELD PROTOCOL</div>
-          <h2 class="section-heading">Information Gap Physics Protocol</h2>
+          <h2 class="section-heading">One reads the orders, one runs the lab</h2>
           <p class="section-desc">
-            Player 1 reads the English radio instructions. Player 2 works the physics lab without seeing them. Talk over the radio to balance force and friction!
+            Player 1 reads the English radio instructions. Player 2 works the physics lab without seeing them. Talk over the radio to balance force and friction.
           </p>
         </div>
 
@@ -136,7 +136,7 @@
               <img src="assets/pixel/char_guide.png" alt="Guide Avatar" class="role-avatar-img">
               <div class="role-title-group">
                 <h3>Player 1: The Guide</h3>
-                <span class="role-tag-pill">No Physics Control</span>
+                <span class="role-tag-pill">No physics controls</span>
               </div>
             </div>
             <p class="role-desc">
@@ -149,7 +149,7 @@
               <img src="assets/pixel/char_operator.png" alt="Operator Avatar" class="role-avatar-img">
               <div class="role-title-group">
                 <h3>Player 2: The Operator</h3>
-                <span class="role-tag-pill">Guided by Radio Only</span>
+                <span class="role-tag-pill">Guided by radio only</span>
               </div>
             </div>
             <p class="role-desc">
@@ -161,14 +161,14 @@
         <div class="lobby-actions-container">
           <!-- Create Room Form -->
           <div class="action-box">
-            <h4>Start New Frequency</h4>
+            <h4>Start a new frequency</h4>
             <div class="input-group">
-              <label for="create-name-input">Call Sign / Name:</label>
-              <input type="text" id="create-name-input" maxlength="16" placeholder="e.g. Echo Leader">
+              <label for="create-name-input">Call sign</label>
+              <input type="text" id="create-name-input" maxlength="16" placeholder="Echo Leader">
             </div>
             <button id="btn-create-room" class="btn btn-primary elastic-btn">
               <iconify-icon icon="pixelarticons:radio" class="btn-icon"></iconify-icon>
-              <span>Create Room (Be The Guide)</span>
+              <span>Create room (be the Guide)</span>
             </button>
           </div>
 
@@ -178,18 +178,18 @@
 
           <!-- Join Room Form -->
           <div class="action-box">
-            <h4>Tune Into Frequency</h4>
+            <h4>Tune into a frequency</h4>
             <div class="input-group">
-              <label for="join-code-input">4-Digit Room Code:</label>
-              <input type="text" id="join-code-input" maxlength="4" placeholder="e.g. 7X2K" style="text-transform: uppercase;">
+              <label for="join-code-input">Room code</label>
+              <input type="text" id="join-code-input" maxlength="4" placeholder="7X2K" style="text-transform: uppercase;">
             </div>
             <div class="input-group">
-              <label for="join-name-input">Call Sign / Name:</label>
-              <input type="text" id="join-name-input" maxlength="16" placeholder="e.g. Field Agent">
+              <label for="join-name-input">Call sign</label>
+              <input type="text" id="join-name-input" maxlength="16" placeholder="Field Agent">
             </div>
             <button id="btn-join-room" class="btn btn-secondary elastic-btn">
               <iconify-icon icon="pixelarticons:tools" class="btn-icon"></iconify-icon>
-              <span>Connect to Radio</span>
+              <span>Connect to radio</span>
             </button>
           </div>
         </div>
@@ -213,15 +213,15 @@
             <span class="wave w2"></span>
             <span class="wave w3"></span>
           </div>
-          <h2 class="waiting-title">Awaiting Partner Signal</h2>
+          <h2 class="waiting-title">Waiting for your partner</h2>
           <p class="waiting-sub">Share your frequency code with your partner:</p>
           
           <div class="code-chalk-display">
-            <span class="chalk-label">FREQUENCY CODE</span>
+            <span class="chalk-label">Frequency code</span>
             <span id="waiting-code-display" class="chalk-digits">----</span>
-            <button id="btn-copy-code" class="btn-small elastic-btn" title="Copy Room Code">
+            <button id="btn-copy-code" class="btn-small elastic-btn" title="Copy room code">
               <iconify-icon icon="pixelarticons:copy" class="btn-icon-sm"></iconify-icon>
-              <span>Copy Code</span>
+              <span>Copy code</span>
             </button>
           </div>
 
@@ -237,7 +237,7 @@
           </div>
 
           <div class="field-tips-box">
-            <span class="tip-tag">PROTOCOL NOTE:</span>
+            <span class="tip-tag">Note</span>
             <p>Once your partner enters this code, the mission begins automatically.</p>
           </div>
         </div>
@@ -249,18 +249,18 @@
       <div class="level-select-card notebook-sheet">
         <div class="tape-strip top-tape"></div>
         <div class="stamp-badge">MISSION ARCHIVE</div>
-        <h2 class="section-heading">Select Mission Frequency</h2>
+        <h2 class="section-heading">Choose a mission</h2>
         <p class="section-desc">Solve a mission fast and with few mistakes to earn more stars. Finish a mission to unlock the next one.</p>
         <div id="level-select-grid" class="level-select-grid">
         </div>
         <div class="modal-actions">
           <button id="btn-open-all-levels" class="btn btn-danger elastic-btn">
             <iconify-icon icon="pixelarticons:grid-3x3" class="btn-icon"></iconify-icon>
-            <span>OPEN ALL MISSIONS · TEST</span>
+            <span>Open all missions · test</span>
           </button>
           <button id="btn-skip-level-select" class="btn btn-primary elastic-btn">
             <iconify-icon icon="pixelarticons:play" class="btn-icon"></iconify-icon>
-            <span>Continue Campaign</span>
+            <span>Continue campaign</span>
           </button>
         </div>
       </div>
@@ -283,13 +283,13 @@
         </div>
 
         <div class="level-meta-box">
-          <div class="level-timer-badge" id="level-timer-badge" title="Mission Elapsed Time">
+          <div class="level-timer-badge" id="level-timer-badge" title="Mission time">
             <iconify-icon icon="pixelarticons:clock" class="timer-icon"></iconify-icon>
             <span id="level-timer-display">00:00</span>
           </div>
-          <button id="btn-restart-level" class="btn-ghost btn-danger elastic-btn" title="Reset current crate attempt">
+          <button id="btn-restart-level" class="btn-ghost btn-danger elastic-btn" title="Restart this mission">
             <iconify-icon icon="pixelarticons:reload" class="btn-icon-sm"></iconify-icon>
-            <span>Reset Crate</span>
+            <span>Restart mission</span>
           </button>
         </div>
       </div>
@@ -305,8 +305,8 @@
               <div class="radio-meta-with-avatar">
                 <img src="assets/pixel/char_guide.png" alt="Guide Avatar" class="header-avatar">
                 <div class="radio-meta">
-                  <span class="radio-brand">FIELD TRANSCEIVER MK-II</span>
-                  <span class="radio-frequency">CH-84.2 MHz // ACTIVE</span>
+                  <span class="radio-brand">Field transceiver MK-II</span>
+                  <span class="radio-frequency">CH-84.2 MHz</span>
                 </div>
               </div>
               <div class="radio-led on"></div>
@@ -321,11 +321,11 @@
               <div class="trans-header">
                 <div class="trans-label-wrap">
                   <iconify-icon icon="pixelarticons:radio" class="trans-icon"></iconify-icon>
-                  <span class="trans-label">INCOMING AUDIO TRANSMISSION:</span>
+                  <span class="trans-label">Incoming transmission</span>
                 </div>
                 <span class="trans-status blinking">
                   <span class="status-indicator-dot"></span>
-                  <span>LIVE RADIO</span>
+                  <span>Live</span>
                 </span>
               </div>
               <div class="dialogue-speech-bubble">
@@ -339,7 +339,7 @@
             <div class="clil-intel-section">
               <div class="clil-tab-title">
                 <iconify-icon icon="pixelarticons:book-open" class="section-icon"></iconify-icon>
-                <span>CLIL Field Notes & Vocabulary:</span>
+                <span>Field notes and vocabulary</span>
               </div>
               <div id="guide-hints-container" class="hints-pill-row">
               </div>
@@ -349,7 +349,7 @@
 
             <!-- Walkie Talkie Quick Transmit Buttons -->
             <div class="walkie-transmit-dock">
-              <div class="transmit-label">TRANSMIT ORDERS TO OPERATOR:</div>
+              <div class="transmit-label">Orders to the Operator</div>
               <div class="preset-phrase-deck">
                 <button class="radio-preset-btn elastic-btn" data-preset="increase">"Increase the force!"</button>
                 <button class="radio-preset-btn elastic-btn" data-preset="decrease">"Decrease the force!"</button>
@@ -357,10 +357,10 @@
                 <button class="radio-preset-btn elastic-btn" data-preset="ready">"Apply the force now, over!"</button>
               </div>
               <div class="custom-radio-row">
-                <input type="text" id="guide-radio-custom-input" placeholder="Type custom radio order..." maxlength="60" aria-label="Custom radio order">
+                <input type="text" id="guide-radio-custom-input" placeholder="Custom radio order" maxlength="60" aria-label="Custom radio order">
                 <button id="guide-btn-send-radio" class="btn btn-terracotta elastic-btn">
                   <iconify-icon icon="pixelarticons:send" class="btn-icon-sm"></iconify-icon>
-                  <span>PTT OVER</span>
+                  <span>Send, over</span>
                 </button>
               </div>
             </div>
@@ -372,24 +372,24 @@
               <div class="monitor-header">
                 <div class="monitor-title-wrap">
                   <iconify-icon icon="pixelarticons:tv" class="monitor-icon"></iconify-icon>
-                  <span class="monitor-title">REMOTE CRT SURVEILLANCE FEED</span>
+                  <span class="monitor-title">Operator's screen</span>
                 </div>
-                <span class="monitor-tag">30 FPS TELEMETRY SYNC</span>
+                <span class="monitor-tag">Live feed</span>
               </div>
               <div class="canvas-wrapper" id="mini-canvas-wrapper">
                 <div class="crt-scanlines" aria-hidden="true"></div>
               </div>
               <div class="telemetry-bar">
                 <div class="telemetry-item">
-                  <span class="t-label">SURFACE:</span>
+                  <span class="t-label">Surface</span>
                   <span class="t-val" id="mini-surface-label">Ice Surface</span>
                 </div>
                 <div class="telemetry-item">
-                  <span class="t-label" id="mini-force-caption">OPERATOR FORCE:</span>
+                  <span class="t-label" id="mini-force-caption">Force</span>
                   <span class="t-val highlight" id="mini-force-label">0.0 N</span>
                 </div>
                 <div class="telemetry-item">
-                  <span class="t-label">STATUS:</span>
+                  <span class="t-label">Status</span>
                   <span class="t-val" id="mini-status-label">Standby</span>
                 </div>
               </div>
@@ -401,21 +401,21 @@
               <div id="guide-shadow-ops" class="hidden">
                 <div class="telemetry-bar guide-shadow-telemetry">
                   <div class="telemetry-item">
-                    <span class="t-label">SUN:</span>
+                    <span class="t-label">Sun</span>
                     <span class="t-val highlight" id="g-sun-angle">--</span>
                   </div>
                   <div class="telemetry-item">
-                    <span class="t-label">SHADOW:</span>
+                    <span class="t-label">Shadow</span>
                     <span class="t-val highlight shadow-inside" id="g-shadow-length">-- px</span>
                   </div>
                   <div class="telemetry-item">
-                    <span class="t-label">FLAG:</span>
-                    <span class="t-val shadow-inside" id="g-shadow-diff">AWAITING FEED</span>
+                    <span class="t-label">Flag</span>
+                    <span class="t-val shadow-inside" id="g-shadow-diff">Waiting for feed</span>
                   </div>
                 </div>
                 <button id="btn-guide-lock-sun" class="btn btn-terracotta btn-large elastic-btn guide-lock-btn" disabled>
                   <iconify-icon icon="pixelarticons:check" class="btn-icon"></iconify-icon>
-                  <span>CONFIRM &amp; LOCK SUN (KİLİTLE)</span>
+                  <span>Lock the sun (kilitle)</span>
                 </button>
               </div>
 
@@ -425,21 +425,21 @@
               <div id="guide-mirror-ops" class="hidden">
                 <div class="telemetry-bar guide-shadow-telemetry">
                   <div class="telemetry-item">
-                    <span class="t-label">MIRROR:</span>
+                    <span class="t-label">Mirror</span>
                     <span class="t-val highlight" id="g-mirror-angle">--</span>
                   </div>
                   <div class="telemetry-item">
-                    <span class="t-label">REACH:</span>
+                    <span class="t-label">Reach</span>
                     <span class="t-val highlight shadow-inside" id="g-beam-reach">-- px</span>
                   </div>
                   <div class="telemetry-item">
-                    <span class="t-label">PAD:</span>
-                    <span class="t-val shadow-inside" id="g-beam-diff">AWAITING FEED</span>
+                    <span class="t-label">Pad</span>
+                    <span class="t-val shadow-inside" id="g-beam-diff">Waiting for feed</span>
                   </div>
                 </div>
                 <button id="btn-guide-lock-mirror" class="btn btn-terracotta btn-large elastic-btn guide-lock-btn" disabled>
                   <iconify-icon icon="pixelarticons:check" class="btn-icon"></iconify-icon>
-                  <span>CONFIRM &amp; LOCK TILT (KİLİTLE)</span>
+                  <span>Lock the tilt (kilitle)</span>
                 </button>
               </div>
 
@@ -449,21 +449,21 @@
               <div id="guide-ramp-ops" class="hidden">
                 <div class="telemetry-bar guide-shadow-telemetry">
                   <div class="telemetry-item">
-                    <span class="t-label">TILT:</span>
+                    <span class="t-label">Tilt</span>
                     <span class="t-val highlight" id="g-ramp-angle">--</span>
                   </div>
                   <div class="telemetry-item">
-                    <span class="t-label">RUN:</span>
+                    <span class="t-label">Run</span>
                     <span class="t-val highlight shadow-inside" id="g-cart-run">-- px</span>
                   </div>
                   <div class="telemetry-item">
-                    <span class="t-label">PAD:</span>
-                    <span class="t-val shadow-inside" id="g-cart-diff">AWAITING FEED</span>
+                    <span class="t-label">Pad</span>
+                    <span class="t-val shadow-inside" id="g-cart-diff">Waiting for feed</span>
                   </div>
                 </div>
                 <button id="btn-guide-lock-ramp" class="btn btn-terracotta btn-large elastic-btn guide-lock-btn" disabled>
                   <iconify-icon icon="pixelarticons:check" class="btn-icon"></iconify-icon>
-                  <span>CONFIRM &amp; LOCK RELEASE (KİLİTLE)</span>
+                  <span>Lock the release (kilitle)</span>
                 </button>
               </div>
 
@@ -471,10 +471,10 @@
             <div class="radio-log-feed" id="guide-radio-log">
               <div class="log-title">
                 <iconify-icon icon="pixelarticons:message" class="log-icon"></iconify-icon>
-                <span>FIELD AUDIO LOG:</span>
+                <span>Radio log</span>
               </div>
               <div class="log-stream" id="guide-log-stream">
-                <div class="log-item system">Channel established. Direct your operator!</div>
+                <div class="log-item system">Channel open. Direct your Operator</div>
               </div>
             </div>
           </div>
@@ -490,15 +490,15 @@
           <div class="operator-radio-receiver-bar notebook-sheet">
             <div class="receiver-badge-with-avatar">
               <img src="assets/pixel/char_operator.png" alt="Operator" class="op-avatar-small">
-              <span class="receiver-badge">FIELD RADIO RECEIVER</span>
+              <span class="receiver-badge">Radio receiver</span>
             </div>
             <div class="receiver-content">
               <div class="speaker-cone-icon" aria-hidden="true">
                 <iconify-icon icon="pixelarticons:volume-2" class="receiver-speaker-icon"></iconify-icon>
               </div>
               <div class="receiver-msg-bubble" aria-live="polite">
-                <span class="radio-sender" id="operator-radio-sender">GUIDE:</span>
-                <span class="radio-text" id="operator-radio-text">Awaiting transmission from Guide... Listen to your partner!</span>
+                <span class="radio-sender" id="operator-radio-sender">Guide</span>
+                <span class="radio-text" id="operator-radio-text">Waiting for the Guide. Listen to your partner</span>
               </div>
             </div>
             <!-- Quick Operator Acknowledgment -->
@@ -517,11 +517,11 @@
                   <iconify-icon icon="pixelarticons:grid-3x3" class="badge-icon"></iconify-icon>
                   <span>Surface: Ice</span>
                 </span>
-                <span class="friction-badge" id="op-friction-coeff">Friction Coeff (μ): 0.05</span>
+                <span class="friction-badge" id="op-friction-coeff">Friction (μ) 0.05</span>
               </div>
               <div class="dynamometer-readout">
                 <iconify-icon icon="pixelarticons:speed-medium" class="dyn-icon"></iconify-icon>
-                <span class="dyn-label">DIGITAL DYNAMOMETER:</span>
+                <span class="dyn-label">Dynamometer</span>
                 <span class="dyn-value" id="op-dyn-value">0.0 N</span>
               </div>
             </div>
@@ -535,13 +535,13 @@
             <div class="stage-controls">
               <div class="instruction-callout">
                 <iconify-icon icon="pixelarticons:info-box" class="callout-icon"></iconify-icon>
-                <span>Drag the <strong>Vector Arrow handle</strong> on the crate or adjust the precision dial below:</span>
+                <span>Drag the <strong>vector arrow</strong> on the crate, or set the dial below</span>
               </div>
 
               <div class="force-slider-group">
                 <label for="op-force-range">
                   <iconify-icon icon="pixelarticons:speed-medium" class="label-icon"></iconify-icon>
-                  <span>Precision Dynamometer Dial:</span>
+                  <span>Force dial</span>
                 </label>
                 <input type="range" id="op-force-range" min="0" max="45" step="0.5" value="0">
                 <span class="slider-val" id="op-slider-display">0.0 N</span>
@@ -550,11 +550,11 @@
               <div class="action-buttons-group">
                 <button id="btn-apply-force" class="btn btn-terracotta btn-large elastic-btn">
                   <iconify-icon icon="pixelarticons:arrow-right" class="btn-icon"></iconify-icon>
-                  <span>APPLY FORCE (KUVVETİ UYGULA)</span>
+                  <span>Apply force (kuvveti uygula)</span>
                 </button>
                 <button id="btn-reset-crate" class="btn btn-danger elastic-btn">
                   <iconify-icon icon="pixelarticons:reload" class="btn-icon"></iconify-icon>
-                  <span>Reset Position</span>
+                  <span>Reset position</span>
                 </button>
               </div>
             </div>
@@ -566,13 +566,13 @@
               <div class="stage-info">
                 <span class="surface-badge">
                   <iconify-icon icon="pixelarticons:grid-3x3" class="badge-icon"></iconify-icon>
-                  <span>SPACE EXAM</span>
+                  <span>Space exam</span>
                 </span>
-                <span class="friction-badge">NO PHYSICS · LOGIC ROUND</span>
+                <span class="friction-badge">No physics · logic round</span>
               </div>
               <div class="dynamometer-readout">
                 <iconify-icon icon="pixelarticons:speed-medium" class="dyn-icon"></iconify-icon>
-                <span class="dyn-label">PLANETS ON SCANNER:</span>
+                <span class="dyn-label">Planets on scanner</span>
                 <span class="dyn-value" id="quiz-count">4</span>
               </div>
             </div>
@@ -590,15 +590,15 @@
               <div class="stage-info">
                 <span class="surface-badge">
                   <iconify-icon icon="pixelarticons:sun" class="badge-icon"></iconify-icon>
-                  <span>SUN &amp; SHADOW LAB</span>
+                  <span>Sun and shadow lab</span>
                 </span>
-                <span class="friction-badge">LIGHT TRAVELS IN STRAIGHT LINES</span>
+                <span class="friction-badge">Light travels in straight lines</span>
               </div>
               <div class="dynamometer-readout">
                 <iconify-icon icon="pixelarticons:speed-medium" class="dyn-icon"></iconify-icon>
-                <span class="dyn-label">SUN:</span>
+                <span class="dyn-label">Sun</span>
                 <span class="dyn-value" id="op-sun-angle">--</span>
-                <span class="dyn-label">SHADOW:</span>
+                <span class="dyn-label">Shadow</span>
                 <span class="dyn-value" id="op-shadow-length">-- px</span>
               </div>
             </div>
@@ -620,7 +620,7 @@
               <div class="action-buttons-group">
                 <button id="btn-reset-sun" class="btn btn-danger elastic-btn">
                   <iconify-icon icon="pixelarticons:reload" class="btn-icon"></iconify-icon>
-                  <span>Reset Sun</span>
+                  <span>Reset sun</span>
                 </button>
               </div>
             </div>
@@ -632,15 +632,15 @@
               <div class="stage-info">
                 <span class="surface-badge">
                   <iconify-icon icon="pixelarticons:copy" class="badge-icon"></iconify-icon>
-                  <span>LIGHT &amp; MIRROR LAB</span>
+                  <span>Light and mirror lab</span>
                 </span>
-                <span class="friction-badge">ANGLE BOUNCED IN = ANGLE BOUNCED OUT</span>
+                <span class="friction-badge">Angle in = angle out</span>
               </div>
               <div class="dynamometer-readout">
                 <iconify-icon icon="pixelarticons:speed-medium" class="dyn-icon"></iconify-icon>
-                <span class="dyn-label">MIRROR:</span>
+                <span class="dyn-label">Mirror</span>
                 <span class="dyn-value" id="op-mirror-angle">--</span>
-                <span class="dyn-label">REACH:</span>
+                <span class="dyn-label">Reach</span>
                 <span class="dyn-value" id="op-beam-reach">-- px</span>
               </div>
             </div>
@@ -656,13 +656,13 @@
             <div class="stage-controls">
               <div class="instruction-callout">
                 <iconify-icon icon="pixelarticons:info-box" class="callout-icon"></iconify-icon>
-                <span>Drag the <strong>MIRROR</strong> strip to tilt it: a flat mirror throws the light FAR, a steep mirror drops it CLOSE, past 45° the bounce flips sides! You can't see the receiver. <strong>Your Guide</strong> has the pad on their screen. Follow their radio orders, then they lock the tilt in.</span>
+                <span>Drag the <strong>mirror</strong> strip to tilt it: a flat mirror throws the light far, a steep mirror drops it close, and past 45° the bounce flips sides. You can't see the receiver. <strong>Your Guide</strong> has the pad on their screen. Follow their radio orders, then they lock the tilt in.</span>
               </div>
 
               <div class="action-buttons-group">
                 <button id="btn-reset-mirror" class="btn btn-danger elastic-btn">
                   <iconify-icon icon="pixelarticons:reload" class="btn-icon"></iconify-icon>
-                  <span>Reset Mirror</span>
+                  <span>Reset mirror</span>
                 </button>
               </div>
             </div>
@@ -673,15 +673,15 @@
               <div class="stage-info">
                 <span class="surface-badge">
                   <iconify-icon icon="pixelarticons:trending" class="badge-icon"></iconify-icon>
-                  <span>INCLINED RAMP LAB</span>
+                  <span>Inclined ramp lab</span>
                 </span>
-                <span class="friction-badge">STEEPER SLOPE, LONGER COAST</span>
+                <span class="friction-badge">Steeper slope, longer coast</span>
               </div>
               <div class="dynamometer-readout">
                 <iconify-icon icon="pixelarticons:speed-medium" class="dyn-icon"></iconify-icon>
-                <span class="dyn-label">TILT:</span>
+                <span class="dyn-label">Tilt</span>
                 <span class="dyn-value" id="op-ramp-angle">--</span>
-                <span class="dyn-label">RUN:</span>
+                <span class="dyn-label">Run</span>
                 <span class="dyn-value" id="op-cart-run">-- px</span>
               </div>
             </div>
@@ -696,13 +696,13 @@
             <div class="stage-controls">
               <div class="instruction-callout">
                 <iconify-icon icon="pixelarticons:info-box" class="callout-icon"></iconify-icon>
-                <span>Drag the <strong>CART KNOB</strong> to tilt the ramp: WEST flattens the board (too flat and friction wins: the cart never starts!), EAST steepens it (too steep and the cart coasts past the pad!). You can't see the landing pad. <strong>Your Guide</strong> has it. Follow their radio orders, then they lock the release in.</span>
+                <span>Drag the <strong>cart knob</strong> to tilt the ramp: west flattens the board (too flat and friction wins, the cart never starts), east steepens it (too steep and the cart coasts past the pad). You can't see the landing pad. <strong>Your Guide</strong> has it. Follow their radio orders, then they lock the release in.</span>
               </div>
 
               <div class="action-buttons-group">
                 <button id="btn-reset-ramp" class="btn btn-danger elastic-btn">
                   <iconify-icon icon="pixelarticons:reload" class="btn-icon"></iconify-icon>
-                  <span>Reset Ramp</span>
+                  <span>Reset ramp</span>
                 </button>
               </div>
             </div>
@@ -720,7 +720,7 @@
   <div id="feedback-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-card notebook-sheet" id="modal-content-card">
       <div class="modal-stamp" id="modal-stamp-badge">REPORT</div>
-      <h3 id="modal-title" class="modal-heading">LEVEL COMPLETED!</h3>
+      <h3 id="modal-title" class="modal-heading">Mission complete</h3>
       <div class="modal-icon-badge" id="modal-icon">
       </div>
       <div id="modal-stars-box" class="modal-stars-box hidden">
@@ -763,7 +763,7 @@
   <div id="victory-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Campaign complete">
     <div class="modal-card notebook-sheet victory-card">
       <div class="stamp-badge victory-stamp">MISSION ACCOMPLISHED</div>
-      <h2 class="modal-heading">Every Mission Cleared!</h2>
+      <h2 class="modal-heading">Every mission cleared</h2>
       <p class="modal-text">
         You and your partner finished the whole campaign: force and friction, the space exam, shadows, mirrors and ramps, all over the radio in English.
       </p>
@@ -779,7 +779,7 @@
   <!-- ==================== RECONNECT OVERLAY ==================== -->
   <div id="reconnect-overlay" class="modal-overlay reconnect-overlay hidden" role="alertdialog" aria-modal="true" aria-label="Connection to your partner lost">
     <div class="reconnect-card">
-      <button id="reconnect-close" class="reconnect-close elastic-btn" title="Close message (Discard and continue)">
+      <button id="reconnect-close" class="reconnect-close elastic-btn" title="Close">
         <iconify-icon icon="pixelarticons:x" class="reconnect-close-icon"></iconify-icon>
       </button>
       <div class="reconnect-antenna">
@@ -787,7 +787,7 @@
         <span class="wave w2"></span>
         <span class="wave w3"></span>
       </div>
-      <h3 class="reconnect-title">Reconnecting to partner...</h3>
+      <h3 class="reconnect-title">Reconnecting to your partner</h3>
       <p id="reconnect-msg" class="reconnect-text">Stay on this frequency. The room is kept for 10 seconds.</p>
       <div class="reconnect-progress-bar"><span id="reconnect-progress-fill"></span></div>
     </div>
@@ -797,8 +797,8 @@
   <div id="notebook-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Vocabulary notebook">
     <div class="modal-card notebook-sheet notebook-card">
       <div class="tape-strip top-tape"></div>
-      <div class="stamp-badge">CLIL NOTEBOOK</div>
-      <h3 class="modal-heading">My Physics Vocabulary</h3>
+      <div class="stamp-badge">CLIL notebook</div>
+      <h3 class="modal-heading">My physics vocabulary</h3>
       <p class="section-desc">Every English term you have collected on missions.</p>
       <div id="notebook-vocab-list" class="notebook-vocab-list">
         <!-- Populated dynamically via app.js -->
@@ -806,7 +806,7 @@
       <div class="modal-actions">
         <button id="btn-close-notebook" class="btn btn-secondary elastic-btn">
           <iconify-icon icon="pixelarticons:x" class="btn-icon-sm"></iconify-icon>
-          <span>Close Notebook</span>
+          <span>Close notebook</span>
         </button>
       </div>
     </div>
@@ -816,7 +816,7 @@
   <div id="leaderboard-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="leaderboard-title">
     <div class="modal-card notebook-sheet leaderboard-card">
       <div class="tape-strip top-tape"></div>
-      <div class="stamp-badge">FASTEST TEAMS</div>
+      <div class="stamp-badge">Fastest teams</div>
       <h3 id="leaderboard-title" class="modal-heading">Leaderboard</h3>
       <p class="section-desc">Most missions solved wins; ties go to the lower total time (each team's best time per mission).</p>
       <div id="leaderboard-list" class="leaderboard-list" aria-live="polite">
@@ -842,7 +842,7 @@
           <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
         </svg>
       </div>
-      <h2 class="swap-title">ROLES SWAPPED!</h2>
+      <h2 class="swap-title">Roles swapped</h2>
       <p class="swap-role-line">You are now <span id="swap-new-role" class="swap-role-highlight">THE GUIDE</span></p>
       <p id="swap-sub-text" class="swap-sub-text"></p>
     </div>
