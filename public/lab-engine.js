@@ -3,8 +3,9 @@
  *
  * CanvasEngine is what every stage engine (physics.js included) needs: the
  * main + mini canvases, HiDPI backing stores, the logical 880x380 space,
- * listener bookkeeping and a clean teardown. LabSimulation builds the three
- * blind-control lab engines (shadow.js, mirror.js, ramp.js) on top of it.
+ * pointer mapping, change-detected telemetry, listener bookkeeping and a
+ * clean teardown. LabSimulation builds the three blind-control lab engines
+ * (shadow.js, mirror.js, ramp.js) on top of it.
  *
  * Every lab stage works the same way: the Operator drags one control on an
  * 880x380 logical canvas, the engine streams ~30 FPS change-detected
@@ -24,10 +25,13 @@
  *   nudge(dx, dy, big)       move the control one keyboard step (arrow keys:
  *                            dx/dy are -1, 0 or 1; big = Shift held)
  *
- * plus static CANVAS_W, CANVAS_H and TELEMETRY_KEYS (the change-detection
- * fields). LabSimulation.install() then publishes window.create<Name>Engine /
- * window.destroy<Name>Engine and the on<Name>Update / emit<Name>Update names
- * app.js already uses.
+ * plus static CANVAS_W, CANVAS_H, GROUND_Y and TELEMETRY_KEYS (the
+ * change-detection fields). LabSimulation.install() then publishes
+ * window.create<Name>Engine / window.destroy<Name>Engine and the
+ * on<Name>Update / emit<Name>Update names app.js already uses.
+ *
+ * This file also owns the shared texture cache and window.addCanvas, which
+ * every engine uses.
  */
 
 const LAB_MINI_W = 600;
@@ -37,8 +41,55 @@ const LAB_FEED_LERP = 0.2;        // per-frame glide toward the latest packet
 const LAB_TEXT_SCALE_MAX = 2.2;   // largest label/handle boost on a small screen
 const LAB_LABEL_SCALE_MAX = 1.5;  // headline labels (TARGET, RECEIVER) grow less
 
+// Lab-room palette the shadow, mirror and ramp stages share: the sand floor
+// of the force levels and the chalk-paper wall of the light lab.
+const LAB_GROUND_TOP = '#EFD9AA';
+const LAB_GROUND_BODY = '#E2C496';
+const LAB_GROUND_BAND = 36;       // height of the lighter floor band, px
+const LAB_WALL_TOP = '#F6EFE0';
+const LAB_WALL_BOT = '#EDE2C9';
+const LAB_INK = '#2B3539';
+
+// The pixel target flag every stage plants on its pad (drawPlantedFlag).
+const FLAG_SPRITE_URL = 'assets/pixel/target.png';
+
+// Decoded texture bitmaps are shared by every engine instance. The engine is
+// rebuilt on each level start and role swap, which used to re-download all
+// four photos over the network each time.
+const textureImages = new Map(); // url -> { img, ready, listeners }
+
+function getTextureImage(url) {
+  let entry = textureImages.get(url);
+  if (entry) return entry;
+  const img = new Image();
+  entry = { img, ready: false, listeners: [] };
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    entry.ready = true;
+    for (const fn of entry.listeners.splice(0)) fn(img);
+  };
+  img.src = url;
+  textureImages.set(url, entry);
+  return entry;
+}
+
+function onTextureReady(entry, fn) {
+  if (entry.ready) fn(entry.img);
+  else entry.listeners.push(fn);
+}
+
 function labDevicePixelRatio() {
   return Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+}
+
+/**
+ * Backing-store pixels per logical pixel, exactly as setupHiDPI sized the
+ * canvas. The renderers use this rather than the live devicePixelRatio, which
+ * can change (window dragged to another screen) before a resize re-sizes the
+ * store; drawing at the new ratio into the old store cropped the scene.
+ */
+function labBackingScale(canvas) {
+  return canvas.width / (parseInt(canvas.dataset.logicalW, 10) || canvas.width);
 }
 
 /** True when the canvas is on screen: its view is shown and the tab visible. */
@@ -62,6 +113,19 @@ class CanvasEngine {
     this.destroyed = false;
     this.boundHandlers = [];
 
+    // True when this instance drives the real stage (Operator); false = Guide feed only
+    this.isAuthority = true;
+    this.globalTime = 0; // scene clock for animated effects
+    this.textures = {};
+
+    // Telemetry out (Operator) and the latest packet in (Guide feed)
+    this.onUpdate = null; // 30 FPS packet sink (socket / readouts / audio)
+    this.lastEmitTime = 0;
+    this.lastPayload = null;
+    this.trailingEmitTimer = null;
+    this.lastMiniTelemetry = null;
+    this.hasRemoteTelemetry = false;
+
     // On-screen size of each canvas relative to its logical size (1 = shown
     // at full size). A phone shows the 880 px stage at ~0.4, so labels and
     // handles are drawn larger there (see textScale); measured by a
@@ -71,6 +135,19 @@ class CanvasEngine {
     this.observeShrink();
 
     this.setupHiDPI();
+  }
+
+  /**
+   * Fail loudly when a *-eval.js module and its engine disagree on a shared
+   * constant: the server judges with the module, the screen draws with the
+   * engine, and a silent drift would make the two verdicts differ.
+   */
+  static assertEvalSync(evalModule, fileName, expected) {
+    if (!evalModule) return;
+    const drift = Object.keys(expected)
+      .filter((key) => evalModule[key] !== expected[key])
+      .map((key) => `${key} ${evalModule[key]}!=${expected[key]}`);
+    if (drift.length) throw new Error(`${fileName} out of sync with engine: ${drift.join(', ')}`);
   }
 
   observeShrink() {
@@ -123,8 +200,14 @@ class CanvasEngine {
         canvas.dataset.logicalW = String(logicalW);
         canvas.dataset.logicalH = String(logicalH);
       }
-      canvas.width = Math.round(parseInt(canvas.dataset.logicalW, 10) * dpr);
-      canvas.height = Math.round(parseInt(canvas.dataset.logicalH, 10) * dpr);
+      const storeW = Math.round(parseInt(canvas.dataset.logicalW, 10) * dpr);
+      const storeH = Math.round(parseInt(canvas.dataset.logicalH, 10) * dpr);
+      // Resizing a canvas wipes it, and phones fire `resize` on every scroll
+      // that slides the URL bar; only rebuild the store when its size changes.
+      if (canvas.width !== storeW || canvas.height !== storeH) {
+        canvas.width = storeW;
+        canvas.height = storeH;
+      }
       canvas.style.width = '100%';
       canvas.style.height = 'auto';
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -161,6 +244,74 @@ class CanvasEngine {
     };
   }
 
+  // ===== Pointer input =====
+
+  /** Mouse or touch event -> logical (CSS-pixel) stage coordinates. */
+  pointerPos(e) {
+    const rect = this.canvas.getBoundingClientRect();
+    // HiDPI: map client coords into the logical (CSS-pixel) space the draw code uses
+    const scaleX = this.logicalSize.w / rect.width;
+    const scaleY = this.logicalSize.h / rect.height;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
+  }
+
+  /**
+   * The artboard is 880px wide but a phone paints it at ~370px, which shrinks
+   * every hit target with it: the 28px grab radius around the vector arrow
+   * became ~12 CSS px and was nearly impossible to catch. Scale the targets
+   * back up, clamped so the whole crate row does not turn into a drag zone.
+   */
+  hitSlop() {
+    const width = this.canvas.getBoundingClientRect().width;
+    return Math.min(2.2, Math.max(1, this.logicalSize.w / (width || this.logicalSize.w)));
+  }
+
+  // ===== Telemetry (Operator -> Guide feed, ~30 FPS, change-detected) =====
+  emitUpdate(force = false) {
+    if (!this.onUpdate) return;
+    const now = Date.now();
+    if (!force && now - this.lastEmitTime < LAB_EMIT_INTERVAL_MS) {
+      // Throttled — but this may be the LAST change for a while (a drag
+      // pauses, the slider stops, the crate's stopping frame ends the sim
+      // loop), so schedule a trailing packet. Dropping it left the Guide's
+      // feed on a stale position and, for simFinished, waiting out the
+      // report timeout.
+      if (!this.trailingEmitTimer) {
+        this.trailingEmitTimer = setTimeout(() => {
+          this.trailingEmitTimer = null;
+          if (!this.destroyed) this.emitUpdate();
+        }, LAB_EMIT_INTERVAL_MS + 1);
+      }
+      return;
+    }
+
+    const payload = this.telemetryPayload();
+    // Idle scenes stay quiet: an unchanged payload is not worth a round trip.
+    const last = this.lastPayload;
+    if (!force && last && this.constructor.TELEMETRY_KEYS.every((k) => last[k] === payload[k])) return;
+
+    this.lastEmitTime = now;
+    this.lastPayload = payload;
+    this.onUpdate(payload);
+  }
+
+  // Latest Operator packet for the Guide's surveillance feed. The render loop
+  // draws it, so the feed keeps animating even while the stream is idle.
+  pushTelemetry(telemetry) {
+    this.lastMiniTelemetry = telemetry;
+  }
+
+  /** Fill this.textures[key] from the shared cache, one Image per URL. */
+  loadSprites(sprites) {
+    for (const [key, url] of Object.entries(sprites)) {
+      onTextureReady(getTextureImage(url), (img) => {
+        if (!this.destroyed) this.textures[key] = img;
+      });
+    }
+  }
+
   // ===== Painters every stage shares =====
 
   /** Handle size boost: follows textScale, a little gentler. */
@@ -175,7 +326,7 @@ class CanvasEngine {
    * hovering above it. `label` is lettered over the cloth.
    */
   drawPlantedFlag(ctx, x, groundY, label) {
-    const img = this.textures && this.textures.target;
+    const img = this.textures.target;
     const size = 36;
     const mast = 26;        // extra pole between the sprite and the floor
     const poleW = 12;       // the sprite's pole fills its left 12 of 36 px
@@ -191,13 +342,13 @@ class CanvasEngine {
       // Stretch the sprite's bottom pole rows into the mast.
       ctx.drawImage(img, 0, img.height - 3, img.width / 3, 3, left, groundY - mast, poleW, mast);
     } else {
-      ctx.fillStyle = '#2B3539';
+      ctx.fillStyle = LAB_INK;
       ctx.fillRect(x - 2, spriteTop, 4, groundY - spriteTop);
       ctx.fillStyle = '#E06D53';
       ctx.fillRect(x + 2, spriteTop + 4, 22, 16);
     }
     ctx.font = this.font(11, 700, LAB_LABEL_SCALE_MAX);
-    ctx.fillStyle = '#2B3539';
+    ctx.fillStyle = LAB_INK;
     ctx.textAlign = 'center';
     ctx.fillText(label, x + 12, spriteTop - 8);
     ctx.restore();
@@ -216,22 +367,34 @@ class CanvasEngine {
     const h = 22 * this.textScale;
     const cx = align === 'right' ? x - w / 2 : x;
     ctx.fillStyle = '#FAF8F4';
-    ctx.strokeStyle = '#2B3539';
+    ctx.strokeStyle = LAB_INK;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.roundRect(cx - w / 2, top, w, h, 6);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#2B3539';
+    ctx.fillStyle = LAB_INK;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, cx, top + h / 2);
     ctx.restore();
   }
 
+  /** Simple, static feed label in the mini monitor's corner - no blinking neon. */
+  drawLiveLabel(ctx) {
+    ctx.save();
+    ctx.font = this.font(7);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(43, 53, 57, 0.75)';
+    ctx.fillText('LIVE', 8, 8 + 7 * this.textScale);
+    ctx.restore();
+  }
+
   /** Stop the render loop and unbind every listener (role-swap teardown). */
   destroy() {
     this.destroyed = true;
+    this.onUpdate = null;
+    if (this.trailingEmitTimer) { clearTimeout(this.trailingEmitTimer); this.trailingEmitTimer = null; }
     if (this.resizeObserver) { this.resizeObserver.disconnect(); this.resizeObserver = null; }
     if (this.rafId) { cancelAnimationFrame(this.rafId); this.rafId = null; }
     for (const [target, type, fn] of this.boundHandlers) target.removeEventListener(type, fn);
@@ -250,38 +413,11 @@ class LabSimulation extends CanvasEngine {
     // pad/flag does not — only the Guide sees it, so finding
     // it stays a spoken-coordinates job between the two seats.
     this.showTarget = opts.showTarget !== false;
-
     this.outcomeFlash = 0;
-    this.globalTime = 0;
-    this.isAuthority = true;
-    this.lastMiniTelemetry = null;
-    this.hasRemoteTelemetry = false;
-
-    this.onUpdate = null; // 30 FPS packet sink (socket / readouts / audio)
-    this.lastEmitTime = 0;
-    this.lastPayload = null;
 
     this.initState(opts);
     this.initListeners();
     this.startLoop();
-  }
-
-  /**
-   * Fail loudly when a *-eval.js module and its engine disagree on a shared
-   * constant: the server judges with the module, the screen draws with the
-   * engine, and a silent drift would make the two verdicts differ.
-   */
-  static assertEvalSync(evalModule, fileName, expected) {
-    if (!evalModule) return;
-    const drift = Object.keys(expected)
-      .filter((key) => evalModule[key] !== expected[key])
-      .map((key) => `${key} ${evalModule[key]}!=${expected[key]}`);
-    if (drift.length) throw new Error(`${fileName} out of sync with engine: ${drift.join(', ')}`);
-  }
-
-  destroy() {
-    super.destroy();
-    this.onUpdate = null;
   }
 
   /** Paint the verdict colour for a second (called after evaluation). */
@@ -299,50 +435,15 @@ class LabSimulation extends CanvasEngine {
     if (this.canvas) this.canvas.style.cursor = 'grab';
   }
 
-  // ===== Telemetry (Operator → Guide feed, ~30 FPS, change-detected) =====
-  emitUpdate(force = false) {
-    if (!this.onUpdate) return;
-    const now = Date.now();
-    if (!force && now - this.lastEmitTime < LAB_EMIT_INTERVAL_MS) return;
-
-    const payload = this.telemetryPayload();
-    const last = this.lastPayload;
-    if (!force && last && this.constructor.TELEMETRY_KEYS.every((k) => last[k] === payload[k])) return;
-
-    this.lastEmitTime = now;
-    this.lastPayload = payload;
-    this.onUpdate(payload);
-  }
-
-  // Latest Operator packet for the Guide's surveillance feed (LERP target).
-  pushTelemetry(telemetry) {
-    this.lastMiniTelemetry = telemetry;
-  }
-
   // ===== Pointer drag (mouse + touch) =====
   initListeners() {
     if (!this.canvas) return;
 
-    const getPos = (e) => {
-      const rect = this.canvas.getBoundingClientRect();
-      // HiDPI: map client coords into the logical (CSS-pixel) space
-      const scaleX = this.logicalSize.w / rect.width;
-      const scaleY = this.logicalSize.h / rect.height;
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
-    };
-
-    // Same hit-slop trick as the force handle: the stage shrinks on phones, so
-    // grabbing the control needs a scaled capture radius, not a fixed pixel one.
-    const hitSlop = () => {
-      const width = this.canvas.getBoundingClientRect().width;
-      return Math.min(2.2, Math.max(1, this.logicalSize.w / (width || this.logicalSize.w)));
-    };
-
     const onStart = (e) => {
       if (!this.isAuthority || this.destroyed) return;
-      if (this.grabTest(getPos(e), hitSlop())) {
+      // Same hit-slop trick as the force handle: the stage shrinks on phones, so
+      // grabbing the control needs a scaled capture radius, not a fixed pixel one.
+      if (this.grabTest(this.pointerPos(e), this.hitSlop())) {
         this.state.dragging = true;
         this.canvas.style.cursor = 'grabbing';
         if (e.cancelable) e.preventDefault();
@@ -353,7 +454,7 @@ class LabSimulation extends CanvasEngine {
     const onMove = (e) => {
       if (!this.state.dragging || this.destroyed) return;
       if (e.cancelable) e.preventDefault();
-      this.dragTo(getPos(e));
+      this.dragTo(this.pointerPos(e));
     };
 
     const onEnd = () => {
@@ -370,6 +471,9 @@ class LabSimulation extends CanvasEngine {
     this.listen(this.canvas, 'touchstart', onStart, { passive: false });
     this.listen(window, 'touchmove', onMove, { passive: false });
     this.listen(window, 'touchend', onEnd);
+    // A cancelled touch (system gesture, alert) must end the drag too, or the
+    // next touch anywhere on the page would keep moving the control.
+    this.listen(window, 'touchcancel', onEnd);
 
     // Keyboard: the stage takes focus and the arrow keys step the control,
     // so the lab can be played without a mouse or a touch screen.
@@ -421,14 +525,115 @@ class LabSimulation extends CanvasEngine {
     ctx.restore();
   }
 
+  /** Sand floor: the lighter surface band, the soil below it and the ink line. */
+  drawSandGround(ctx) {
+    const { CANVAS_W, CANVAS_H, GROUND_Y } = this.constructor;
+    ctx.fillStyle = LAB_GROUND_TOP;
+    ctx.fillRect(0, GROUND_Y, CANVAS_W, LAB_GROUND_BAND);
+    ctx.fillStyle = LAB_GROUND_BODY;
+    ctx.fillRect(0, GROUND_Y + LAB_GROUND_BAND, CANVAS_W, CANVAS_H - GROUND_Y - LAB_GROUND_BAND);
+    ctx.fillStyle = LAB_INK;
+    ctx.fillRect(0, GROUND_Y, CANVAS_W, 3);
+  }
+
+  /** Chalk-paper lab wall with faint rules and two lesson lines painted in. */
+  drawChalkWall(ctx, captions) {
+    const { CANVAS_W, GROUND_Y } = this.constructor;
+    const wall = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    wall.addColorStop(0, LAB_WALL_TOP);
+    wall.addColorStop(1, LAB_WALL_BOT);
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, CANVAS_W, GROUND_Y);
+    ctx.strokeStyle = 'rgba(43, 53, 57, 0.06)';
+    ctx.lineWidth = 1;
+    for (let y = 26; y < GROUND_Y - 8; y += 26) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(CANVAS_W, y);
+      ctx.stroke();
+    }
+
+    // Kid-readable lesson caption painted faintly into the wallpaper.
+    ctx.save();
+    ctx.font = '8px "Press Start 2P", monospace';
+    ctx.fillStyle = 'rgba(43, 53, 57, 0.16)';
+    ctx.textAlign = 'center';
+    ctx.fillText(captions[0], CANVAS_W / 2, 24);
+    ctx.fillText(captions[1], CANVAS_W / 2, 40);
+    ctx.restore();
+  }
+
+  /** Compass letters keep "east/west" orders readable on the backdrop. */
+  drawCompass(ctx, y) {
+    ctx.save();
+    ctx.font = '8px "Press Start 2P", monospace';
+    ctx.fillStyle = 'rgba(43, 53, 57, 0.5)';
+    ctx.textAlign = 'left';
+    ctx.fillText('W', 22, y);
+    ctx.textAlign = 'right';
+    ctx.fillText('E', this.constructor.CANVAS_W - 22, y);
+    ctx.restore();
+  }
+
+  /**
+   * Ground ruler anchored at the lab's zero point (pole, pivot or ramp foot):
+   * the Guide orders distances like "the flag is 240 px away", and this
+   * ruler makes them readable. Ticks every 60 px from `fromD` up to +420.
+   */
+  drawGroundRuler(ctx, zeroX, fromD = -420) {
+    const { CANVAS_W, GROUND_Y } = this.constructor;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(43, 53, 57, 0.45)';
+    ctx.fillStyle = 'rgba(43, 53, 57, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.font = this.font(6);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (let d = fromD; d <= 420; d += 60) {
+      const x = zeroX + d;
+      if (x < 20 || x > CANVAS_W - 20) continue;
+      const isZero = d === 0;
+      const isMajor = d % 120 === 0;
+      const len = isZero ? 13 : (isMajor ? 11 : 7);
+      ctx.beginPath();
+      ctx.moveTo(x, GROUND_Y + 5);
+      ctx.lineTo(x, GROUND_Y + 5 + len);
+      ctx.stroke();
+      if (isMajor || isZero) ctx.fillText(isZero ? '0' : (d > 0 ? `+${d}` : `${d}`), x, GROUND_Y + 24);
+    }
+    ctx.restore();
+  }
+
+  /**
+   * The success band set into the floor at `x`. Zone colour: sage while the
+   * tip sits inside the band (like the force levels' dial), amber while short
+   * of it, terracotta once past it.
+   */
+  drawPadBand(ctx, x, width, zone) {
+    const groundY = this.constructor.GROUND_Y;
+    const pulse = (Math.sin(this.globalTime * 3) + 1) / 2;
+    let fill;
+    if (!zone || zone === 'inside') fill = 'rgba(74, 124, 89, ' + (0.30 + pulse * 0.22) + ')';
+    else if (zone === 'long') fill = 'rgba(224, 109, 83, ' + (0.22 + pulse * 0.14) + ')';
+    else fill = 'rgba(232, 185, 73, ' + (0.24 + pulse * 0.16) + ')';
+
+    ctx.save();
+    ctx.fillStyle = fill;
+    ctx.fillRect(x - width / 2, groundY, width, 22);
+    ctx.strokeStyle = LAB_INK;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x - width / 2, groundY, width, 22);
+    ctx.restore();
+  }
+
   // ===== Rendering =====
   renderMain() {
     if (!this.ctx) return;
     this.useCanvasScale('main');
     const ctx = this.ctx;
-    const dpr = labDevicePixelRatio();
+    const scale = labBackingScale(this.canvas);
     ctx.save();
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.clearRect(0, 0, this.constructor.CANVAS_W, this.constructor.CANVAS_H);
     this.drawScene(ctx, this.buildLocalView());
     ctx.restore();
@@ -451,8 +656,8 @@ class LabSimulation extends CanvasEngine {
     // Same non-uniform squash the force feed uses: full scene, scaled down.
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const dpr = labDevicePixelRatio();
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const scale = labBackingScale(this.miniCanvas);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.scale(w / this.constructor.CANVAS_W, h / this.constructor.CANVAS_H);
     // Outcome flash lives on the local canvas only; neutralise it on the feed.
     const flash = this.outcomeFlash;
@@ -461,12 +666,7 @@ class LabSimulation extends CanvasEngine {
     this.outcomeFlash = flash;
     ctx.restore();
 
-    ctx.save();
-    ctx.font = this.font(7);
-    ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(43, 53, 57, 0.75)';
-    ctx.fillText('LIVE', 8, 8 + 7 * this.textScale);
-    ctx.restore();
+    this.drawLiveLabel(ctx);
   }
 
   startLoop() {
@@ -528,6 +728,10 @@ class LabSimulation extends CanvasEngine {
 
     window[`create${name}Engine`] = function (isAuthority, opts = {}) {
       window[`destroy${name}Engine`]();
+      // One stage runs at a time. app.js drops its force-engine reference
+      // when a lab mission starts; without this teardown that engine's render
+      // loop and window listeners outlived the mission.
+      if (typeof window.destroyPhysicsEngine === 'function') window.destroyPhysicsEngine();
       window.addCanvas(container, canvasId, EngineClass.CANVAS_W, EngineClass.CANVAS_H);
       window.addCanvas('mini-canvas-wrapper', miniCanvasId, LAB_MINI_W, LAB_MINI_H);
       const engine = new EngineClass(canvasId, miniCanvasId, opts);
@@ -537,6 +741,23 @@ class LabSimulation extends CanvasEngine {
     };
   }
 }
+
+/** Rebuild a canvas from scratch so no stale context survives a role swap. */
+window.addCanvas = function (parentId, canvasId, width, height) {
+  const parent = document.getElementById(parentId);
+  if (!parent) return null;
+  const old = document.getElementById(canvasId);
+  if (old) old.remove();
+  // Each container shows one feed. The Guide's mini monitor is shared by every
+  // engine type under different ids, so drop any previous engine's canvas too.
+  parent.querySelectorAll(':scope > canvas').forEach((c) => c.remove());
+  const canvas = document.createElement('canvas');
+  canvas.id = canvasId;
+  canvas.width = width;
+  canvas.height = height;
+  parent.appendChild(canvas);
+  return canvas;
+};
 
 window.CanvasEngine = CanvasEngine;
 window.LabSimulation = LabSimulation;

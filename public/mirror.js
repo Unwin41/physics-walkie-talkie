@@ -5,11 +5,12 @@
  * (in co-op) only the Guide's screen shows — the verdict math lives in
  * mirror-eval.js, the same module the co-op server require()s.
  *
- * Structure mirrors shadow.js: HiDPI canvases, one authority client (the
- * Operator) that emits ~30 FPS telemetry with change detection, a Guide feed
- * that LERPs toward the last remote packet, and a pixel-art lab scene
- * (laser and mirror on stands, a photocell receiver set into the floor). With a flat mirror and horizontal light, a strip tilt
- * of α° sends the beam at 2α — tilt past 45° and the light hurries WEST.
+ * Structure mirrors shadow.js: LabSimulation (lab-engine.js) supplies the
+ * canvases, the ~30 FPS change-detected telemetry and the Guide feed that
+ * LERPs toward the last remote packet; this file adds a pixel-art lab scene
+ * (laser and mirror on stands, a photocell receiver set into the floor).
+ * With a flat mirror and horizontal light, a strip tilt of α° sends the beam
+ * at 2α — tilt past 45° and the light hurries WEST.
  */
 
 // Engine constants. They are mirrored in mirror-eval.js and cross-checked in
@@ -21,11 +22,9 @@ const MIRROR_STRIP_LENGTH = 46;  // visual length of the mirrored strip
 const MIRROR_STRIP_WIDTH = 11;   // visual thickness
 const MIRROR_HANDLE_RADIUS = 15; // grabbable knob radius at the free end
 
-// Light-lab palette: pale chalk-paper wall, the same sand ground as the
-// force levels, plus the gold beam colours from shadow.js.
-const MIRROR_WALL_TOP = '#F6EFE0';
-const MIRROR_WALL_BOT = '#EDE2C9';
-const MIRROR_INKC = '#2B3539';
+// Light-lab palette: the shared chalk-paper wall and sand floor
+// (lab-engine.js) plus the laser colours below.
+const MIRROR_INKC = LAB_INK;
 // One laser, one colour: the incoming and the reflected ray are the same
 // light, so they share a red core and a soft glow (no dashed "preview" look).
 const MIRROR_LASER = 'rgba(255, 70, 52, 0.95)';
@@ -64,6 +63,8 @@ class MirrorSimulation extends LabSimulation {
     };
     this.angleStart = 12;
     this.netAngle = 12;
+    // Lab sprites go through the shared texture loader (one Image per URL).
+    this.loadSprites(MIRROR_SPRITES);
   }
 
   // ===== Mission setup =====
@@ -192,7 +193,7 @@ class MirrorSimulation extends LabSimulation {
   // Verdict ring at the landing point, or on the mirror when the beam flew off.
   outcomeFocus(view) {
     return view.tipLanded
-      ? { x: view.tipX, y: groundPlaneY() - 4 }
+      ? { x: view.tipX, y: MIRROR_GROUND_Y - 4 }
       : { x: view.pivotX, y: view.pivotY };
   }
 
@@ -200,51 +201,14 @@ class MirrorSimulation extends LabSimulation {
   // One painter for the operator stage AND the Guide's scaled-down mini feed:
   // callers set the transform, this only knows the logical world.
   drawScene(ctx, view) {
-    const groundY = MIRROR_GROUND_Y;
+    // --- light-lab wall + faint chalk rules, then the sand floor ---
+    this.drawChalkWall(ctx, ['ANGLE BOUNCED IN = ANGLE BOUNCED OUT', 'LIGHT TRAVELS IN STRAIGHT LINES']);
+    this.drawCompass(ctx, 58);
+    this.drawSandGround(ctx);
 
-    // --- light-lab wall + faint chalk rules ---
-    const wall = ctx.createLinearGradient(0, 0, 0, groundY);
-    wall.addColorStop(0, MIRROR_WALL_TOP);
-    wall.addColorStop(1, MIRROR_WALL_BOT);
-    ctx.fillStyle = wall;
-    ctx.fillRect(0, 0, MIRROR_CANVAS_W, groundY);
-    ctx.strokeStyle = 'rgba(43, 53, 57, 0.06)';
-    ctx.lineWidth = 1;
-    for (let y = 26; y < groundY - 8; y += 26) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(MIRROR_CANVAS_W, y);
-      ctx.stroke();
-    }
-
-    // Kid-readable lesson caption painted faintly into the wallpaper.
-    ctx.save();
-    ctx.font = '8px "Press Start 2P", monospace';
-    ctx.fillStyle = 'rgba(43, 53, 57, 0.16)';
-    ctx.textAlign = 'center';
-    ctx.fillText('ANGLE BOUNCED IN = ANGLE BOUNCED OUT', MIRROR_CANVAS_W / 2, 24);
-    ctx.fillText('LIGHT TRAVELS IN STRAIGHT LINES', MIRROR_CANVAS_W / 2, 40);
-    ctx.restore();
-
-    // Compass letters keep "east/west" orders readable on the wall.
-    ctx.save();
-    ctx.font = '8px "Press Start 2P", monospace';
-    ctx.fillStyle = 'rgba(43, 53, 57, 0.5)';
-    ctx.textAlign = 'left';
-    ctx.fillText('W', 22, 58);
-    ctx.textAlign = 'right';
-    ctx.fillText('E', MIRROR_CANVAS_W - 22, 58);
-    ctx.restore();
-
-    // --- ground ---
-    ctx.fillStyle = '#EFD9AA';
-    ctx.fillRect(0, groundY, MIRROR_CANVAS_W, 36);
-    ctx.fillStyle = '#E2C496';
-    ctx.fillRect(0, groundY + 36, MIRROR_CANVAS_W, MIRROR_CANVAS_H - groundY - 36);
-    ctx.fillStyle = MIRROR_INKC;
-    ctx.fillRect(0, groundY, MIRROR_CANVAS_W, 3);
-
-    this.drawRuler(ctx, view.pivotX);
+    // Ground ruler anchored at the mirror pivot: the Guide orders "distances",
+    // e.g. "the pad is 340 px away" — this ruler makes them readable.
+    this.drawGroundRuler(ctx, view.pivotX);
     if (this.showTarget) this.drawTargetPad(ctx, view);
     this.drawStands(ctx, view);
     this.drawBeam(ctx, view);
@@ -254,31 +218,6 @@ class MirrorSimulation extends LabSimulation {
     if (this.outcomeFlash > 0) this.drawOutcomeFlash(ctx, view);
   }
 
-  // Ground ruler anchored at the mirror pivot: the Guide orders "distances",
-  // e.g. "the pad is 340 px away" — this ruler makes them readable.
-  drawRuler(ctx, pivotX) {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(43, 53, 57, 0.45)';
-    ctx.fillStyle = 'rgba(43, 53, 57, 0.55)';
-    ctx.lineWidth = 1.5;
-    ctx.font = this.font(6);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    for (let d = -420; d <= 420; d += 60) {
-      const x = pivotX + d;
-      if (x < 20 || x > MIRROR_CANVAS_W - 20) continue;
-      const isZero = d === 0;
-      const isMajor = d % 120 === 0;
-      const len = isZero ? 13 : (isMajor ? 11 : 7);
-      ctx.beginPath();
-      ctx.moveTo(x, MIRROR_GROUND_Y + 5);
-      ctx.lineTo(x, MIRROR_GROUND_Y + 5 + len);
-      ctx.stroke();
-      if (isMajor || isZero) ctx.fillText(isZero ? '0' : (d > 0 ? `+${d}` : `${d}`), x, MIRROR_GROUND_Y + 24);
-    }
-    ctx.restore();
-  }
-
   // The receiver is a photocell plate set into the floor (the success band)
   // with an indicator lamp that lights while the spot sits on the cells.
   drawTargetPad(ctx, view) {
@@ -286,24 +225,14 @@ class MirrorSimulation extends LabSimulation {
     const half = view.targetWidth / 2;
     const left = view.targetX - half;
     const pulse = (Math.sin(this.globalTime * 3) + 1) / 2;
-    const zone = view.zone;
-    const lit = zone === 'inside';
+    const lit = view.zone === 'inside';
 
     // Zone colour under the plate: sage while the spot sits inside the band,
     // amber short, terracotta long — the same state language the shadow pad uses.
-    let fill;
-    if (lit) fill = 'rgba(74, 124, 89, ' + (0.30 + pulse * 0.22) + ')';
-    else if (zone === 'long') fill = 'rgba(224, 109, 83, ' + (0.22 + pulse * 0.14) + ')';
-    else fill = 'rgba(232, 185, 73, ' + (0.24 + pulse * 0.16) + ')';
-
-    ctx.save();
-    ctx.fillStyle = fill;
-    ctx.fillRect(left, groundY, view.targetWidth, 22);
-    ctx.strokeStyle = MIRROR_INKC;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(left, groundY, view.targetWidth, 22);
+    this.drawPadBand(ctx, view.targetX, view.targetWidth, view.zone);
 
     // Photocell plate flush with the floor, tiled across the band.
+    ctx.save();
     const cell = this.sprite('cell');
     ctx.imageSmoothingEnabled = false;
     if (cell) {
@@ -349,7 +278,7 @@ class MirrorSimulation extends LabSimulation {
 
   /** A loaded lab sprite, or null while it is still on its way. */
   sprite(key) {
-    return (this.textures && this.textures[key]) || null;
+    return this.textures[key] || null;
   }
 
   // A pixel post from `topY` down to the floor with the tripod base sprite.
@@ -432,17 +361,17 @@ class MirrorSimulation extends LabSimulation {
       const glow = 0.35 + (Math.sin(this.globalTime * 5) + 1) / 2 * 0.2;
       ctx.fillStyle = 'rgba(255, 70, 52, ' + glow + ')';
       ctx.beginPath();
-      ctx.ellipse(view.tipX, groundPlaneY(), 14, 4.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(view.tipX, MIRROR_GROUND_Y, 14, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = 'rgba(255, 236, 220, 0.9)';
-      ctx.fillRect(Math.round(view.tipX) - 2, groundPlaneY() - 2, 4, 3);
+      ctx.fillRect(Math.round(view.tipX) - 2, MIRROR_GROUND_Y - 2, 4, 3);
 
       // Tip marker: ink tick so the exact landing point stays readable.
       ctx.strokeStyle = MIRROR_INKC;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(view.tipX, groundPlaneY() - 14);
-      ctx.lineTo(view.tipX, groundPlaneY() - 6);
+      ctx.moveTo(view.tipX, MIRROR_GROUND_Y - 14);
+      ctx.lineTo(view.tipX, MIRROR_GROUND_Y - 6);
       ctx.stroke();
       ctx.restore();
     }
@@ -608,7 +537,6 @@ class MirrorSimulation extends LabSimulation {
 
   // ===== Per-frame views =====
   buildLocalView() {
-    const ME = window.MirrorEval;
     const zone = this.zoneForBeam();
     const tip = this.beamTip();
     const beamEnd = this.beamEndPoint();
@@ -665,26 +593,9 @@ class MirrorSimulation extends LabSimulation {
 
 }
 
-// The ground line helper keeps beam spot draws consistent.
-function groundPlaneY() {
-  return MIRROR_GROUND_Y;
-}
-
-// Lab sprites go through physics.js's shared texture loader (one Image per
-// URL), loaded once onto the prototype so every engine instance shares them.
-MirrorSimulation.prototype.loadTextures = function () {
-  this.textures = {};
-  if (typeof getTextureImage !== 'function' || typeof onTextureReady !== 'function') return;
-  Object.keys(MIRROR_SPRITES).forEach((key) => {
-    onTextureReady(getTextureImage(MIRROR_SPRITES[key]), (img) => {
-      this.textures[key] = img;
-    });
-  });
-};
-MirrorSimulation.prototype.loadTextures();
-
 MirrorSimulation.CANVAS_W = MIRROR_CANVAS_W;
 MirrorSimulation.CANVAS_H = MIRROR_CANVAS_H;
+MirrorSimulation.GROUND_Y = MIRROR_GROUND_Y;
 MirrorSimulation.KEY_HELP = 'Mirror stage. Arrow keys tilt the mirror, hold Shift for big steps.';
 MirrorSimulation.TELEMETRY_KEYS = MIRROR_TELEMETRY_KEYS;
 

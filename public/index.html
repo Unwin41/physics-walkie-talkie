@@ -5,14 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <title>Physics Walkie-Talkie // CLIL Educational Lab</title>
-  <!-- Pixel fonts: Press Start 2P (titles) & VT323 (body) — self-hosted, see @font-face in style.css -->
+  <!-- Pixel fonts: Press Start 2P (titles) & VT323 (body) — self-hosted, see @font-face in base.css -->
   <!-- Pixel icon set: Pixelarticons (MIT) inlined in icons.js (no CDN, works offline) -->
   <script src="icons.js"></script>
   <!-- Planet pixel-art map for the space-exam quiz cards (levels 6-10) -->
   <script src="planets.js"></script>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="components.css">
+  <link rel="stylesheet" href="screens.css">
+  <link rel="stylesheet" href="hud.css">
+  <link rel="stylesheet" href="operator.css">
+  <link rel="stylesheet" href="responsive.css">
+  <link rel="stylesheet" href="labs.css">
+  <link rel="stylesheet" href="polish.css">
   <!-- Co-op transport. The Socket.IO client is fetched from the configured
-       server (same origin by default) and app.js starts only once it is ready,
+       server (same origin by default) and the client (app-*.js, app.js) starts only once it is ready,
        so a wrong or dead server URL degrades into a visible banner instead of
        a half-initialised page. See config.js. -->
   <script src="config.js"></script>
@@ -28,38 +35,60 @@
       function save(value) {
         try { localStorage.setItem(SERVER_KEY, value); } catch (e) { /* private mode */ }
       }
-      var params = new URLSearchParams(window.location.search);
-      if (params.get('server')) save(params.get('server'));
-      var base = (params.get('server') || readSaved() || window.PHYSICS_WALKIE_SERVER || '').replace(/\/+$/, '');
+      // The address decides where the page loads a script from, and it can
+      // come from a link or from storage: only a plain http(s) URL is used,
+      // anything else counts as "not set".
+      function cleanServer(value) {
+        var trimmed = String(value || '').trim().replace(/\/+$/, '');
+        if (!trimmed) return '';
+        try {
+          var protocol = new URL(trimmed).protocol;
+          return protocol === 'http:' || protocol === 'https:' ? trimmed : '';
+        } catch (e) { return ''; }
+      }
+      var fromLink = cleanServer(new URLSearchParams(window.location.search).get('server'));
+      if (fromLink) save(fromLink);
+      var base = fromLink || cleanServer(readSaved()) || cleanServer(window.PHYSICS_WALKIE_SERVER);
       window.PHYSICS_WALKIE_SERVER = base;
+
+      // The client scripts, in load order: app.js last, it boots the others.
+      var APP_SCRIPTS = ['app-state.js', 'app-connection.js', 'app-crate.js', 'app-labs.js', 'app-hud.js', 'app-mission.js', 'app.js'];
 
       var socketTag = document.createElement('script');
       socketTag.src = base + '/socket.io/socket.io.js';
       socketTag.onload = function () {
         // app.js boots itself whether it arrives before or after the parser is
-        // done, so it can be injected as soon as Socket.IO is available.
-        var app = document.createElement('script');
-        app.src = 'app.js';
-        document.body.appendChild(app);
+        // done, so the client can be injected as soon as Socket.IO is
+        // available. async = false keeps injected scripts in list order.
+        APP_SCRIPTS.forEach(function (src) {
+          var tag = document.createElement('script');
+          tag.src = src;
+          tag.async = false;
+          document.head.appendChild(tag);
+        });
       };
       socketTag.onerror = function () {
         var banner = document.createElement('div');
         banner.className = 'server-error-banner';
         banner.innerHTML = '<strong>Co-op server unreachable.</strong> ' +
-          'Tried <code>' + (base || 'this page\'s own origin') + '</code>. ' +
+          'Tried <code></code>. ' +
           'Open this page with <code>?server=https://your-server</code>, or enter the address below.' +
           '<form class="server-form">' +
           '<input type="url" name="server" required placeholder="http://192.168.1.35:3000" autocomplete="url">' +
           '<button type="submit">Connect</button>' +
           '</form>';
+        // The tried address is text, never markup.
+        banner.querySelector('code').textContent = base || 'this page\'s own origin';
         var input = banner.querySelector('input');
         input.value = base;
         banner.querySelector('form').addEventListener('submit', function (event) {
           event.preventDefault();
-          save(input.value.trim().replace(/\/+$/, ''));
+          save(cleanServer(input.value));
           window.location.replace(window.location.pathname);
         });
-        document.body.appendChild(banner);
+        // A fast failure can land while the parser is still before <body>.
+        if (document.body) document.body.appendChild(banner);
+        else document.addEventListener('DOMContentLoaded', function () { document.body.appendChild(banner); });
       };
       document.head.appendChild(socketTag);
     })();
@@ -856,11 +885,13 @@
   <script src="ramp-eval.js"></script>
   <script src="sfx.js"></script>
   <script src="lab-engine.js"></script>
+  <script src="physics-render.js"></script>
   <script src="physics.js"></script>
+  <script src="effects.js"></script>
   <script src="shadow.js"></script>
   <script src="mirror.js"></script>
   <script src="ramp.js"></script>
   <script src="mission-ui.js"></script>
-  <!-- app.js is injected by the loader in <head> once Socket.IO is available. -->
+  <!-- app-*.js and app.js are injected by the loader in <head> once Socket.IO is available. -->
 </body>
 </html>

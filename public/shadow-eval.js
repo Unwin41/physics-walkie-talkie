@@ -1,5 +1,5 @@
 /**
- * Single source of truth for the sun & shadow missions (levels 11-13).
+ * Single source of truth for the sun & shadow missions (levels 11-15).
  *
  * The verdict for a sun position (does the shadow tip actually land on the
  * target pad?) is decided here, so the browser animation and the co-op

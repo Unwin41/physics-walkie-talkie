@@ -168,6 +168,9 @@
   }
 
   function pick(i) {
+    // The attempt is already on its way to the server: a late pick would only
+    // make the screen disagree with what gets scored.
+    if (state.submitting) return;
     state.answers[state.index] = i;
     Array.prototype.forEach.call(els.options.children, function (btn, j) {
       btn.setAttribute('data-on', j === i ? 'true' : 'false');
@@ -220,10 +223,13 @@
       })
     })
       .then(function (res) {
-        if (!res.ok) return res.json().then(function (body) {
-          throw new Error(body.error || 'http_' + res.status);
+        if (res.ok) return res.json();
+        // Error bodies are JSON from the exam route, but a proxy or Express's
+        // own error page answers in HTML: fall back to the status code instead
+        // of surfacing a JSON parse error as the reason.
+        return res.json().catch(function () { return {}; }).then(function (body) {
+          throw new Error((body && body.error) || 'http_' + res.status);
         });
-        return res.json();
       })
       .then(function (result) {
         paintResult(result);
@@ -281,8 +287,8 @@
   function scoreCard(label, value, sub) {
     return (
       '<div class="x-score">' +
-      '<div class="x-score-label">' + label + '</div>' +
-      '<div class="x-score-value">' + value +
+      '<div class="x-score-label">' + escapeHtml(label) + '</div>' +
+      '<div class="x-score-value">' + escapeHtml(value) +
       '<span class="x-sub"> ' + escapeHtml(sub) + '</span></div>' +
       '</div>'
     );
@@ -321,6 +327,8 @@
   document.addEventListener('keydown', function (e) {
     if (!els.screens.quiz.classList.contains('x-active')) return;
     if (e.target.tagName === 'INPUT') return;
+    // Ctrl/Cmd/Alt + digit belongs to the browser (switch tab), not the quiz.
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key >= '1' && e.key <= '4') {
       var i = Number(e.key) - 1;
       if (i < state.bank.questions[state.index].options.length) pick(i);

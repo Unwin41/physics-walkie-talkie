@@ -49,8 +49,8 @@
   var ANGLE_LIMIT = 84;        // strip tilt clamp, degrees
 
   /**
-   * dotted... Convert the mirror strip angle to the outgoing beam angle in
-   * radians. α is the strip tilt from the horizontal, 0 = flat mirror.
+   * Convert the mirror strip angle to the outgoing beam angle in radians.
+   * α is the strip tilt from the horizontal, 0 = flat mirror.
    */
   function outgoingAngleRad(angleDeg) {
     return 2 * (clampNumber(angleDeg) * Math.PI / 180);

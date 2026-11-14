@@ -1,0 +1,177 @@
+/* ==========================================================================
+   PHYSICS WALKIE-TALKIE — RESPONSIVE
+   Tablet, phone, narrow-phone and landscape-phone overrides for the game
+   page. Loaded after the component, screen and HUD sheets so equal
+   selectors here win by source order.
+   ========================================================================== */
+
+@media (max-width: 900px) {
+  .level-select-grid { grid-template-columns: repeat(2, 1fr); }
+  .partner-status-pill { display: none; }
+  .latency-badge { display: none; }
+  /* minmax(0, 1fr), not 1fr: a plain 1fr cannot shrink below the widest
+     child's min-content, so the radio body kept a 692px track on a 390px
+     screen and the whole co-op page scrolled sideways. */
+  .guide-grid-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .guide-grid-layout > * { min-width: 0; }
+  .lobby-actions-container {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .roles-preview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .level-banner-strip {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Phones: the HUD buttons, badges and the stage must fit a 360px viewport.
+   Without this the header row pushed the page to ~650px of scroll width.
+
+   On the gameplay screen the desktop HUD is a wide instrument panel: ten
+   step nodes, two status badges, a full title block and side-by-side action
+   buttons. Stacked on a 390px screen it made the page ~1340px tall, so the
+   order, the lab and the buttons could never be seen together — and the drag
+   handle was ~12px wide on screen. These rules compress the chrome, give the
+   stage the full width and stack the actions.
+   The page order is kept: transmission -> lab -> controls; only their density
+   changes. */
+@media (max-width: 640px) {
+  .lab-header {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 6px 12px;
+  }
+  /* The three binder rings read as broken squares at this size */
+  .binder-rings { display: none; }
+  .header-left { flex: 1 1 auto; flex-wrap: wrap; min-width: 0; gap: 8px; }
+  .logo-box { min-width: 0; }
+  .title-with-icon { gap: 6px; }
+  .game-title { font-size: 0.92rem; letter-spacing: 0.2px; line-height: 1.15; }
+  .header-radio-icon { width: 18px; height: 18px; }
+  /* The tagline costs a whole text line once the buttons wrap */
+  .sub-title { display: none; }
+  .header-right { flex: 0 0 auto; flex-wrap: wrap; gap: 6px; }
+  /* MISSION / SURFACE repeat what the stage header already says */
+  .header-right .tag-badge { display: none; }
+  .icon-btn { padding: 6px 8px; font-size: 0.72rem; gap: 4px; }
+  .icon-btn iconify-icon { width: 15px; height: 15px; }
+
+  .lab-container { padding: 6px 10px; }
+  .lobby-card { padding: 18px 14px; }
+  .operator-layout { gap: 10px; }
+
+  .level-banner-strip { padding: 8px 10px; gap: 6px; }
+  .level-badge-box { flex-wrap: wrap; gap: 4px 8px; }
+  .level-counter-pill { font-size: 0.64rem; padding: 3px 7px; }
+  .level-concept-title { font-size: 0.9rem; line-height: 1.2; }
+  /* "Level 2 of 10" already carries this information; ten dots wrapped onto
+     three rows and pushed the lab off the first screen. */
+  .level-progress-tracker { display: none; }
+  /* Every one of these rows is a single non-wrapping flex line on desktop.
+     On a phone they are the reason the page scrolled sideways past 640px. */
+  .level-meta-box { flex-wrap: wrap; width: 100%; justify-content: flex-start; gap: 6px; }
+  .level-timer-badge { font-size: 0.72rem; padding: 2px 7px; gap: 4px; }
+  .timer-icon { width: 12px; height: 12px; }
+  #btn-restart-level { padding: 5px 8px; font-size: 0.68rem; gap: 4px; }
+
+  /* The receiver bar holds the English transmission next to its two reply
+     buttons. Two rows instead of three: the station badge and the reply
+     buttons share the top row, the transmission gets the full width
+     underneath, and nothing can push the page sideways. */
+  .operator-radio-receiver-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "badge replies" "bubble bubble";
+    gap: 8px;
+    align-items: center;
+    padding: 7px 10px;
+  }
+  .operator-radio-receiver-bar > * { min-width: 0; }
+  .receiver-badge-with-avatar { grid-area: badge; gap: 6px; }
+  .receiver-content { grid-area: bubble; align-items: flex-start; }
+  .operator-quick-responses { grid-area: replies; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+  .op-avatar-small { width: 24px; height: 24px; }
+  .receiver-badge { font-size: 0.58rem; padding: 2px 6px; letter-spacing: 0.4px; }
+  .speaker-cone-icon { display: none; }
+  /* Was a centred flex row: the label sat in the left gutter while the text
+     wrapped in a 219px column. Stacked, the sentence uses the full width. */
+  .receiver-msg-bubble {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 6px 10px;
+    line-height: 1.4;
+  }
+  .radio-sender { font-size: 0.66rem; letter-spacing: 0.6px; }
+  .radio-text { font-size: 0.86rem; line-height: 1.4; }
+  .op-reply-btn { padding: 5px 10px; font-size: 0.7rem; }
+
+  .operator-lab-stage { padding: 8px; }
+  .stage-header { flex-wrap: wrap; margin-bottom: 8px; gap: 6px; }
+  .stage-info { flex-wrap: wrap; gap: 6px; }
+  .surface-badge,
+  .friction-badge { font-size: 0.66rem; padding: 2px 7px; }
+  .dynamometer-readout { padding: 3px 8px; gap: 4px; }
+  .dyn-label { display: none; }
+  .dyn-value { font-size: 0.95rem; }
+
+  .stage-controls { margin-top: 8px; gap: 8px; }
+  .instruction-callout { font-size: 0.78rem; padding: 5px 8px; gap: 6px; }
+  .callout-icon { width: 15px; height: 15px; }
+  .force-slider-group { flex-wrap: wrap; padding: 6px 10px; gap: 8px; }
+  .force-slider-group label { white-space: normal; font-size: 0.75rem; }
+  .force-slider-group input[type="range"] { flex: 1 1 100%; min-width: 0; }
+  .slider-val { font-size: 0.82rem; }
+
+  /* The guide's surveillance telemetry: three nowrap readouts were squeezed
+     into one 267px line and drew over each other. */
+  .telemetry-bar {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 14px;
+    padding: 6px 10px;
+    font-size: 0.68rem;
+  }
+  .telemetry-item { white-space: nowrap; }
+
+  /* "APPLY FORCE (KUVVETİ UYGULA)" was squeezed into a 123px column next to
+     Reset, wrapping onto four lines and spilling out of its own button. */
+  .action-buttons-group { flex-wrap: wrap; flex-direction: column; gap: 8px; }
+  .action-buttons-group .btn { width: 100%; justify-content: center; }
+  #btn-apply-force { font-size: 0.95rem; padding: 11px 12px; line-height: 1.25; }
+  #btn-reset-crate { font-size: 0.82rem; padding: 8px 12px; }
+}
+
+/* Narrow phones (360px and below): the pixel title needs ~300px on its own,
+   so it wrapped to two lines and pushed the toolbar onto a third row. */
+@media (max-width: 380px) {
+  .title-with-icon { gap: 5px; }
+  .header-radio-icon { width: 16px; height: 16px; }
+  /* Pixel fonts advance ~1em per glyph; at 360px the title still wrapped. */
+  .game-title { font-size: min(0.92rem, 3.55vw); }
+  .level-concept-title { font-size: 0.82rem; }
+  .surface-badge,
+  .friction-badge { font-size: 0.62rem; padding: 2px 5px; }
+  .op-reply-btn { padding: 5px 8px; font-size: 0.66rem; }
+}
+
+/* Landscape phones: 390px of height cannot hold the desktop header, its ten
+   step nodes and the lab, so the chrome is reduced to one line each. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .binder-rings,
+  .sub-title,
+  .header-right .tag-badge { display: none; }
+  .lab-header { padding: 6px 12px; }
+  .lab-container { padding: 6px 10px; }
+  .level-banner-strip { padding: 6px 10px; gap: 8px; }
+  .level-progress-tracker { display: none; }
+  .level-concept-title { font-size: 0.92rem; }
+  .level-timer-badge { padding: 2px 8px; font-size: 0.75rem; }
+  .operator-layout { gap: 8px; }
+  .operator-radio-receiver-bar { padding: 6px 10px; }
+  .radio-text { font-size: 0.85rem; }
+}

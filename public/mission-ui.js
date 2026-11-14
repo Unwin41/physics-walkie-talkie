@@ -340,16 +340,30 @@
   function renderLevelGrid(grid, cards, { onPick, onLocked }) {
     if (!grid) return;
     grid.innerHTML = '';
+    // Number and caption come from the server's level list, so they go in as
+    // text; only the fixed star and lock icons are markup.
+    const span = (className, text) => {
+      const node = document.createElement('span');
+      node.className = className;
+      if (text != null) node.textContent = text;
+      return node;
+    };
     cards.forEach((c) => {
       const card = document.createElement('button');
       card.className = `level-card elastic-btn ${c.unlocked ? 'unlocked' : 'locked'} ${c.current ? 'current' : ''}`;
       card.setAttribute('aria-label', `Mission ${c.number}, ${c.unlocked ? levelCardLabel(c.type, c.surface) : 'locked'}, ${c.stars} of 3 stars`);
-      card.innerHTML = `
-        <span class="level-card-num">${c.number}</span>
-        <span class="level-card-surface">${c.unlocked ? levelCardLabel(c.type, c.surface) : ''}</span>
-        <span class="level-card-stars">${renderStarsMini(c.stars)}</span>
-        ${c.unlocked ? '' : `<span class="level-lock-icon">${LOCK_SVG}</span>`}
-      `;
+      const stars = span('level-card-stars');
+      stars.innerHTML = renderStarsMini(c.stars);
+      card.append(
+        span('level-card-num', c.number),
+        span('level-card-surface', c.unlocked ? levelCardLabel(c.type, c.surface) : ''),
+        stars
+      );
+      if (!c.unlocked) {
+        const lock = span('level-lock-icon');
+        lock.innerHTML = LOCK_SVG;
+        card.appendChild(lock);
+      }
       card.addEventListener('click', () => (c.unlocked ? onPick(c.number) : onLocked(c.number)));
       grid.appendChild(card);
     });

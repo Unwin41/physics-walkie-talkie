@@ -1,0 +1,629 @@
+/* ==========================================================================
+   PHYSICS WALKIE-TALKIE — GAMEPLAY HUD
+   Level banner and step progress, panel entrance motion, and the Guide's
+   radio and surveillance feed. The Operator's side is in operator.css.
+   ========================================================================== */
+
+/* ==================== GAMEPLAY BANNER & MULTI-STEP PROGRESS ==================== */
+.level-banner-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: var(--color-paper-card);
+  border: 2px solid var(--color-charcoal);
+  padding: 8px 16px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-card);
+}
+
+.level-badge-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.level-counter-pill {
+  background: var(--color-charcoal);
+  color: var(--color-white);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 4px 10px;
+}
+
+.level-concept-title {
+  font-family: var(--font-heading);
+  font-size: 1.25rem;
+  color: var(--color-charcoal);
+}
+
+/* Multi-step level progress indicator */
+.level-progress-tracker {
+  display: flex;
+  align-items: center;
+}
+
+.steps-container {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.step-node {
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--color-charcoal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: linear-gradient(180deg, var(--color-white), var(--color-paper));
+  box-shadow: 1px 1px 0 var(--color-charcoal);
+  transition: transform 0.2s var(--elastic-bounce), background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.step-node.completed {
+  background: linear-gradient(180deg, #5D9B72, var(--color-sage));
+  color: var(--color-white);
+}
+
+.step-node.active {
+  background: linear-gradient(180deg, #EC8265, var(--color-terracotta));
+  color: var(--color-white);
+  transform: scale(1.2);
+  box-shadow: var(--shadow-card-sm);
+}
+
+.step-connector {
+  width: 12px;
+  height: 3px;
+  background: var(--color-charcoal);
+}
+
+.step-connector.completed {
+  background: linear-gradient(90deg, var(--color-sage-dark), var(--color-sage));
+  box-shadow: 0 0 6px rgba(var(--rgb-sage), 0.5);
+}
+
+.level-meta-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.level-timer-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--color-paper);
+  border: 2px solid var(--color-charcoal);
+  padding: 4px 10px;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 700;
+  box-shadow: var(--shadow-card-sm);
+}
+
+.timer-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--color-terracotta);
+}
+
+/* Entrance motion for gameplay panels */
+.hud-role-panel:not(.hidden) {
+  animation: panelRise 0.45s var(--elastic-bounce) both;
+}
+
+@keyframes panelRise {
+  from { opacity: 0; transform: translateY(16px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ==================== GUIDE HUD ==================== */
+.guide-grid-layout {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 20px;
+}
+
+/* Retro Field Radio Device */
+.walkie-talkie-unit {
+  background:
+    linear-gradient(180deg, rgba(var(--rgb-white), 0.14) 0%, rgba(var(--rgb-white), 0) 18%),
+    radial-gradient(140% 60% at 50% -10%, #4C5F68 0%, #39484F 58%, #2E3B41 100%);
+  border: 2px solid var(--color-charcoal);
+  padding: 20px;
+  color: var(--color-white);
+  box-shadow: var(--shadow-card), inset 0 1px 0 rgba(var(--rgb-white), 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: relative;
+  animation: panelRise 0.5s 0.05s var(--elastic-bounce) both;
+}
+
+/* Molded grip ribs down the radio shell */
+.walkie-talkie-unit::before {
+  content: '';
+  position: absolute;
+  top: 16px; right: 14px; bottom: 16px;
+  width: 7px;
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.28) 0 4px, rgba(var(--rgb-white), 0.07) 4px 8px);
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.walkie-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid #53646D;
+  padding-bottom: 10px;
+  position: relative;
+}
+
+.walkie-antenna {
+  position: absolute;
+  top: -36px;
+  left: 20px;
+  width: 10px;
+  height: 30px;
+  background: var(--color-charcoal);
+  border: 2px solid #1C272C;
+}
+
+.radio-meta-with-avatar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.header-avatar {
+  width: 38px;
+  height: 38px;
+  border: 2px solid var(--color-chalk-yellow);
+  background: var(--color-white);
+}
+
+.radio-meta {
+  display: flex;
+  flex-direction: column;
+}
+
+.radio-brand {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--color-chalk-yellow);
+}
+
+.radio-frequency {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: #A0B2BA;
+}
+
+.radio-led {
+  width: 14px;
+  height: 14px;
+  background: #555;
+  border: 2px solid #222;
+}
+
+/* A flat lit LED: no glow, so nothing reads as neon. */
+.radio-led.on {
+  background: var(--color-terracotta);
+}
+
+.speaker-grille {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 22px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.24), rgba(0, 0, 0, 0.08));
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.speaker-grille span {
+  display: block;
+  height: 5px;
+  background: linear-gradient(180deg, #1B2429, #2A383F);
+  box-shadow: 0 1px 0 rgba(var(--rgb-white), 0.08);
+}
+
+/* Radio LCD / Transmission Screen */
+.transmission-screen {
+  background:
+    radial-gradient(120% 130% at 50% 0%, #2A373D 0%, #232E33 55%, #1D262A 100%);
+  border: 2px solid #1A2226;
+  padding: 16px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 0 24px rgba(120, 200, 170, 0.05);
+  position: relative;
+  overflow: hidden;
+}
+
+.transmission-screen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(180deg, rgba(var(--rgb-white), 0.035) 0 1px, transparent 1px 3px);
+  pointer-events: none;
+}
+
+.trans-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.trans-label-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.trans-icon {
+  width: 14px;
+  height: 14px;
+  color: #97A8B0;
+}
+
+.trans-label {
+  color: #97A8B0;
+  font-weight: 700;
+}
+
+.trans-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.trans-status.blinking {
+  color: #FF5964;
+}
+
+.status-indicator-dot {
+  width: 8px;
+  height: 8px;
+  background: #FF5964;
+}
+
+.dialogue-speech-bubble {
+  background: linear-gradient(180deg, var(--color-white), var(--color-paper));
+  color: var(--color-charcoal);
+  padding: 16px;
+  border: 2px solid var(--color-charcoal);
+  box-shadow: 3px 3px 0 rgba(var(--rgb-charcoal), 0.9);
+  position: relative;
+}
+
+.dialogue-speech-bubble::before {
+  content: '';
+  position: absolute;
+  top: -9px; left: 24px;
+  width: 14px; height: 14px;
+  background: var(--color-paper);
+  border-left: 2px solid var(--color-charcoal);
+  border-top: 2px solid var(--color-charcoal);
+  transform: rotate(45deg);
+}
+
+.dialogue-speech-bubble .prompt-text {
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.5;
+  position: relative;
+}
+
+/* Hints & Vocabulary Deck */
+.clil-intel-section {
+  background: rgba(var(--rgb-white), 0.08);
+  padding: 12px;
+}
+
+.clil-tab-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-heading);
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--color-chalk-yellow);
+  margin-bottom: 8px;
+}
+
+.section-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.hints-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.hint-pill {
+  background: var(--color-paper-card);
+  background-image: linear-gradient(180deg, var(--color-white), var(--color-paper-card));
+  color: var(--color-charcoal);
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 4px 12px;
+  border: 1.5px solid var(--color-charcoal);
+  box-shadow: 1px 1px 0 rgba(var(--rgb-charcoal), 0.6);
+}
+
+.vocab-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+}
+
+/* Vocabulary flashcards */
+.vocab-card {
+  background: var(--color-paper);
+  background-image: linear-gradient(180deg, var(--color-white), var(--color-paper));
+  color: var(--color-charcoal);
+  border: 2px solid var(--color-charcoal);
+  padding: 8px;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 var(--color-charcoal);
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s var(--elastic-bounce), box-shadow 0.2s ease;
+}
+
+.vocab-card::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--color-terracotta), var(--color-chalk-yellow));
+  opacity: 0.75;
+}
+
+.vocab-card:hover {
+  background: var(--color-white);
+  transform: translateY(-3px) rotate(-0.6deg);
+  box-shadow: 3px 4px 0 var(--color-charcoal);
+}
+
+.vocab-en {
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--color-terracotta);
+}
+
+.vocab-tr {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-slate-muted);
+}
+
+/* Transmit Dock */
+.walkie-transmit-dock {
+  background: #2B3A42;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.transmit-label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 1px;
+  color: #9BB0BA;
+}
+
+.preset-phrase-deck {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.radio-preset-btn {
+  background: var(--color-paper-card);
+  color: var(--color-charcoal);
+  border: 2px solid var(--color-charcoal);
+  padding: 6px 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 var(--color-charcoal);
+}
+
+.custom-radio-row {
+  display: flex;
+  gap: 8px;
+}
+
+.custom-radio-row input {
+  flex: 1;
+  background: #1C272C;
+  border: 1.5px solid #485D67;
+  color: var(--color-white);
+  padding: 8px 12px;
+  font-family: var(--font-main);
+  font-size: 0.9rem;
+}
+
+.custom-radio-row input:focus {
+  border-color: var(--color-terracotta);
+}
+
+/* Guide Remote Surveillance Unit */
+.guide-surveillance-unit {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: panelRise 0.5s 0.12s var(--elastic-bounce) both;
+}
+
+/* The Guide's remote view shows the real (light) pixel scene instead of a
+   night-vision CRT: no phosphor bloom, glowing shadows or flicker. */
+.monitor-frame {
+  border: 2px solid var(--color-charcoal);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: relative;
+  background: var(--color-charcoal);
+  box-shadow: var(--shadow-card);
+}
+
+.monitor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.monitor-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.monitor-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--color-paper);
+}
+
+.monitor-title {
+  color: var(--color-paper);
+  font-weight: 700;
+}
+
+.monitor-tag { color: #C3CDD2; }
+
+.canvas-wrapper {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border: 2px solid var(--color-charcoal);
+  background: #EDF4F7;
+  box-shadow: inset 0 0 0 3px var(--color-charcoal);
+}
+
+/* Push the surveillance canvas above its scanline overlay stacking context cleanly */
+#mini-canvas-wrapper { isolation: isolate; }
+
+#mini-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Very light, static scanline - no flicker, no colour cast. */
+.crt-scanlines {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  pointer-events: none;
+  opacity: 0.16;
+  background: linear-gradient(rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, 0.35) 50%);
+  background-size: 100% 4px;
+}
+
+.telemetry-bar {
+  display: flex;
+  justify-content: space-between;
+  background: var(--color-charcoal);
+  border: 1px solid #2E3B40;
+  padding: 8px 16px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  box-shadow: inset 0 1px 0 rgba(var(--rgb-white), 0.05);
+}
+
+.telemetry-item {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.t-label {
+  color: #798D96;
+}
+
+.t-val {
+  color: var(--color-white);
+  font-weight: 700;
+}
+
+.t-val.highlight {
+  color: var(--color-chalk-yellow);
+}
+
+.radio-log-feed {
+  background: var(--color-paper);
+  border: 2px solid var(--color-charcoal);
+  padding: 12px;
+  box-shadow: var(--shadow-card-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.log-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-slate-muted);
+}
+
+.log-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.log-stream {
+  max-height: 100px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+
+/* Field audio log */
+.log-item {
+  padding: 4px 12px;
+  background: var(--color-paper-card);
+  border-left: 3px solid var(--color-terracotta);
+  font-weight: 600;
+  animation: logSlideIn 0.3s ease both;
+}
+
+@keyframes logSlideIn {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.log-item.system {
+  color: var(--color-slate-muted);
+  background: linear-gradient(180deg, var(--color-white), var(--color-paper-card));
+  border-left-color: var(--color-sage);
+}

@@ -1,15 +1,16 @@
 /**
  * Sun & shadow engine + canvas renderer for the operator's sky stage
- * (levels 11-13). The Operator drags the SUN anywhere in the sky; the pole's
+ * (levels 11-15). The Operator drags the SUN anywhere in the sky; the pole's
  * shadow tip lands where the (parallel) light ray through the pole top hits
  * the ground — the verdict math lives in shadow-eval.js, the same module the
  * co-op server require()s, so the verdict must always agree with the drawing.
  *
- * Structure mirrors physics.js: HiDPI canvases, one authority client (the
- * Operator) that emits ~30 FPS telemetry with change detection, a Guide feed
- * that LERPs toward the last remote packet, and baked-render shortcuts. The
- * whole scene is procedural (no downloads except the shared flag sprite), so
- * the mini surveillance feed is the same artwork scaled down.
+ * Canvases, telemetry, drag and the render loop come from LabSimulation
+ * (lab-engine.js): one authority client (the Operator) emits ~30 FPS
+ * telemetry with change detection and the Guide feed LERPs toward the last
+ * remote packet. The whole scene is procedural (no downloads except the
+ * shared flag sprite), so the mini surveillance feed is the same artwork
+ * scaled down.
  */
 
 // Engine constants. They are mirrored in shadow-eval.js and cross-checked in
@@ -26,9 +27,12 @@ const SHADOW_SKY_BOTTOM = 260;   // lowest sun centre (stays above the ground)
 const SHADOW_SKY_LOW = { top: '#F7D2A0', mid: '#FBEBD2', bot: '#FDF7EA' };
 const SHADOW_SKY_HIGH = { top: '#BDE4F0', mid: '#DFF2F7', bot: '#F2FAFC' };
 
-// Ground palette: the same sand family as the force levels, plus its ink line.
-const SHADOW_GROUND_TOP = '#EFD9AA';
-const SHADOW_GROUND_BODY = '#E2C496';
+// Pixel clouds drifting across the sky: start x, height and size.
+const SHADOW_CLOUDS = [
+  { x: 150, y: 84, s: 1.0 },
+  { x: 470, y: 56, s: 0.7 },
+  { x: 700, y: 104, s: 0.85 }
+];
 
 const SHADOW_TELEMETRY_KEYS = ['sunX', 'sunY', 'elevation', 'tipX', 'targetX', 'isDragging'];
 
@@ -62,6 +66,8 @@ class ShadowSimulation extends LabSimulation {
     };
     this.sunStart = { x: 300, y: 70 };
     this.netSun = { x: 300, y: 70 };
+    // The flag sprite is shared with physics.js: same texture loader, same asset.
+    this.loadSprites({ target: FLAG_SPRITE_URL });
   }
 
   // ===== Mission setup =====
@@ -113,7 +119,7 @@ class ShadowSimulation extends LabSimulation {
   setSun(x, y) {
     const c = window.ShadowEval
       ? window.ShadowEval.clampSun(x, y)
-      : { x: Math.max(26, Math.min(854, x)), y: Math.max(40, Math.min(SHADOW_SKY_BOTTOM, y)) };
+      : { x: Math.max(26, Math.min(854, x)), y: Math.max(SHADOW_SKY_TOP, Math.min(SHADOW_SKY_BOTTOM, y)) };
     this.state.sun.x = c.x;
     this.state.sun.y = c.y;
     this.emitUpdate();
@@ -177,27 +183,11 @@ class ShadowSimulation extends LabSimulation {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, SHADOW_CANVAS_W, groundY);
 
-    // Compass letters keep "east/west" orders readable on the sky.
-    ctx.save();
-    ctx.font = '8px "Press Start 2P", monospace';
-    ctx.fillStyle = 'rgba(43, 53, 57, 0.5)';
-    ctx.textAlign = 'left';
-    ctx.fillText('W', 22, 46);
-    ctx.textAlign = 'right';
-    ctx.fillText('E', SHADOW_CANVAS_W - 22, 46);
-    ctx.restore();
-
+    this.drawCompass(ctx, 46);
     this.drawClouds(ctx);
+    this.drawSandGround(ctx);
 
-    // --- ground ---
-    ctx.fillStyle = SHADOW_GROUND_TOP;
-    ctx.fillRect(0, groundY, SHADOW_CANVAS_W, 36);
-    ctx.fillStyle = SHADOW_GROUND_BODY;
-    ctx.fillRect(0, groundY + 36, SHADOW_CANVAS_W, SHADOW_CANVAS_H - groundY - 36);
-    ctx.fillStyle = '#2B3539';
-    ctx.fillRect(0, groundY, SHADOW_CANVAS_W, 3);
-
-    this.drawRuler(ctx, view.poleX);
+    this.drawGroundRuler(ctx, view.poleX);
     if (this.showTarget) this.drawTargetPad(ctx, view);
     this.drawShadow(ctx, view);
     this.drawBeam(ctx, view);
@@ -209,15 +199,10 @@ class ShadowSimulation extends LabSimulation {
 
   // Pixel clouds drift slowly; pure decoration, kept flat by the notebook style.
   drawClouds(ctx) {
-    const clouds = [
-      { x: 150, y: 84, s: 1.0 },
-      { x: 470, y: 56, s: 0.7 },
-      { x: 700, y: 104, s: 0.85 }
-    ];
     ctx.save();
     ctx.globalAlpha = 0.55;
-    for (let i = 0; i < clouds.length; i++) {
-      const c = clouds[i];
+    for (let i = 0; i < SHADOW_CLOUDS.length; i++) {
+      const c = SHADOW_CLOUDS[i];
       const cx = Math.round((c.x + this.globalTime * (4 + i * 2)) % (SHADOW_CANVAS_W + 120)) - 60;
       const cy = c.y;
       const s = c.s;
@@ -229,53 +214,9 @@ class ShadowSimulation extends LabSimulation {
     ctx.restore();
   }
 
-  // Ground ruler anchored at the pole: the Guide orders distances in "steps",
-  // e.g. "the flag is 240 px away", and this ruler makes them readable.
-  drawRuler(ctx, poleX) {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(43, 53, 57, 0.45)';
-    ctx.fillStyle = 'rgba(43, 53, 57, 0.55)';
-    ctx.lineWidth = 1.5;
-    ctx.font = this.font(6);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    for (let d = -420; d <= 420; d += 60) {
-      const x = poleX + d;
-      if (x < 20 || x > SHADOW_CANVAS_W - 20) continue;
-      const isZero = d === 0;
-      const isMajor = d % 120 === 0;
-      const len = isZero ? 13 : (isMajor ? 11 : 7);
-      ctx.beginPath();
-      ctx.moveTo(x, SHADOW_GROUND_Y + 5);
-      ctx.lineTo(x, SHADOW_GROUND_Y + 5 + len);
-      ctx.stroke();
-      if (isMajor || isZero) ctx.fillText(isZero ? '0' : (d > 0 ? `+${d}` : `${d}`), x, SHADOW_GROUND_Y + 24);
-    }
-    ctx.restore();
-  }
-
   drawTargetPad(ctx, view) {
-    const groundY = SHADOW_GROUND_Y;
-    const half = view.targetWidth / 2;
-    const pulse = (Math.sin(this.globalTime * 3) + 1) / 2;
-    const zone = view.zone;
-
-    // Zone colour: sage while the tip sits inside the band (like the force
-    // levels' dial), amber while short of it, terracotta once past it.
-    let fill;
-    if (zone === 'inside') fill = 'rgba(74, 124, 89, ' + (0.30 + pulse * 0.22) + ')';
-    else if (zone === 'long') fill = 'rgba(224, 109, 83, ' + (0.22 + pulse * 0.14) + ')';
-    else fill = 'rgba(232, 185, 73, ' + (0.24 + pulse * 0.16) + ')';
-
-    ctx.save();
-    ctx.fillStyle = fill;
-    ctx.fillRect(view.targetX - half, groundY, view.targetWidth, 22);
-    ctx.strokeStyle = '#2B3539';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(view.targetX - half, groundY, view.targetWidth, 22);
-    ctx.restore();
-
-    this.drawPlantedFlag(ctx, view.targetX, groundY, 'TARGET');
+    this.drawPadBand(ctx, view.targetX, view.targetWidth, view.zone);
+    this.drawPlantedFlag(ctx, view.targetX, SHADOW_GROUND_Y, 'TARGET');
   }
 
   // The actual shadow: a tapered dark slab along the ground from the pole base
@@ -304,7 +245,7 @@ class ShadowSimulation extends LabSimulation {
     ctx.stroke();
 
     // Tip marker: a small ink tick so the exact landing point is visible.
-    ctx.strokeStyle = '#2B3539';
+    ctx.strokeStyle = LAB_INK;
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(tipX, groundY - 15);
@@ -315,7 +256,7 @@ class ShadowSimulation extends LabSimulation {
     ctx.lineTo(tipX, groundY - 15);
     ctx.lineTo(tipX + 5, groundY - 9);
     ctx.closePath();
-    ctx.fillStyle = '#2B3539';
+    ctx.fillStyle = LAB_INK;
     ctx.fill();
     ctx.restore();
   }
@@ -372,7 +313,7 @@ class ShadowSimulation extends LabSimulation {
 
     ctx.save();
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#2B3539';
+    ctx.strokeStyle = LAB_INK;
     ctx.lineWidth = 2;
 
     // Contact shadow + steel launch pad.
@@ -446,7 +387,7 @@ class ShadowSimulation extends LabSimulation {
     ctx.beginPath();
     ctx.arc(sunX, sunY, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#2B3539';
+    ctx.strokeStyle = LAB_INK;
     ctx.lineWidth = 2;
     ctx.stroke();
 
@@ -468,21 +409,16 @@ class ShadowSimulation extends LabSimulation {
 
   // ===== Per-frame views =====
   buildLocalView() {
-    const SE = window.ShadowEval;
-    const zone = this.zoneForSun();
-    const tip = SE
-      ? SE.shadowTip(this.state.sun.x, this.state.sun.y, this.state.pole.x, this.state.pole.height)
-      : { tipX: this.state.pole.x, side: 0, length: 0 };
     return {
       sunX: this.state.sun.x,
       sunY: this.state.sun.y,
-      elevation: SE ? SE.elevationDeg(this.state.sun.x, this.state.sun.y, this.state.pole.x) : 90,
-      tipX: tip.tipX,
+      elevation: this.elevationDeg(),
+      tipX: this.shadowTipX(),
       poleX: this.state.pole.x,
       poleHeight: this.state.pole.height,
       targetX: this.state.target.x,
       targetWidth: this.state.target.width,
-      zone,
+      zone: this.zoneForSun(),
       dragging: this.state.dragging,
       outcome: this.state.outcome
     };
@@ -492,19 +428,17 @@ class ShadowSimulation extends LabSimulation {
     const SE = window.ShadowEval;
     const pole = this.state.pole;
     const target = this.state.target;
-    const clampSunP = window.ShadowEval ? window.ShadowEval.clampSun(telemetry.sunX, telemetry.sunY) : telemetry;
+    const sun = SE ? SE.clampSun(telemetry.sunX, telemetry.sunY) : { x: telemetry.sunX, y: telemetry.sunY };
     const zone = SE
-      ? SE.zoneFor(clampSunP.x, clampSunP.y, pole.x, pole.height, target.x, target.width)
+      ? SE.zoneFor(sun.x, sun.y, pole.x, pole.height, target.x, target.width)
       : 'inside';
-    const tip = SE
-      ? SE.shadowTip(clampSunP.x, clampSunP.y, pole.x, pole.height)
-      : { tipX: telemetry.tipX, side: 0, length: 0 };
+    const tipX = SE ? SE.shadowTip(sun.x, sun.y, pole.x, pole.height).tipX : telemetry.tipX;
     return {
-      sunX: clampSunP.x,
-      sunY: clampSunP.y,
+      sunX: sun.x,
+      sunY: sun.y,
       elevation: telemetry.elevation != null ? telemetry.elevation
-        : (SE ? SE.elevationDeg(clampSunP.x, clampSunP.y, pole.x) : 90),
-      tipX: tip.tipX,
+        : (SE ? SE.elevationDeg(sun.x, sun.y, pole.x) : 90),
+      tipX,
       poleX: pole.x,
       poleHeight: pole.height,
       targetX: target.x,
@@ -518,20 +452,9 @@ class ShadowSimulation extends LabSimulation {
 }
 ShadowSimulation.CANVAS_W = SHADOW_CANVAS_W;
 ShadowSimulation.CANVAS_H = SHADOW_CANVAS_H;
+ShadowSimulation.GROUND_Y = SHADOW_GROUND_Y;
 ShadowSimulation.KEY_HELP = 'Sun and shadow stage. Arrow keys move the sun, hold Shift for big steps.';
 ShadowSimulation.TELEMETRY_KEYS = SHADOW_TELEMETRY_KEYS;
-
-// The flag sprite is shared with physics.js: same texture loader, same asset.
-ShadowSimulation.prototype.loadTextures = function () {
-  this.textures = {};
-  if (typeof getTextureImage === 'function' && typeof onTextureReady === 'function' && window.TEXTURE_ASSETS) {
-    onTextureReady(getTextureImage(window.TEXTURE_ASSETS.target), (img) => {
-      if (this.destroyed) return;
-      this.textures.target = img;
-    });
-  }
-};
-ShadowSimulation.prototype.loadTextures();
 
 LabSimulation.install(ShadowSimulation, {
   name: 'Shadow',
