@@ -1,0 +1,120 @@
+/* ==========================================================================
+   PHYSICS WALKIE-TALKIE — LAB STAGES
+   Sun & shadow stage, the Guide's lock panels and the space exam. Loaded
+   after responsive.css: the stage padding below must keep winning over the
+   phone padding of .operator-lab-stage.
+   ========================================================================== */
+
+/* ==================== SUN & SHADOW LAB (LEVELS 11-13) ==================== */
+.shadow-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 18px;
+}
+
+/* Live readout zone colouring: amber while the shadow tip is short of the
+   flag, sage while it sits inside the target band, terracotta once past it —
+   the same state language as the force dial's dyn-under/target/over classes. */
+.shadow-short { color: var(--color-chalk-yellow) !important; }
+.shadow-inside { color: var(--color-sage) !important; }
+.shadow-long { color: var(--color-terracotta) !important; }
+
+/* Guide's shadow handoff panel (co-op levels 11-13): the telemetry row picks
+   up .telemetry-bar styling; the CONFIRM & LOCK button is the Guide's only
+   verdict instrument — armed only once the Operator's packets stream.
+   #guide-mirror-ops (co-op levels 16-20) reuses the same layout rules. */
+.guide-shadow-ops .guide-lock-btn,
+#guide-mirror-ops .guide-lock-btn {
+  margin-top: 10px;
+  width: 100%;
+}
+.guide-lock-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ==================== SPACE EXAM (QUIZ LEVELS 6-10) ==================== */
+.quiz-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 18px;
+}
+
+.quiz-instruction {
+  margin: 0 18px;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: var(--color-slate-muted);
+}
+
+.quiz-options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0 18px;
+}
+
+.quiz-option-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 16px 10px 12px;
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-align: center;
+  color: var(--color-charcoal);
+  background: var(--color-paper-card);
+  border: 2px solid var(--color-charcoal);
+  box-shadow: var(--shadow-card-sm);
+  cursor: pointer;
+  transition: transform 0.15s var(--elastic-bounce), box-shadow 0.15s, background 0.15s;
+}
+
+.quiz-option-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card);
+  background: var(--color-paper-shade);
+}
+
+.quiz-option-btn:active {
+  transform: translateY(0);
+  box-shadow: var(--shadow-card-pressed);
+}
+
+.quiz-option-btn.selected {
+  background: var(--color-sage);
+  border-color: var(--color-sage-dark);
+  color: var(--color-white);
+}
+
+/* Pixel-art planet sprite scanned on top of its own name (space exam). */
+.quiz-option-art {
+  width: 76px;
+  height: 76px;
+  image-rendering: pixelated;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.quiz-option-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--color-terracotta);
+}
+
+.quiz-option-btn.selected .quiz-option-icon { color: var(--color-white); }
+
+@media (max-width: 560px) {
+  .quiz-options-grid { grid-template-columns: 1fr; gap: 10px; padding: 0 12px; }
+  .quiz-instruction { margin: 0 12px; }
+  .quiz-option-btn { padding: 12px 10px 10px; font-size: 0.95rem; }
+  .quiz-option-art { width: 64px; height: 64px; }
+}

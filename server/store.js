@@ -64,11 +64,27 @@ function createJsonFile(filePath, key, serialize) {
   }
 
   function load() {
+    let text;
     try {
-      return JSON.parse(fs.readFileSync(filePath, 'utf8'))[key] || {};
+      text = fs.readFileSync(filePath, 'utf8');
     } catch (err) {
       if (err.code !== 'ENOENT') {
-        console.warn(`Could not read ${path.basename(filePath)}:`, err && err.message);
+        console.warn(`Could not read ${path.basename(filePath)}:`, err.message);
+      }
+      return {};
+    }
+    try {
+      const data = JSON.parse(text);
+      return (data && data[key]) || {};
+    } catch (err) {
+      // The next save rewrites the file from an empty map, so an unreadable
+      // one is moved aside first: the records can still be recovered by hand.
+      const aside = `${filePath}.corrupt-${Date.now()}`;
+      console.warn(`Could not parse ${path.basename(filePath)}, kept it as ${path.basename(aside)}:`, err.message);
+      try {
+        fs.renameSync(filePath, aside);
+      } catch (moveErr) {
+        console.warn(`Could not move ${path.basename(filePath)} aside:`, moveErr.message);
       }
       return {};
     }
@@ -80,12 +96,17 @@ function createJsonFile(filePath, key, serialize) {
 // ---------------- campaign persistence (survives server restarts) ----------
 // Rooms live in memory and die with the process. A classroom that loses the
 // server mid-campaign should not replay twenty-five missions: finished missions,
-// stars and the current level are mirrored to data/rooms.json, and a offline
+// stars and the current level are mirrored to data/rooms.json, and an offline
 // student can revive it by typing the same 4-character frequency again — with
 // their old call sign, they even land back on their own seat.
 
 const SAVE_DEBOUNCE_MS = 1500;
 const SAVE_TTL_MS = 24 * 60 * 60 * 1000; // one school day after the last save
+
+/** The school day of this saved campaign is over. */
+function expired(state, now) {
+  return now - (state.savedAt || state.createdAt || 0) > SAVE_TTL_MS;
+}
 
 function createRoomStore(dataDir) {
   /** code -> persisted room state. Loaded once at boot, written by a debounce. */
@@ -93,10 +114,14 @@ function createRoomStore(dataDir) {
   let saveTimer = null;
 
   const file = createJsonFile(path.join(dataDir, 'rooms.json'), 'rooms', () => {
-    const cuts = Date.now() - SAVE_TTL_MS;
+    // Expired campaigns leave memory too, not only the file: a long-running
+    // server otherwise kept reviving and ranking frequencies that a restart
+    // would already have dropped.
+    const now = Date.now();
     const payload = {};
     saved.forEach((state, code) => {
-      if ((state.savedAt || 0) >= cuts) payload[code] = state;
+      if (expired(state, now)) saved.delete(code);
+      else payload[code] = state;
     });
     return payload;
   });
@@ -106,7 +131,7 @@ function createRoomStore(dataDir) {
   Object.keys(raw).forEach((code) => {
     const state = raw[code];
     if (!state || typeof state.createdAt !== 'number') return;
-    if (now - (state.savedAt || state.createdAt) > SAVE_TTL_MS) return; // day is over
+    if (expired(state, now)) return;
     saved.set(code, state);
   });
 
@@ -167,4 +192,4 @@ function createExamStore(dataDir) {
   };
 }
 
-module.exports = { createRoomStore, createExamStore, SAVE_TTL_MS };
+module.exports = { createRoomStore, createExamStore };

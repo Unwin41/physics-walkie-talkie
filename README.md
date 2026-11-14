@@ -145,7 +145,11 @@ project/
 ├── server.js              # giriş noktası (npm start): server/ modüllerini başlatır
 ├── server/
 │   ├── index.js           # Express 5 + Socket.IO kurulumu, createServer()
-│   ├── rooms.js           # oda/rol protokolü, hakemlik, yıldız otoritesi
+│   ├── rooms.js           # oda/rol protokolü: koltuklar, giriş/çıkış, yeniden bağlanma
+│   ├── room-state.js      # oda kaydı, koltuk seçimi, yıldız hesabı
+│   ├── campaign.js        # görev listesi, görev seçimi, sonraki görev
+│   ├── verdicts.js        # hakemlik: gönderilen cevapların kararı
+│   ├── relay.js           # telemetri, telsiz, durum iletimi
 │   ├── levels.js          # levels.json + role göre süzülmüş görev paketleri
 │   ├── exam.js            # /api/exam/* (ön/son test, sunucuda puanlama)
 │   ├── store.js           # data/rooms.json + data/exams.json (asenkron, atomik)
@@ -158,10 +162,18 @@ project/
 │                          #   exams.json (ön/son test denemeleri)
 └── public/
     ├── index.html         # co-op lobi + Guide / Operator HUD
-    ├── app.js             # co-op istemci denetleyicisi
+    ├── app.js             # co-op istemci: başlatma, modülleri kurar
+    ├── app-state.js       #   oyun durumu + sayfa elemanları
+    ├── app-connection.js  #   bağlantı, yeniden bağlanma, lobi, skor tablosu
+    ├── app-crate.js       #   kuvvet (kasa) turları
+    ├── app-labs.js        #   gölge / ayna / rampa sahnelerinin bağlanması
+    ├── app-hud.js         #   Guide HUD, sınav kartları, telsiz, defter
+    ├── app-mission.js     #   görev başlangıcı, kararlar, rol değişimi
     ├── test.html          # öğrenci ön/son test sayfası (Araştırma modu)
     ├── test.js            # test istemcisi (banka + puanlama API'si)
-    ├── physics.js         # kasa fiziği, canvas, telemetri
+    ├── physics.js         # kasa fiziği, girdi, telemetri
+    ├── physics-render.js  # kasa sahnesinin çizimi
+    ├── effects.js         # başarı parçacık efekti
     ├── physics-eval.js    # iniş hesabı (tarayıcı ve sunucu aynı modülü kullanır)
     ├── lab-engine.js      # tüm sahne motorlarının ortak çekirdeği (canvas, HiDPI,
     │                      #   telefon ölçeği, klavye, sürükleme, telemetri, Guide feed)
@@ -177,7 +189,14 @@ project/
     │                      # 11-15 gölge, 16-20 ışık & ayna, 21-25 eğimli rampa
     ├── sfx.js             # WebAudio ses efektleri
     ├── icons.js           # gömülü Pixelarticons ikonları
-    ├── style.css          # defter / telsiz teması
+    ├── base.css           # defter / telsiz teması: fontlar, değişkenler, reset
+    ├── components.css     #   düğmeler, başlık, pencereler, ortak parçalar
+    ├── screens.css        #   lobi, skor tablosu, görev seçimi, katmanlar
+    ├── hud.css            #   görev şeridi + Guide HUD
+    ├── operator.css       #   Operator HUD + dinamometre
+    ├── responsive.css     #   telefon / yatay ekran kuralları
+    ├── labs.css           #   gölge sahnesi, kilit düğmeleri, gezegen sınavı
+    ├── polish.css         #   sadeleştirme katmanı (en son yüklenir)
     ├── assets/pixel/      # piksel karakterler, kasa, zeminler, hedef
     └── fonts/             # Press Start 2P, VT323 (kendi kendine barındırılan)
 ```

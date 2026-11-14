@@ -55,6 +55,14 @@ function createServer(options = {}) {
   });
 
   mountExam(app, examStore);
+  // Malformed or oversized JSON bodies would otherwise reach Express's default
+  // handler, which answers with an HTML stack trace naming server paths.
+  app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+    if (status === 500) console.error(err);
+    res.status(status).json({ error: status === 500 ? 'server_error' : 'bad_request' });
+  });
   const protocol = attachRooms(io, { rooms, roomStore });
 
   return {
@@ -64,16 +72,23 @@ function createServer(options = {}) {
     rooms,
     roomStore,
     examStore,
-    /** Resolves with the bound port (pass 0 for a free one). */
+    /** Resolves with the bound port (pass 0 for a free one); rejects if it cannot bind. */
     listen(port) {
-      return new Promise((resolve) => {
-        server.listen(port, () => resolve(server.address().port));
+      return new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(port, () => {
+          server.off('error', reject);
+          resolve(server.address().port);
+        });
       });
     },
     /** Stop accepting traffic and write everything to disk. */
     async close() {
-      protocol.closeAll();
       await new Promise((resolve) => io.close(() => resolve()));
+      // io.close() runs every socket's disconnect handler, which arms a grace
+      // timer: cleared only after it, so a closed server does not evict seats
+      // and rewrite rooms.json ten seconds later.
+      protocol.closeAll();
       await roomStore.flush();
       await examStore.idle();
     },

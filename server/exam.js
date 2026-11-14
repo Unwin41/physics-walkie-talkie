@@ -10,7 +10,10 @@
 'use strict';
 
 const EXAM_BANK = require('../exam-bank.json');
-const { httpRateLimit } = require('./limits');
+const { httpRateLimit, cleanText } = require('./limits');
+
+const EXAM_NAME_MAX = 24;
+const ROOM_CODE_LENGTH = 4;
 
 // A class may sit behind one school NAT address, so the cap is per address
 // but sized for a whole room submitting in the same minute.
@@ -25,17 +28,15 @@ const EXAM_PUBLIC_QUESTIONS = EXAM_BANK.questions.map((q) => ({
   options: q.options.slice()
 }));
 
+const EXAM_TOTAL = EXAM_BANK.questions.length;
 const EXAM_CONCEPT_TOTAL = EXAM_BANK.questions.filter((q) => q.type === 'concept').length;
-const EXAM_VOCAB_TOTAL = EXAM_BANK.questions.length - EXAM_CONCEPT_TOTAL;
+const EXAM_VOCAB_TOTAL = EXAM_TOTAL - EXAM_CONCEPT_TOTAL;
 
 /** Dedupe key: phase + room code + case-blind call sign. A retake overwrites
  *  only its own phase's attempt, so re-testing cannot inflate class means. */
 function examKey(phase, roomCode, name) {
-  return [
-    phase === 'post' ? 'post' : 'pre',
-    String(roomCode || '').trim().toUpperCase(),
-    String(name || '').trim().toLowerCase()
-  ].join('|');
+  // The submit handler has already trimmed and upper-cased the fields.
+  return [phase, roomCode, name.toLowerCase()].join('|');
 }
 
 function mountExam(app, examStore) {
@@ -59,8 +60,8 @@ function mountExam(app, examStore) {
   app.post('/api/exam/submit', submitLimit, async (req, res) => {
     const body = req.body || {};
     const phase = body.phase === 'post' ? 'post' : 'pre';
-    const name = String(body.name || '').trim().slice(0, 24);
-    const roomCode = String(body.roomCode || '').trim().toUpperCase().slice(0, 4);
+    const name = cleanText(body.name, EXAM_NAME_MAX);
+    const roomCode = cleanText(body.roomCode, ROOM_CODE_LENGTH).toUpperCase();
     const submitted = Array.isArray(body.answers) ? body.answers : [];
 
     if (!name) return res.status(400).json({ error: 'name_required' });
@@ -83,9 +84,8 @@ function mountExam(app, examStore) {
 
     const score = items.reduce((sum, item) => sum + item.correct, 0);
     const conceptScore = items.reduce((s, it) => s + (it.correct && it.type === 'concept' ? 1 : 0), 0);
+    const vocabScore = score - conceptScore;
 
-    // One stored attempt per (phase, room, call sign): a retake overwrites only
-    // its own phase's row, so class means cannot be inflated by re-testing.
     const key = examKey(phase, roomCode, name);
     const retake = examStore.attempts.has(key);
     examStore.attempts.set(key, {
@@ -94,9 +94,9 @@ function mountExam(app, examStore) {
       roomCode: roomCode || null,
       submittedAt: Date.now(),
       score,
-      total: EXAM_BANK.questions.length,
+      total: EXAM_TOTAL,
       conceptScore,
-      vocabScore: score - conceptScore,
+      vocabScore,
       retake,
       answers: items.map((it) => ({ id: it.id, picked: it.picked, correct: it.correct }))
     });
@@ -106,10 +106,10 @@ function mountExam(app, examStore) {
     res.json({
       phase,
       score,
-      total: EXAM_BANK.questions.length,
+      total: EXAM_TOTAL,
       conceptScore,
       conceptTotal: EXAM_CONCEPT_TOTAL,
-      vocabScore: score - conceptScore,
+      vocabScore,
       vocabTotal: EXAM_VOCAB_TOTAL,
       retake,
       review: EXAM_BANK.questions.map((q, i) => ({
@@ -127,4 +127,4 @@ function mountExam(app, examStore) {
   });
 }
 
-module.exports = { mountExam, examKey };
+module.exports = { mountExam };

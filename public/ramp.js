@@ -7,9 +7,9 @@
  * steers by feel — and the verdict math lives in ramp-eval.js, the same
  * module the co-op server require()s.
  *
- * Structure mirrors mirror.js: HiDPI canvases, one authority client (the
- * Operator) emitting ~30 FPS telemetry with change detection, a Guide feed
- * that LERPs toward the last remote packet, and the shared pixel flag sprite.
+ * Structure mirrors mirror.js: LabSimulation (lab-engine.js) supplies the
+ * canvases, the ~30 FPS change-detected telemetry and the Guide feed that
+ * LERPs toward the last remote packet; the pad carries the shared pixel flag.
  * School model: taller θ (steeper board) beats surface friction better, so
  * the run grows with θ until the ground-friction ceiling H / mu_ground.
  */
@@ -21,10 +21,9 @@ const RAMP_CANVAS_H = 380;
 const RAMP_GROUND_Y = 290;
 const RAMP_KNOB_RADIUS = 16;
 
-// Lab palette — the wet-board look: cool sky band, paper wall, sand ground.
-const RAMP_WALL_TOP = '#F6EFE0';
-const RAMP_WALL_BOT = '#EDE2C9';
-const RAMP_INKC = '#2B3539';
+// Lab palette — the shared paper wall and sand ground (lab-engine.js), plus
+// the board's wood.
+const RAMP_INKC = LAB_INK;
 const RAMP_WOOD = '#C9A16B';
 const RAMP_WOOD_DARK = '#A9814F';
 
@@ -62,7 +61,8 @@ class RampSimulation extends LabSimulation {
     };
     this.angleStart = 16;
     this.netAngle = 16;
-    this.loadTextures();
+    // The flag sprite is shared with the rest of the game: same texture loader.
+    this.loadSprites({ target: FLAG_SPRITE_URL });
   }
 
   // ===== Mission setup =====
@@ -184,103 +184,27 @@ class RampSimulation extends LabSimulation {
 
   // ===== Scene rendering (880x380 logical space) =====
   drawScene(ctx, view) {
-    const groundY = RAMP_GROUND_Y;
+    // --- chalk wall + faint rules, lesson captions + compass letters (same
+    // wallpaper language as the light lab), then the sand floor ---
+    this.drawChalkWall(ctx, ['HIGHER SLOPE, LONGER COAST', 'FRICTION FIGHTS GRAVITY']);
+    this.drawCompass(ctx, 58);
+    this.drawSandGround(ctx);
 
-    // --- chalk wall + faint rules ---
-    const wall = ctx.createLinearGradient(0, 0, 0, groundY);
-    wall.addColorStop(0, RAMP_WALL_TOP);
-    wall.addColorStop(1, RAMP_WALL_BOT);
-    ctx.fillStyle = wall;
-    ctx.fillRect(0, 0, RAMP_CANVAS_W, groundY);
-    ctx.strokeStyle = 'rgba(43, 53, 57, 0.06)';
-    ctx.lineWidth = 1;
-    for (let y = 26; y < groundY - 8; y += 26) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(RAMP_CANVAS_W, y);
-      ctx.stroke();
-    }
-
-    // Lesson captions + compass letters (same wallpaper language as the lab).
-    ctx.save();
-    ctx.font = '8px "Press Start 2P", monospace';
-    ctx.fillStyle = 'rgba(43, 53, 57, 0.16)';
-    ctx.textAlign = 'center';
-    ctx.fillText('HIGHER SLOPE, LONGER COAST', RAMP_CANVAS_W / 2, 24);
-    ctx.fillText('FRICTION FIGHTS GRAVITY', RAMP_CANVAS_W / 2, 40);
-    ctx.restore();
-
-    ctx.save();
-    ctx.font = '8px "Press Start 2P", monospace';
-    ctx.fillStyle = 'rgba(43, 53, 57, 0.5)';
-    ctx.textAlign = 'left';
-    ctx.fillText('W', 22, 58);
-    ctx.textAlign = 'right';
-    ctx.fillText('E', RAMP_CANVAS_W - 22, 58);
-    ctx.restore();
-
-    // --- ground ---
-    ctx.fillStyle = '#EFD9AA';
-    ctx.fillRect(0, groundY, RAMP_CANVAS_W, 36);
-    ctx.fillStyle = '#E2C496';
-    ctx.fillRect(0, groundY + 36, RAMP_CANVAS_W, RAMP_CANVAS_H - groundY - 36);
-    ctx.fillStyle = RAMP_INKC;
-    ctx.fillRect(0, groundY, RAMP_CANVAS_W, 3);
-
-    this.drawRuler(ctx);
-    if (showTargetGuard(this, view)) this.drawTargetPad(ctx, view);
+    // Ground ruler anchored at the ramp FOOT — the Guide orders "the pad is
+    // 240 steps from the foot" and this ruler makes the order readable.
+    this.drawGroundRuler(ctx, this.state.baseX, 0);
+    // Guide only: the pad needs BOTH a target and permission to show it.
+    if (this.showTarget && this.state.target) this.drawTargetPad(ctx, view);
     this.drawRunTick(ctx, view);
     this.drawRampAndCart(ctx, view);
     if (view.dragging) this.drawDragRing(ctx, view);
     if (this.outcomeFlash > 0) this.drawOutcomeFlash(ctx, view);
   }
 
-  // Ground ruler anchored at the ramp FOOT — the Guide orders "the pad is
-  // 240 steps from the foot" and this ruler makes the order readable.
-  drawRuler(ctx) {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(43, 53, 57, 0.45)';
-    ctx.fillStyle = 'rgba(43, 53, 57, 0.55)';
-    ctx.lineWidth = 1.5;
-    ctx.font = this.font(6);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    for (let d = 0; d <= 460; d += 60) {
-      const x = this.state.baseX + d;
-      if (x > RAMP_CANVAS_W - 20) continue;
-      const isZero = d === 0;
-      const isMajor = d % 120 === 0;
-      const len = isZero ? 13 : (isMajor ? 11 : 7);
-      ctx.beginPath();
-      ctx.moveTo(x, RAMP_GROUND_Y + 5);
-      ctx.lineTo(x, RAMP_GROUND_Y + 5 + len);
-      ctx.stroke();
-      if (isMajor || isZero) ctx.fillText(isZero ? '0' : `+${d}`, x, RAMP_GROUND_Y + 24);
-    }
-    ctx.restore();
-  }
-
   drawTargetPad(ctx, view) {
-    if (!this.state.target) return;
-    const groundY = RAMP_GROUND_Y;
-    const half = this.state.target.width / 2;
-    const pulse = (Math.sin(this.globalTime * 3) + 1) / 2;
-    const zone = view.zone;
-
-    let fill;
-    if (!zone || zone === 'inside') fill = 'rgba(74, 124, 89, ' + (0.30 + pulse * 0.22) + ')';
-    else if (zone === 'long') fill = 'rgba(224, 109, 83, ' + (0.22 + pulse * 0.14) + ')';
-    else fill = 'rgba(232, 185, 73, ' + (0.24 + pulse * 0.16) + ')';
-
-    ctx.save();
-    ctx.fillStyle = fill;
-    ctx.fillRect(this.state.target.x - half, groundY, this.state.target.width, 22);
-    ctx.strokeStyle = RAMP_INKC;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(this.state.target.x - half, groundY, this.state.target.width, 22);
-    ctx.restore();
-
-    this.drawPlantedFlag(ctx, this.state.target.x, groundY, 'LANDING PAD');
+    const target = this.state.target;
+    this.drawPadBand(ctx, target.x, target.width, view.zone);
+    this.drawPlantedFlag(ctx, target.x, RAMP_GROUND_Y, 'LANDING PAD');
   }
 
   // The hypothetical stopping tick: grounded ink marker at the cart's would-be
@@ -428,7 +352,7 @@ class RampSimulation extends LabSimulation {
       angle: this.angleDeg(),
       top,
       tipX: this.hasRun() ? this.state.baseX + this.cartRun() : null,
-      hasRun: this.hasRun() > 0 && this.cartRun() < RAMP_CANVAS_W,
+      hasRun: this.hasRun() && this.cartRun() < RAMP_CANVAS_W,
       zone: this.zoneForRun(),
       dragging: this.state.dragging,
       outcome: this.state.outcome
@@ -439,17 +363,16 @@ class RampSimulation extends LabSimulation {
     const RE = window.RampEval;
     const angle = RE ? RE.clampAngle(telemetry.angle) : telemetry.angle;
     const top = rampDiagramTop(angle, this.state.baseX, this.state.height);
-    let data = this.state.target
-      ? this.modelData()                       // Guide feed: full verdict zone
-      : { ramp_base_x: this.state.baseX, ramp_height: this.state.height, mu_ramp: this.state.muRamp, mu_ground: this.state.muGround, distance: 0, target_width: 64 };
-    const hasRun = RE ? RE.runOut(angle, data) > 0 : telemetry.tipX >= 0;
-    const tip = hasRun ? this.state.baseX + (RE ? RE.runOut(angle, data) : 240) : null;
+    const data = this.modelData(); // pad fields only matter on the Guide's feed
+    const run = RE ? RE.runOut(angle, data) : 0;
+    const hasRun = RE ? run > 0 : telemetry.tipX >= 0;
+    const tip = hasRun ? this.state.baseX + (RE ? run : 240) : null;
     return {
       angle,
       top,
       tipX: tip,
       hasRun,
-      zone: this.state.target ? (RE ? RE.zoneFor(angle, { ...data, distance: this.state.target.x - this.state.baseX, target_width: this.state.target.width }) : 'inside') : null,
+      zone: this.state.target ? (RE ? RE.zoneFor(angle, data) : 'inside') : null,
       dragging: telemetry.isDragging,
       outcome: null
     };
@@ -457,24 +380,9 @@ class RampSimulation extends LabSimulation {
 
 }
 
-// "Guide only" guard: the pad block needs BOTH a target and permission.
-function showTargetGuard(engine, view) {
-  return !!(engine.showTarget && engine.state.target && view && view.angle !== undefined);
-}
-
-// The sprites are shared with the rest of the game: same texture loader.
-RampSimulation.prototype.loadTextures = function () {
-  this.textures = {};
-  if (typeof getTextureImage === 'function' && typeof onTextureReady === 'function' && window.TEXTURE_ASSETS) {
-    onTextureReady(getTextureImage(window.TEXTURE_ASSETS.target), (img) => {
-      if (this.destroyed) return;
-      this.textures.target = img;
-    });
-  }
-};
-
 RampSimulation.CANVAS_W = RAMP_CANVAS_W;
 RampSimulation.CANVAS_H = RAMP_CANVAS_H;
+RampSimulation.GROUND_Y = RAMP_GROUND_Y;
 RampSimulation.KEY_HELP = 'Ramp stage. Arrow keys tilt the board, Right or Up steepens it, hold Shift for big steps.';
 RampSimulation.TELEMETRY_KEYS = RAMP_TELEMETRY_KEYS;
 

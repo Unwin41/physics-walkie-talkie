@@ -1,92 +1,40 @@
 /**
- * Physics engine + canvas renderer for the operator's lab stage, plus the
- * 30 FPS telemetry the Guide watches on the surveillance feed.
+ * Physics engine for the operator's crate (force) stage, plus the 30 FPS
+ * telemetry the Guide watches on the surveillance feed.
+ *
+ * The crate simulation, pointer input and the render loop live here; every
+ * draw method comes from PhysicsRenderer (physics-render.js, loaded first),
+ * and canvases, HiDPI, telemetry throttling and teardown from CanvasEngine
+ * (lab-engine.js).
  */
-
-// Pixel-art sprites (Kenney "Pixel Platformer", CC0). Ground tiles are
-// recoloured per surface; the crate is a wooden block sprite.
-const TEXTURE_ASSETS = {
-  sky_ice: 'assets/pixel/sky_ice.png',
-  sky_sand: 'assets/pixel/sky_sand.png',
-  sky_wood: 'assets/pixel/sky_wood.png',
-  crate: 'assets/pixel/crate.png',
-  target: 'assets/pixel/target.png',
-  ground_ice: 'assets/pixel/ground_ice.png',
-  ground_sand: 'assets/pixel/ground_sand.png',
-  ground_wood: 'assets/pixel/ground_wood.png'
-};
-
-// Tint of the soil body below the surface band, per surface type.
-const SURFACE_BODY = { ice: '#A9DEEF', sand: '#E2C496', wood: '#AA7C50' };
-
-// Display size of one ground tile, in logical canvas pixels. The source tiles
-// are 18px (Kenney "Pixel Platformer", CC0), so this is an exact 2x upscale
-// that keeps every sprite pixel square.
-const PIXEL_TILE = 36;
-
-// Decoded texture bitmaps are shared by every engine instance. The engine is
-// rebuilt on each level start and role swap, which used to re-download all
-// four photos over the network each time.
-const textureImages = new Map(); // url -> { img, ready, listeners }
-
-function getTextureImage(url) {
-  let entry = textureImages.get(url);
-  if (entry) return entry;
-  const img = new Image();
-  entry = { img, ready: false, listeners: [] };
-  img.crossOrigin = 'anonymous';
-  img.onload = () => {
-    entry.ready = true;
-    for (const fn of entry.listeners.splice(0)) fn(img);
-  };
-  img.src = url;
-  textureImages.set(url, entry);
-  return entry;
-}
-
-function onTextureReady(entry, fn) {
-  if (entry.ready) fn(entry.img);
-  else entry.listeners.push(fn);
-}
-
-// Static scenery (dot grid, surface texture, distance ruler) is baked into an
-// offscreen layer once per surface/size/DPR instead of being re-pathed per frame.
-const sceneryCache = new Map();
-
-// Theme tables hoisted out of the render loop so no per-frame allocations.
-const SKY_THEMES = {
-  ice:  { top: '#BDE4F0', mid: '#DFF2F7', bot: '#F2FAFC', sun: '#FFF3C4', hillFar: '#A9D3DF', hillNear: '#C4E4EC' },
-  sand: { top: '#FBDFA8', mid: '#FBEFD2', bot: '#FDF8EA', sun: '#FFF0B8', hillFar: '#E3C68F', hillNear: '#EFD9AC' },
-  wood: { top: '#D9E2D2', mid: '#EAEFE2', bot: '#F6F4EA', sun: '#F9EFC2', hillFar: '#B7C4A8', hillNear: '#CDD6BC' }
-};
-
-const SKY_CLOUDS = [
-  { x: 90,  y: 58, s: 1.0,  v: 7 },
-  { x: 330, y: 34, s: 0.72, v: 11 },
-  { x: 560, y: 74, s: 0.9,  v: 5 },
-  { x: 780, y: 44, s: 0.6,  v: 9 }
-];
 
 const TELEMETRY_KEYS = [
   'x', 'vx', 'appliedForce', 'squashX', 'squashY', 'surfaceType',
   'targetX', 'dragHandleX', 'dragHandleY', 'isSimulating', 'simFinished'
 ];
 
-function telemetryEquals(a, b) {
-  for (const k of TELEMETRY_KEYS) if (a[k] !== b[k]) return false;
-  return true;
+// Reading offsetParent forces layout, so visibility is re-checked ~4x/s.
+const PHYSICS_VISIBILITY_CHECK_MS = 250;
+
+// Stage shake classes from components.css and how long each animation runs.
+const SHAKE_HARD_MS = 600; // crate hit the hazard wall / overshot the pad
+const SHAKE_SOFT_MS = 450; // crate came to rest on the pad
+
+function shakePhysicsStage(className, ms) {
+  const container = document.getElementById('physics-container');
+  if (!container) return;
+  container.classList.add(className);
+  setTimeout(() => container.classList.remove(className), ms);
 }
 
-// Canvases, HiDPI, logical sizes and teardown come from CanvasEngine
-// (lab-engine.js); the crate simulation and its feed are this file's own.
-class PhysicsSimulation extends CanvasEngine {
+class PhysicsSimulation extends PhysicsRenderer {
   constructor(canvasId, miniCanvasId = null) {
     super(canvasId, miniCanvasId);
 
     this.state = {
       crate: { x: 100, y: 215, width: 74, height: 74, vx: 0, mass: 10, squashX: 1, squashY: 1 },
       surface: { type: 'ice', frictionCoeff: 0.05, unit: 'N' },
-      target: { x: 460, width: 86, toleranceWidth: 50 },
+      target: { x: 460, width: 86 },
       appliedForce: 0,
       targetForce: 6,
       tolerance: 1.5,
@@ -104,18 +52,14 @@ class PhysicsSimulation extends CanvasEngine {
     // The verdict (server.js) and this engine's calibration both run
     // physics-eval.js. If these constants drift from the module's, the modal
     // would disagree with the animation, so fail loudly instead of diverging.
-    if (window.PhysicsEval) {
-      const PE = window.PhysicsEval;
-      const drift = [];
-      if (PE.MASS !== this.state.crate.mass) drift.push(`MASS ${PE.MASS}!=${this.state.crate.mass}`);
-      if (PE.PUSH_TIME !== this.pushDuration) drift.push(`PUSH_TIME ${PE.PUSH_TIME}!=${this.pushDuration}`);
-      if (PE.CRATE_WIDTH !== this.state.crate.width) drift.push(`CRATE_WIDTH ${PE.CRATE_WIDTH}!=${this.state.crate.width}`);
-      if (PE.TARGET_WIDTH !== this.state.target.width) drift.push(`TARGET_WIDTH ${PE.TARGET_WIDTH}!=${this.state.target.width}`);
-      if (drift.length) throw new Error('physics-eval.js out of sync with engine: ' + drift.join(', '));
-    }
+    CanvasEngine.assertEvalSync(window.PhysicsEval, 'physics-eval.js', {
+      MASS: this.state.crate.mass,
+      PUSH_TIME: this.pushDuration,
+      CRATE_WIDTH: this.state.crate.width,
+      TARGET_WIDTH: this.state.target.width
+    });
     this.calibratedScale = 1;
     this.pulseTimer = 0;
-    this.globalTime = 0; // For animated effects
 
     // Camera zoom-in on success
     this.cameraZoom = 1;
@@ -123,10 +67,6 @@ class PhysicsSimulation extends CanvasEngine {
 
     // Ghost of the crate position received over the network (for LERP smoothing)
     this.netCrateX = this.startX;
-    this.hasRemoteTelemetry = false;
-
-    // True when this instance drives the real sim (Operator); false = Guide feed only
-    this.isAuthority = true;
 
     this.dragHandle = {
       x: this.state.crate.x + this.state.crate.width,
@@ -134,18 +74,12 @@ class PhysicsSimulation extends CanvasEngine {
       radius: 14
     };
 
-    this.textures = {};
-    this.patterns = {};
     this.loadTextures();
 
     this.dustParticles = [];
     this.trailPoints = []; // Motion blur trail
     this.ghostVector = null;      // Operator intent preview on Guide feed
-    this.lastMiniTelemetry = null;
     this.miniTrail = [];          // Motion trail on mini surveillance feed
-
-    this.onPhysicsUpdate = null;
-    this.lastEmitTime = 0;
 
     this.initListeners();
     this.startLoop();
@@ -154,22 +88,7 @@ class PhysicsSimulation extends CanvasEngine {
   // Completely unbind listeners + stop the render loop (role-swap teardown)
   destroy() {
     super.destroy();
-    this.onPhysicsUpdate = null;
-    if (this.trailingEmitTimer) { clearTimeout(this.trailingEmitTimer); this.trailingEmitTimer = null; }
     if (typeof this.teardownAudio === 'function') this.teardownAudio();
-  }
-
-  loadTextures() {
-    for (const [key, url] of Object.entries(TEXTURE_ASSETS)) {
-      onTextureReady(getTextureImage(url), (img) => {
-        if (this.destroyed) return;
-        this.textures[key] = img;
-        if (this.ctx) this.patterns[key] = this.ctx.createPattern(img, 'repeat');
-        // The baked scenery layer may already include the old (untextured)
-        // ground, so drop it and let it rebuild with the pixel sprite.
-        sceneryCache.clear();
-      });
-    }
   }
 
   setLevelData(operatorData) {
@@ -206,19 +125,19 @@ class PhysicsSimulation extends CanvasEngine {
   }
 
   setAppliedForce(newForce) {
-    this.state.appliedForce = Math.max(0, Math.min(45, newForce));
+    this.state.appliedForce = Math.max(0, Math.min(FORCE_MAX_N, newForce));
     this.pulseTimer = 1.0;
     this.updateDragHandle();
     this.emitTelemetry();
   }
 
   updateDragHandle() {
-    const arrowLen = this.state.appliedForce * 5.6;
+    const arrowLen = this.state.appliedForce * FORCE_ARROW_PX_PER_N;
     this.dragHandle.x = this.state.crate.x + this.state.crate.width + arrowLen;
     this.dragHandle.y = this.groundY - this.state.crate.height / 2;
 
     if (this.state.appliedForce > 0) {
-      const stretch = (this.state.appliedForce / 45) * 0.16;
+      const stretch = (this.state.appliedForce / FORCE_MAX_N) * 0.16;
       this.state.crate.squashX = 1 + stretch;
       this.state.crate.squashY = 1 - stretch * 0.6;
     } else {
@@ -230,29 +149,10 @@ class PhysicsSimulation extends CanvasEngine {
   initListeners() {
     if (!this.canvas) return;
 
-    const getPos = (e) => {
-      const rect = this.canvas.getBoundingClientRect();
-      // HiDPI: map client coords into the logical (CSS-pixel) space the draw code uses
-      const scaleX = this.logicalSize.w / rect.width;
-      const scaleY = this.logicalSize.h / rect.height;
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
-    };
-
-    // The artboard is 880px wide but a phone paints it at ~370px, which shrinks
-    // every hit target with it: the 28px grab radius around the vector arrow
-    // became ~12 CSS px and was nearly impossible to catch. Scale the targets
-    // back up, clamped so the whole crate row does not turn into a drag zone.
-    const hitSlop = () => {
-      const width = this.canvas.getBoundingClientRect().width;
-      return Math.min(2.2, Math.max(1, this.logicalSize.w / (width || this.logicalSize.w)));
-    };
-
     const onStart = (e) => {
       if (this.state.isSimulating || !this.isAuthority) return;
-      const pos = getPos(e);
-      const slop = hitSlop();
+      const pos = this.pointerPos(e);
+      const slop = this.hitSlop();
       const dx = pos.x - this.dragHandle.x;
       const dy = pos.y - this.dragHandle.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
@@ -269,10 +169,11 @@ class PhysicsSimulation extends CanvasEngine {
     const onMove = (e) => {
       if (!this.state.isDragging || this.state.isSimulating || !this.isAuthority) return;
       if (e.cancelable) e.preventDefault();
-      const pos = getPos(e);
+      const pos = this.pointerPos(e);
       const originX = this.state.crate.x + this.state.crate.width;
-      const rawForce = (pos.x - originX) / 5.6;
-      this.setAppliedForce(Math.max(0, Math.min(45, Math.round(rawForce * 2) / 2)));
+      const rawForce = (pos.x - originX) / FORCE_ARROW_PX_PER_N;
+      // Half-newton steps.
+      this.setAppliedForce(Math.max(0, Math.min(FORCE_MAX_N, Math.round(rawForce * 2) / 2)));
       window.dispatchEvent(new CustomEvent('physicsForceChange', { detail: { force: this.state.appliedForce } }));
     };
 
@@ -289,6 +190,9 @@ class PhysicsSimulation extends CanvasEngine {
     this.listen(this.canvas, 'touchstart', onStart, { passive: false });
     this.listen(window, 'touchmove', onMove, { passive: false });
     this.listen(window, 'touchend', onEnd);
+    // A cancelled touch must end the drag too, or the next touch anywhere on
+    // the page would keep dialling the force.
+    this.listen(window, 'touchcancel', onEnd);
   }
 
   getFrictionForce() {
@@ -366,10 +270,37 @@ class PhysicsSimulation extends CanvasEngine {
     // Audio hooks: friction loop + target snap (delegated to app.js when present)
     if (typeof this.onFrameAudio === 'function') this.onFrameAudio();
 
+    this.decayPulse(dt);
+    this.fadeEffects(dt);
+
+    if (!this.state.isSimulating) return;
+
+    const crate = this.state.crate;
+    const maxX = this.logicalSize.w - crate.width - HAZARD_WALL_INSET;
+
+    this.stepCrate(dt);
+    this.spawnMotionEffects();
+
+    if (crate.x >= maxX) {
+      crate.x = maxX;
+      crate.vx = 0;
+      shakePhysicsStage('screen-shake', SHAKE_HARD_MS);
+    }
+
+    if (this.pushTimer > this.pushDuration && crate.vx <= 0.02) this.finishRun();
+
+    this.updateDragHandle();
+    this.emitTelemetry();
+  }
+
+  decayPulse(dt) {
     if (this.pulseTimer > 0) {
       this.pulseTimer = Math.max(0, this.pulseTimer - dt * 2.5);
     }
+  }
 
+  // Dust puffs drift and fade; trail ghosts fade out.
+  fadeEffects(dt) {
     for (let i = this.dustParticles.length - 1; i >= 0; i--) {
       const p = this.dustParticles[i];
       p.x += p.vx; p.y += p.vy;
@@ -381,13 +312,14 @@ class PhysicsSimulation extends CanvasEngine {
       this.trailPoints[i].alpha -= dt * 3.5;
       if (this.trailPoints[i].alpha <= 0) this.trailPoints.splice(i, 1);
     }
+  }
 
-    if (!this.state.isSimulating) return;
-
+  // One step of the run: the push phase (force minus friction) for
+  // pushDuration, then friction-only coasting until the crate stops.
+  stepCrate(dt) {
     const crate = this.state.crate;
     const m = crate.mass;
     const F_f = this.getFrictionForce();
-    const maxX = this.logicalSize.w - crate.width - 24;
 
     crate.squashX += (1 - crate.squashX) * (dt * 12);
     crate.squashY += (1 - crate.squashY) * (dt * 12);
@@ -414,7 +346,10 @@ class PhysicsSimulation extends CanvasEngine {
         crate.vx = 0;
       }
     }
+  }
 
+  spawnMotionEffects() {
+    const crate = this.state.crate;
     // Add trail point when moving (calibrated velocities are sub-pixel per step,
     // so the threshold must be far below 0.5 or the trail never renders)
     if (crate.vx > 0.05) {
@@ -440,65 +375,35 @@ class PhysicsSimulation extends CanvasEngine {
         color: isSand ? '#C8A97A' : '#9E886D'
       });
     }
-
-    if (crate.x >= maxX) {
-      crate.x = maxX;
-      crate.vx = 0;
-      const container = document.getElementById('physics-container');
-      if (container) {
-        container.classList.add('screen-shake');
-        setTimeout(() => container.classList.remove('screen-shake'), 600);
-      }
-    }
-
-    if (this.pushTimer > this.pushDuration && crate.vx <= 0.02) {
-      crate.vx = 0;
-      this.state.isSimulating = false;
-      this.state.simFinished = true;
-
-      if (this.state.outcome === 'too_high') {
-        const container = document.getElementById('physics-container');
-        if (container) {
-          container.classList.add('screen-shake');
-          setTimeout(() => container.classList.remove('screen-shake'), 600);
-        }
-      } else if (this.state.outcome === 'success') {
-        const container = document.getElementById('physics-container');
-        if (container) {
-          container.classList.add('screen-shake-soft');
-          setTimeout(() => container.classList.remove('screen-shake-soft'), 450);
-        }
-        this.cameraZoomTarget = 1.1;
-        setTimeout(() => { this.cameraZoomTarget = 1; }, 900);
-      }
-
-      window.dispatchEvent(new CustomEvent('simulationComplete', {
-        detail: { outcome: this.state.outcome, finalX: crate.x }
-      }));
-    }
-
-    this.updateDragHandle();
-    this.emitTelemetry();
   }
 
-  emitTelemetry(force = false) {
-    if (!this.onPhysicsUpdate) return;
-    const now = Date.now();
-    if (!force && now - this.lastEmitTime < 33) {
-      // Throttled — but this may be the LAST change for a while (the slider
-      // stops, the crate's stopping frame ends the sim loop), so schedule a
-      // trailing packet. Dropping it left the Guide's feed on a stale force
-      // and, for simFinished, waiting out the report timeout.
-      if (!this.trailingEmitTimer) {
-        this.trailingEmitTimer = setTimeout(() => {
-          this.trailingEmitTimer = null;
-          if (!this.destroyed) this.emitTelemetry();
-        }, 34);
-      }
-      return;
+  // The crate has stopped: shake or zoom for the verdict, then tell app.js.
+  finishRun() {
+    const crate = this.state.crate;
+    crate.vx = 0;
+    this.state.isSimulating = false;
+    this.state.simFinished = true;
+
+    if (this.state.outcome === 'too_high') {
+      shakePhysicsStage('screen-shake', SHAKE_HARD_MS);
+    } else if (this.state.outcome === 'success') {
+      shakePhysicsStage('screen-shake-soft', SHAKE_SOFT_MS);
+      this.cameraZoomTarget = 1.1;
+      setTimeout(() => { this.cameraZoomTarget = 1; }, 900);
     }
 
-    const payload = {
+    window.dispatchEvent(new CustomEvent('simulationComplete', {
+      detail: { outcome: this.state.outcome, finalX: crate.x }
+    }));
+  }
+
+  // ===== Telemetry (CanvasEngine.emitUpdate does the throttling) =====
+  emitTelemetry(force = false) {
+    this.emitUpdate(force);
+  }
+
+  telemetryPayload() {
+    return {
       x: this.state.crate.x,
       vx: this.state.crate.vx,
       appliedForce: this.state.appliedForce,
@@ -511,22 +416,9 @@ class PhysicsSimulation extends CanvasEngine {
       isSimulating: this.state.isSimulating,
       simFinished: this.state.simFinished
     };
-
-    // Idle scenes stay quiet: an unchanged payload is not worth a round trip.
-    const last = this.lastPayload;
-    if (!force && last && telemetryEquals(last, payload)) return;
-
-    this.lastEmitTime = now;
-    this.lastPayload = payload;
-    this.onPhysicsUpdate(payload);
   }
 
-  // Latest Operator packet for the Guide's surveillance feed. The render loop
-  // draws it, so the feed keeps animating even while the stream is idle.
-  pushTelemetry(telemetry) {
-    this.lastMiniTelemetry = telemetry;
-  }
-
+  // The render loop draws the ghost on the next feed frame.
   renderGhostVector(vector) {
     if (!vector || !vector.appliedForce) { this.ghostVector = null; return; }
     this.ghostVector = {
@@ -536,505 +428,6 @@ class PhysicsSimulation extends CanvasEngine {
       dragHandleY: vector.dragHandleY,
       receivedAt: performance.now()
     };
-    if (this.lastMiniTelemetry) this.renderMini(this.lastMiniTelemetry);
-  }
-
-  // ===== Baked static scenery (grid + surface + ruler) =====
-  // Those three layers never change between frames; drawing them once per
-  // surface/size/DPR turns ~2k path ops per frame into a single drawImage.
-  drawSceneryLayer(ctx, w, h) {
-    const layer = this.getSceneryLayer(w, h);
-    if (layer) {
-      ctx.drawImage(layer.canvas, 0, 0, w, h);
-      return;
-    }
-    this.drawBackgroundGrid(ctx, w, h);
-    this.drawSurface(ctx, w, h, this.state.surface.type);
-    this.drawDistanceRuler(ctx, w);
-  }
-
-  getSceneryLayer(w, h) {
-    const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
-    const key = `${this.state.surface.type}|${w}x${h}@${dpr}`;
-    const cached = sceneryCache.get(key);
-    if (cached) return cached;
-
-    if (sceneryCache.size > 12) sceneryCache.clear(); // bound memory on resize
-    const canvas = document.createElement('canvas');
-    if (!canvas || typeof canvas.getContext !== 'function') return null;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    const layerCtx = canvas.getContext('2d');
-    if (!layerCtx) return null;
-    if (typeof layerCtx.setTransform === 'function') layerCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    this.drawBackgroundGrid(layerCtx, w, h);
-    this.drawSurface(layerCtx, w, h, this.state.surface.type);
-    this.drawDistanceRuler(layerCtx, w);
-
-    const layer = { canvas };
-    sceneryCache.set(key, layer);
-    return layer;
-  }
-
-  // Screen-space vignette: identical every frame, so build it once.
-  getVignetteGradient(w, h) {
-    if (!this.vignette || this.vignetteW !== w || this.vignetteH !== h) {
-      const ctx = this.ctx;
-      const vig = ctx.createRadialGradient(w * 0.5, h * 0.44, Math.min(w, h) * 0.32, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
-      vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      vig.addColorStop(1, 'rgba(24, 32, 36, 0.24)');
-      this.vignette = vig;
-      this.vignetteW = w;
-      this.vignetteH = h;
-    }
-    return this.vignette;
-  }
-
-  renderMain() {
-    if (!this.ctx) return;
-    this.useCanvasScale('main');
-    const ctx = this.ctx;
-    const { w, h } = this.logicalSize;
-    ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, w, h);
-    this.cameraZoom += (this.cameraZoomTarget - this.cameraZoom) * 0.08;
-    const zoom = this.cameraZoom;
-    if (Math.abs(zoom - 1) > 0.001) {
-      const cx = this.state.crate.x + this.state.crate.width / 2;
-      const cy = this.groundY - this.state.crate.height / 2;
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(zoom, zoom);
-      ctx.translate(-cx, -cy);
-    }
-
-    this.drawSky(ctx, w, h);
-    this.drawSceneryLayer(ctx, w, h);
-    this.drawDustParticles(ctx);
-    this.drawTrail(ctx);
-    this.drawTargetZone(ctx);
-    this.drawCrate(ctx, this.state.crate);
-
-    if (!this.state.isSimulating && this.state.appliedForce > 0) {
-      this.drawVectorArrow(ctx);
-    }
-
-    if (Math.abs(zoom - 1) > 0.001) ctx.restore();
-
-    // Cinematic vignette + soft top light, drawn in screen space (never zooms)
-    ctx.fillStyle = this.getVignetteGradient(w, h);
-    ctx.fillRect(0, 0, w, h);
-  }
-
-  renderMini(telemetry) {
-    if (!this.miniCtx) return;
-    this.useCanvasScale('mini');
-    const ctx = this.miniCtx;
-    const { w, h } = this.miniLogicalSize;
-    // Network coords arrive in the Operator's 880-wide world; map into this feed
-    const worldToMini = w / 880;
-    const yScale = h / 380;
-
-    this.lastMiniTelemetry = telemetry;
-
-    // 60 FPS LERP - glide toward the latest network position instead of snapping
-    if (!this.hasRemoteTelemetry) {
-      this.netCrateX = telemetry.x;
-      this.hasRemoteTelemetry = true;
-    }
-    this.netCrateX += (telemetry.x - this.netCrateX) * 0.2;
-    const smoothX = this.netCrateX;
-
-    ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, w, h);
-
-    // The Guide sees the SAME scene the Operator sees, scaled down: the pixel
-    // landscape, the ground tiles and the real crate/target sprites.
-    const groundY = Math.round(this.groundY * yScale);
-    const skyImg = this.textures['sky_' + this.state.surface.type] || this.textures.sky_ice;
-    if (skyImg) {
-      ctx.drawImage(skyImg, 0, 0, w, groundY);
-    } else {
-      ctx.fillStyle = '#CFE9F5';
-      ctx.fillRect(0, 0, w, groundY);
-    }
-
-    const gt = PIXEL_TILE * worldToMini;
-    const groundImg = this.textures['ground_' + this.state.surface.type];
-    if (groundImg) {
-      ctx.imageSmoothingEnabled = false;
-      for (let x = 0; x < w; x += gt) ctx.drawImage(groundImg, x, groundY, gt, gt);
-    }
-    ctx.fillStyle = SURFACE_BODY[this.state.surface.type] || SURFACE_BODY.ice;
-    ctx.fillRect(0, groundY + gt, w, Math.max(0, h - groundY - gt));
-    ctx.fillStyle = '#2B3539';
-    ctx.fillRect(0, groundY, w, 2);
-
-    // Motion trail
-    if (telemetry.isSimulating && telemetry.vx > 0.05) {
-      this.miniTrail.push({ x: smoothX, alpha: 0.35 });
-      if (this.miniTrail.length > 26) this.miniTrail.shift();
-    }
-    for (let i = this.miniTrail.length - 1; i >= 0; i--) {
-      this.miniTrail[i].alpha -= 0.018;
-      if (this.miniTrail[i].alpha <= 0) this.miniTrail.splice(i, 1);
-    }
-
-    const crateW = this.state.crate.width * worldToMini;
-    const crateH = this.state.crate.height * yScale;
-    const crateY = groundY - crateH;
-    const crateX = smoothX * worldToMini;
-    const targetX = (telemetry.targetX || this.state.target.x) * worldToMini;
-    const targetW = this.state.target.width * worldToMini;
-
-    for (const t of this.miniTrail) {
-      ctx.globalAlpha = Math.max(0, t.alpha);
-      ctx.fillStyle = '#C49258';
-      ctx.fillRect(t.x * worldToMini, crateY, crateW, crateH);
-    }
-    ctx.globalAlpha = 1;
-
-    // Target pad + downloaded marker sprite
-    ctx.fillStyle = 'rgba(74, 124, 89, 0.4)';
-    ctx.fillRect(targetX - targetW / 2, groundY - 12, targetW, 12);
-    ctx.strokeStyle = '#2B3539';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(targetX - targetW / 2, groundY - 12, targetW, 12);
-    const targetImg = this.textures.target;
-    const tSize = Math.round(26 * worldToMini + 14);
-    if (targetImg) {
-      // The sprite's pole fills its left third; centre that pole on the pad.
-      ctx.drawImage(targetImg, Math.round(targetX - tSize / 6), Math.round(groundY - 12 - tSize), tSize, tSize);
-    }
-
-    // Ghost vector: the Operator's pre-shot intent (fades after ~1s idle)
-    if (this.ghostVector) {
-      const ghostAge = performance.now() - this.ghostVector.receivedAt;
-      if (ghostAge > 1000) {
-        this.ghostVector = null;
-      } else {
-        const ghostAlpha = Math.max(0, 0.7 * (1 - ghostAge / 1000));
-        const gHandleX = (this.ghostVector.dragHandleX != null
-          ? this.ghostVector.dragHandleX
-          : this.ghostVector.x + this.state.crate.width + this.ghostVector.appliedForce * 5.6) * worldToMini;
-        const gHandleY = Math.round(crateY + crateH / 2);
-        ctx.save();
-        ctx.globalAlpha = ghostAlpha;
-        ctx.strokeStyle = '#4A7C59';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(crateX + crateW, gHandleY);
-        ctx.lineTo(gHandleX, gHandleY);
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-
-    // The crate itself, drawn from the downloaded sprite
-    const crateImg = this.textures.crate;
-    if (crateImg) {
-      ctx.drawImage(crateImg, Math.round(crateX), Math.round(crateY), Math.round(crateW), Math.round(crateH));
-    } else {
-      ctx.fillStyle = '#C49258';
-      ctx.fillRect(crateX, crateY, crateW, crateH);
-      ctx.strokeStyle = '#2B3539';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(crateX, crateY, crateW, crateH);
-    }
-
-    // Force vector (terracotta, no glow)
-    if (telemetry.appliedForce > 0) {
-      const arrowLen = telemetry.appliedForce * 5.6 * worldToMini;
-      const ay = Math.round(crateY + crateH / 2);
-      ctx.strokeStyle = '#C4573F';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(crateX + crateW, ay);
-      ctx.lineTo(crateX + crateW + arrowLen, ay);
-      ctx.stroke();
-      ctx.fillStyle = '#C4573F';
-      ctx.beginPath();
-      ctx.moveTo(crateX + crateW + arrowLen + 5, ay);
-      ctx.lineTo(crateX + crateW + arrowLen - 1, ay - 4);
-      ctx.lineTo(crateX + crateW + arrowLen - 1, ay + 4);
-      ctx.fill();
-    }
-
-    // Simple, static feed label - no blinking neon.
-    ctx.font = this.font(7);
-    ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(43, 53, 57, 0.75)';
-    ctx.fillText('LIVE', 8, 8 + 7 * this.textScale);
-  }
-
-  drawBackgroundGrid(ctx, w, h) {
-    ctx.save();
-    ctx.fillStyle = 'rgba(43, 53, 57, 0.05)';
-    const step = 16;
-    for (let x = step; x < w; x += step) {
-      ctx.fillRect(x, 0, 1, h);
-    }
-    for (let y = step; y < h; y += step) {
-      ctx.fillRect(0, y, w, 1);
-    }
-    ctx.restore();
-  }
-
-  drawSky(ctx, w, h) {
-    const groundY = this.groundY;
-    const img = this.textures['sky_' + this.state.surface.type] || this.textures.sky_ice;
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    // Downloaded pixel-art landscape (Sunny Land, CC0), recoloured to a calm
-    // palette. Stretched to cover the sky area - no neon gradients.
-    if (img) {
-      ctx.drawImage(img, 0, 0, w, groundY);
-    } else {
-      ctx.fillStyle = '#CFE9F5';
-      ctx.fillRect(0, 0, w, groundY);
-    }
-    ctx.restore();
-  }
-
-  drawDistanceRuler(ctx, w) {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(43, 53, 57, 0.45)';
-    ctx.fillStyle = 'rgba(43, 53, 57, 0.55)';
-    ctx.lineWidth = 1.5;
-    ctx.font = this.font(6);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    for (let x = this.startX; x <= w - 40; x += 50) {
-      const isMajor = Math.round((x - this.startX) / 50) % 2 === 0;
-      ctx.beginPath();
-      ctx.moveTo(x, this.groundY + 5);
-      ctx.lineTo(x, this.groundY + (isMajor ? 13 : 9));
-      ctx.stroke();
-      if (isMajor) ctx.fillText(`${x - this.startX}`, x, this.groundY + 16);
-    }
-    ctx.restore();
-  }
-
-  drawSurface(ctx, w, h, surfaceType) {
-    ctx.save();
-    const groundY = this.groundY;
-    const img = this.textures['ground_' + surfaceType];
-
-    // Soil body below the surface band.
-    ctx.fillStyle = SURFACE_BODY[surfaceType] || SURFACE_BODY.ice;
-    ctx.fillRect(0, groundY + PIXEL_TILE, w, Math.max(0, h - groundY - PIXEL_TILE));
-
-    // One strip of 16px ground tiles runs along the surface.
-    if (img) {
-      ctx.imageSmoothingEnabled = false;
-      for (let x = 0; x < w; x += PIXEL_TILE) {
-        ctx.drawImage(img, x, groundY, PIXEL_TILE, PIXEL_TILE);
-      }
-    } else {
-      ctx.fillStyle = SURFACE_BODY[surfaceType] || SURFACE_BODY.ice;
-      ctx.fillRect(0, groundY, w, PIXEL_TILE);
-    }
-
-    // Hard ink line along the surface.
-    ctx.fillStyle = '#2B3539';
-    ctx.fillRect(0, groundY, w, 3);
-
-    // Pixel hazard wall on the right edge.
-    const maxX = w - 24;
-    for (let by = groundY - 110; by < groundY; by += 10) {
-      ctx.fillStyle = Math.round((groundY - by) / 10) % 2 === 0 ? '#2B3539' : '#E06D53';
-      ctx.fillRect(maxX, by, 6, 10);
-    }
-    ctx.restore();
-  }
-
-  drawDustParticles(ctx) {
-    if (this.dustParticles.length === 0) return;
-    ctx.save();
-    for (const p of this.dustParticles) {
-      ctx.fillStyle = p.color;
-      ctx.globalAlpha = p.alpha;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  drawTrail(ctx) {
-    if (this.trailPoints.length < 2) return;
-    ctx.save();
-    for (let i = 0; i < this.trailPoints.length; i++) {
-      const t = this.trailPoints[i];
-      const progress = i / this.trailPoints.length;
-      ctx.globalAlpha = t.alpha * progress * 0.6;
-      ctx.fillStyle = '#D68936';
-      ctx.beginPath();
-      ctx.ellipse(
-        t.x, this.groundY - t.h * 0.5,
-        t.w * 0.5 + (1 - progress) * 8, t.h * 0.35,
-        0, 0, Math.PI * 2
-      );
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  drawTargetZone(ctx) {
-    const t = this.state.target;
-    const groundY = this.groundY;
-    const pulse = (Math.sin(this.globalTime * 3) + 1) / 2;
-
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = 'rgba(74, 124, 89, ' + (0.30 + pulse * 0.22) + ')';
-    ctx.fillRect(t.x - t.width / 2, groundY, t.width, 22);
-    ctx.strokeStyle = '#2B3539';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(t.x - t.width / 2, groundY, t.width, 22);
-
-    ctx.restore();
-
-    // Planted at the pad's centre: the exact target force stops the crate's
-    // centre right on the pole.
-    this.drawPlantedFlag(ctx, t.x, groundY, 'TARGET');
-  }
-
-  drawCrate(ctx, crate) {
-    const groundY = this.groundY;
-    const w = crate.width * crate.squashX;
-    const h = crate.height * crate.squashY;
-    const x = crate.x + (crate.width - w) / 2;
-    const y = groundY - h;
-
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    // Hard-edged contact shadow.
-    ctx.fillStyle = 'rgba(43, 53, 57, 0.25)';
-    ctx.fillRect(Math.round(x) + 3, groundY + 2, Math.round(w), 5);
-
-    const img = this.textures.crate;
-    if (img) {
-      ctx.drawImage(img, Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-    } else {
-      ctx.fillStyle = '#C49258';
-      ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = '#2B3539';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x, y, w, h);
-    }
-    ctx.restore();
-  }
-
-  drawVectorArrow(ctx) {
-    ctx.save();
-    const crate = this.state.crate;
-    const originX = crate.x + crate.width;
-    const originY = this.groundY - crate.height / 2;
-    const targetX = this.dragHandle.x;
-    const targetY = this.dragHandle.y;
-    const appliedF = this.state.appliedForce;
-
-    ctx.strokeStyle = '#2B3539';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(originX, originY);
-    const coils = 6;
-    const length = targetX - originX;
-    const coilW = length / (coils * 2);
-    for (let i = 0; i < coils * 2; i++) {
-      ctx.lineTo(originX + (i + 1) * coilW, originY + (i % 2 === 0 ? -6 : 6));
-    }
-    ctx.lineTo(targetX, targetY);
-    ctx.stroke();
-
-    const arrowGrad = ctx.createLinearGradient(originX, originY - 18, targetX, originY - 18);
-    if (appliedF < 15) {
-      arrowGrad.addColorStop(0, '#4A7C59'); arrowGrad.addColorStop(1, '#82B366');
-    } else if (appliedF < 28) {
-      arrowGrad.addColorStop(0, '#82B366'); arrowGrad.addColorStop(1, '#E8B949');
-    } else {
-      arrowGrad.addColorStop(0, '#E8B949'); arrowGrad.addColorStop(1, '#E06D53');
-    }
-
-    const vectorWidth = Math.min(8.5, Math.max(3.2, 3.2 + (appliedF / 45) * 5.3));
-    ctx.shadowBlur = 8;
-    ctx.shadowColor = appliedF < 15 ? 'rgba(74,124,89,0.4)' : appliedF < 28 ? 'rgba(232,185,73,0.4)' : 'rgba(224,109,83,0.4)';
-
-    ctx.strokeStyle = arrowGrad;
-    ctx.lineWidth = vectorWidth;
-    ctx.beginPath();
-    ctx.moveTo(originX + 8, originY - 18);
-    ctx.lineTo(targetX + 6, originY - 18);
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-
-    ctx.strokeStyle = 'rgba(43, 53, 57, 0.55)';
-    ctx.lineWidth = 1.4;
-    const shaftLen = (targetX + 6) - (originX + 8);
-    for (let n = 5; n < 45; n += 5) {
-      if (n > appliedF) break;
-      const tx = originX + 8 + (n / 45) * Math.max(0, 45 * 5.6);
-      if (tx > targetX + 2) break;
-      const isMajor = n % 10 === 0;
-      ctx.beginPath();
-      ctx.moveTo(tx, originY - 18 - (isMajor ? 6 : 3.5));
-      ctx.lineTo(tx, originY - 18 + (isMajor ? 6 : 3.5));
-      ctx.stroke();
-    }
-
-    if (shaftLen > 8) {
-      const haloGrad = ctx.createLinearGradient(originX, originY - 18, targetX, originY - 18);
-      haloGrad.addColorStop(0, 'rgba(232, 185, 73, 0)');
-      haloGrad.addColorStop(1, appliedF < 15 ? 'rgba(74, 124, 89, 0.35)' : appliedF < 28 ? 'rgba(232, 185, 73, 0.35)' : 'rgba(224, 109, 83, 0.4)');
-      ctx.strokeStyle = haloGrad;
-      ctx.lineWidth = vectorWidth + 7;
-      ctx.globalAlpha = 0.35;
-      ctx.beginPath();
-      ctx.moveTo(originX + 8, originY - 18);
-      ctx.lineTo(targetX + 4, originY - 18);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-
-    const headSize = Math.min(18, Math.max(10, 8 + (appliedF / 45) * 8));
-    ctx.fillStyle = arrowGrad;
-    ctx.strokeStyle = '#2B3539';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(targetX + headSize, originY - 18);
-    ctx.lineTo(targetX + 2, originY - 18 - headSize * 0.65);
-    ctx.lineTo(targetX + 2, originY - 18 + headSize * 0.65);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
-
-    const tagX = (originX + targetX) / 2 + 8;
-    const tagY = originY - 34;
-    this.drawChip(ctx, `${appliedF.toFixed(1)} N`, tagX, tagY - 11 * this.textScale);
-
-    if (this.pulseTimer > 0) {
-      const pulseR = this.dragHandle.radius + (1 - this.pulseTimer) * 16;
-      ctx.strokeStyle = '#E06D53';
-      ctx.lineWidth = 2;
-      ctx.globalAlpha = this.pulseTimer * 0.7;
-      ctx.beginPath(); ctx.arc(targetX, targetY, pulseR, 0, Math.PI * 2); ctx.stroke();
-      ctx.globalAlpha = 1.0;
-    }
-
-    ctx.shadowBlur = 6;
-    ctx.shadowColor = this.state.isDragging ? 'rgba(224,109,83,0.6)' : 'rgba(232,185,73,0.4)';
-    ctx.fillStyle = this.state.isDragging ? '#E06D53' : '#E8B949';
-    ctx.beginPath(); ctx.arc(targetX, targetY, this.dragHandle.radius * this.handleScale, 0, Math.PI * 2); ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = '#2B3539'; ctx.lineWidth = 2; ctx.stroke();
-
-    ctx.strokeStyle = '#2B3539'; ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(targetX - 4, targetY - 5); ctx.lineTo(targetX - 4, targetY + 5);
-    ctx.moveTo(targetX, targetY - 5); ctx.lineTo(targetX, targetY + 5);
-    ctx.moveTo(targetX + 4, targetY - 5); ctx.lineTo(targetX + 4, targetY + 5);
-    ctx.stroke();
-
-    ctx.restore();
   }
 
   startLoop() {
@@ -1047,9 +440,8 @@ class PhysicsSimulation extends CanvasEngine {
     const loop = (currentTime) => {
       if (this.destroyed) return; // teardown on role swap: stop the rAF chain
 
-      // Reading offsetParent forces layout, so re-check ~4x/s instead of per frame.
       if (currentTime >= nextVisibilityCheck) {
-        nextVisibilityCheck = currentTime + 250;
+        nextVisibilityCheck = currentTime + PHYSICS_VISIBILITY_CHECK_MS;
         mainVisible = CanvasEngine.isCanvasVisible(this.canvas);
         miniVisible = this.miniCanvas ? CanvasEngine.isCanvasVisible(this.miniCanvas) : false;
       }
@@ -1064,9 +456,9 @@ class PhysicsSimulation extends CanvasEngine {
         // feed locally instead of burning frames on an invisible canvas.
         const dt = Math.min(0.04, Math.max(0.001, (currentTime - lastTime) / 1000));
         lastTime = currentTime;
-        nextMiniRender = currentTime + 33;
+        nextMiniRender = currentTime + LAB_EMIT_INTERVAL_MS;
         this.globalTime += dt;
-        if (this.pulseTimer > 0) this.pulseTimer = Math.max(0, this.pulseTimer - dt * 2.5);
+        this.decayPulse(dt);
         this.renderMini(this.lastMiniTelemetry);
       } else {
         lastTime = currentTime;
@@ -1077,159 +469,29 @@ class PhysicsSimulation extends CanvasEngine {
     this.rafId = requestAnimationFrame(loop);
   }
 }
+PhysicsSimulation.TELEMETRY_KEYS = TELEMETRY_KEYS;
 
-// Particle burst used on level success and on the victory screen.
-class VectorEffectsCannon {
-  constructor(canvasId) {
-    this.canvas = document.getElementById(canvasId);
-    this.ctx = this.canvas ? this.canvas.getContext('2d') : null;
-    this.particles = [];
-    this.rings = [];
-    this.isActive = false;
-    this.colors = ['#E06D53', '#4A7C59', '#E8B949', '#2B3539', '#3D5A6C'];
-
-    window.addEventListener('resize', () => this.resize());
-    this.resize();
-  }
-
-  resize() {
-    if (!this.canvas) return;
-    this.canvas.width = window.innerWidth;
-    this.canvas.height = window.innerHeight;
-  }
-
-  burst(count = 60) {
-    this.resize();
-    this.particles = [];
-    this.rings = [];
-    const originX = window.innerWidth / 2;
-    const originY = window.innerHeight / 2;
-
-    for (let r = 0; r < 3; r++) {
-      this.rings.push({
-        x: originX, y: originY,
-        radius: 10 + r * 15, maxRadius: 180 + r * 60,
-        speed: 4 + r * 2.5,
-        color: this.colors[r % this.colors.length],
-        lineWidth: 3 - r * 0.5, alpha: 1
-      });
-    }
-
-    for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 3.5 + Math.random() * 8.5;
-      const type = Math.random() > 0.4 ? 'star' : 'diamond';
-      this.particles.push({
-        type, x: originX, y: originY,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 2.5,
-        size: 6 + Math.random() * 8,
-        points: 4 + (Math.random() > 0.5 ? 1 : 0),
-        rotation: Math.random() * Math.PI,
-        vRot: (Math.random() - 0.5) * 0.18,
-        color: this.colors[Math.floor(Math.random() * this.colors.length)],
-        opacity: 1
-      });
-    }
-
-    this.isActive = true;
-    this.animate();
-  }
-
-  drawStar(ctx, cx, cy, spikes, outerRadius, innerRadius) {
-    let rot = Math.PI / 2 * 3;
-    const step = Math.PI / spikes;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - outerRadius);
-    for (let i = 0; i < spikes; i++) {
-      ctx.lineTo(cx + Math.cos(rot) * outerRadius, cy + Math.sin(rot) * outerRadius);
-      rot += step;
-      ctx.lineTo(cx + Math.cos(rot) * innerRadius, cy + Math.sin(rot) * innerRadius);
-      rot += step;
-    }
-    ctx.lineTo(cx, cy - outerRadius);
-    ctx.closePath();
-  }
-
-  animate() {
-    if (!this.isActive || !this.ctx) return;
-    const ctx = this.ctx;
-    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    let hasActiveElements = false;
-
-    for (const ring of this.rings) {
-      if (ring.alpha > 0.02) {
-        hasActiveElements = true;
-        ring.radius += ring.speed;
-        ring.alpha -= 0.02;
-        ctx.save();
-        ctx.strokeStyle = ring.color;
-        ctx.lineWidth = ring.lineWidth;
-        ctx.globalAlpha = Math.max(0, ring.alpha);
-        ctx.beginPath(); ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2); ctx.stroke();
-        ctx.restore();
-      }
-    }
-
-    for (const p of this.particles) {
-      p.x += p.vx; p.y += p.vy; p.vy += 0.2;
-      p.rotation += p.vRot; p.opacity -= 0.013;
-      if (p.opacity > 0) {
-        hasActiveElements = true;
-        ctx.save();
-        ctx.translate(p.x, p.y); ctx.rotate(p.rotation);
-        ctx.globalAlpha = Math.max(0, p.opacity);
-        ctx.fillStyle = p.color; ctx.strokeStyle = '#2B3539'; ctx.lineWidth = 1.2;
-        if (p.type === 'star') {
-          this.drawStar(ctx, 0, 0, p.points, p.size, p.size * 0.45);
-          ctx.fill(); ctx.stroke();
-        } else {
-          ctx.beginPath();
-          ctx.moveTo(0, -p.size); ctx.lineTo(p.size * 0.65, 0);
-          ctx.lineTo(0, p.size); ctx.lineTo(-p.size * 0.65, 0);
-          ctx.closePath(); ctx.fill(); ctx.stroke();
-        }
-        ctx.restore();
-      }
-    }
-
-    if (hasActiveElements) {
-      requestAnimationFrame(() => this.animate());
-    } else {
-      this.isActive = false;
-      ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    }
-  }
-}
+// app.js wires the stream as engine.onPhysicsUpdate (the labs' on<Name>Update).
+Object.defineProperty(PhysicsSimulation.prototype, 'onPhysicsUpdate', {
+  get() { return this.onUpdate; },
+  set(fn) { this.onUpdate = fn; }
+});
 
 window.PhysicsSimulation = PhysicsSimulation;
-window.VectorEffectsCannon = VectorEffectsCannon;
-window.TEXTURE_ASSETS = TEXTURE_ASSETS;
 
-/** Rebuild a canvas from scratch so no stale context survives a role swap. */
-window.addCanvas = function (parentId, canvasId, width, height) {
-  const parent = document.getElementById(parentId);
-  if (!parent) return null;
-  const old = document.getElementById(canvasId);
-  if (old) old.remove();
-  // Each container shows one feed. The Guide's mini monitor is shared by every
-  // engine type under different ids, so drop any previous engine's canvas too.
-  parent.querySelectorAll(':scope > canvas').forEach((c) => c.remove());
-  const canvas = document.createElement('canvas');
-  canvas.id = canvasId;
-  canvas.width = width;
-  canvas.height = height;
-  parent.appendChild(canvas);
-  return canvas;
+/** Clean teardown for level switches (lab missions call it too). */
+window.destroyPhysicsEngine = function () {
+  if (window.__physicsEngine) {
+    window.__physicsEngine.destroy();
+    window.__physicsEngine = null;
+  }
 };
 
 /** Fresh engine for every role swap and level transition. */
 window.createPhysicsEngine = function (isAuthority) {
-  if (window.__physicsEngine) {        window.__physicsEngine.destroy();
-    window.__physicsEngine = null;
-  }
-  window.addCanvas('physics-container', 'physics-canvas', 880, 380);
-  window.addCanvas('mini-canvas-wrapper', 'mini-canvas', 600, 280);
+  window.destroyPhysicsEngine();
+  window.addCanvas('physics-container', 'physics-canvas', CanvasEngine.CANVAS_W, CanvasEngine.CANVAS_H);
+  window.addCanvas('mini-canvas-wrapper', 'mini-canvas', LAB_MINI_W, LAB_MINI_H);
   const engine = new PhysicsSimulation('physics-canvas', 'mini-canvas');
   engine.isAuthority = isAuthority !== false;
   window.__physicsEngine = engine;

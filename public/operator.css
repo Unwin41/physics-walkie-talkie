@@ -1,0 +1,394 @@
+/* ==========================================================================
+   PHYSICS WALKIE-TALKIE — OPERATOR HUD
+   Receiver bar, lab stage, dynamometer readouts and the force controls.
+   ========================================================================== */
+
+/* ==================== OPERATOR HUD ==================== */
+.operator-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Also a .notebook-sheet: the sheet supplies the drop shadow. */
+.operator-radio-receiver-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  background: #39484F;
+  color: var(--color-white);
+  border: 2px solid var(--color-charcoal);
+  animation: panelRise 0.45s 0.04s var(--elastic-bounce) both;
+}
+
+.receiver-badge-with-avatar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.op-avatar-small {
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid var(--color-chalk-yellow);
+  background: var(--color-white);
+}
+
+.receiver-badge {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-chalk-yellow);
+  background: #253137;
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+
+.receiver-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+}
+
+.receiver-speaker-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--color-chalk-yellow);
+}
+
+.receiver-msg-bubble {
+  background: var(--color-paper);
+  color: var(--color-charcoal);
+  border: 2px solid var(--color-charcoal);
+  padding: 8px 14px;
+  flex: 1;
+  font-size: 0.95rem;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  box-shadow: inset 0 0 0 rgba(var(--rgb-terracotta), 0);
+  transition: box-shadow 0.35s ease, transform 0.2s var(--elastic-bounce);
+}
+
+.radio-sender {
+  font-weight: 700;
+  color: var(--color-terracotta);
+}
+
+.operator-quick-responses {
+  display: flex;
+  gap: 6px;
+}
+
+.op-reply-btn {
+  background: var(--color-paper-card);
+  color: var(--color-charcoal);
+  border: 2px solid var(--color-charcoal);
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 var(--color-charcoal);
+  white-space: nowrap;
+}
+
+/* Radio preset / operator reply keys */
+.radio-preset-btn,
+.op-reply-btn {
+  position: relative;
+  transition: transform 0.16s var(--elastic-bounce), box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.radio-preset-btn:hover,
+.op-reply-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 3px 4px 0 var(--color-charcoal), 0 8px 14px -8px rgba(var(--rgb-charcoal), 0.55);
+}
+
+.radio-preset-btn:active,
+.op-reply-btn:active {
+  transform: translateY(1px);
+  box-shadow: 1px 1px 0 var(--color-charcoal);
+}
+
+/* Main Operator Lab Stage */
+.operator-lab-stage {
+  padding: 20px;
+  animation: panelRise 0.5s 0.1s var(--elastic-bounce) both;
+}
+
+.stage-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.stage-info {
+  display: flex;
+  gap: 12px;
+}
+
+.surface-badge, .friction-badge {
+  background: var(--color-paper-shade);
+  border: 2px solid var(--color-charcoal);
+  padding: 5px 12px;
+  font-family: var(--font-heading);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-charcoal);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.badge-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--color-slate-muted);
+}
+
+.dynamometer-readout {
+  background:
+    linear-gradient(180deg, rgba(var(--rgb-white), 0.08), rgba(var(--rgb-white), 0) 40%),
+    linear-gradient(180deg, #34424A, var(--color-charcoal));
+  color: var(--color-white);
+  border: 2px solid var(--color-charcoal);
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 2px 2px 0 var(--color-slate-muted), inset 0 1px 0 rgba(var(--rgb-white), 0.12);
+  position: relative;
+  overflow: hidden;
+}
+
+.dynamometer-readout::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(180deg, rgba(var(--rgb-white), 0.03) 0 1px, transparent 1px 3px);
+  pointer-events: none;
+}
+
+.dyn-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--color-chalk-yellow);
+}
+
+.dyn-label {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: #A0B2BA;
+}
+
+.dyn-value {
+  font-family: var(--font-mono);
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--color-chalk-yellow);
+  min-width: 84px;
+  text-align: right;
+  transition: color 0.2s ease, text-shadow 0.2s ease, transform 0.15s var(--elastic-bounce);
+}
+
+.dyn-value.tick { animation: dynTick 0.3s var(--elastic-bounce); }
+
+@keyframes dynTick {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+/* Canvas container for the operator's lab stage */
+.physics-canvas-container {
+  /* The artboard is a fixed 880x380 stage rendered from pixel art, so it is
+     never stretched: instead the frame hugs it and centres in wide columns.
+     Without this, wide screens showed a white gutter inside the frame. */
+  width: 100%;
+  max-width: 880px;
+  margin-inline: auto;
+  border: 2px solid var(--color-charcoal);
+  overflow: hidden;
+  background: var(--color-white);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.05), var(--shadow-card-sm);
+  position: relative;
+}
+
+.physics-canvas-container::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 34px rgba(var(--rgb-charcoal), 0.16);
+}
+
+/* The canvas maps pointer positions 1:1 onto its 880x380 artboard. When the
+   browser paints it smaller, touch targets shrink with it — a 28px grab radius
+   became ~12 CSS px on a phone, so the vector arrow was nearly impossible to
+   catch. touch-action keeps a drag from scrolling the page instead. */
+#physics-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* Stage Controls */
+.stage-controls {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.instruction-callout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  padding: 8px 14px;
+  background: linear-gradient(90deg, rgba(var(--rgb-chalk-yellow), 0.14), rgba(var(--rgb-white), 0.5));
+  border: 1.5px dashed #B79E58;
+  color: var(--color-charcoal);
+}
+
+.callout-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--color-terracotta);
+}
+
+.force-slider-group {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background:
+    linear-gradient(180deg, rgba(var(--rgb-white), 0.85), rgba(var(--rgb-white), 0) 55%),
+    var(--color-paper);
+  border: 2px solid var(--color-charcoal);
+  padding: 12px 16px;
+  box-shadow: var(--shadow-card-sm);
+}
+
+.force-slider-group label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.label-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--color-terracotta);
+}
+
+/* Custom dynamometer dial track: green -> amber -> terracotta gradient */
+.force-slider-group input[type="range"] {
+  flex: 1;
+  cursor: pointer;
+  height: 12px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  border: 2px solid var(--color-charcoal);
+  background-image: linear-gradient(90deg,
+    var(--color-sage) 0%,
+    #82B366 33%,
+    var(--color-chalk-yellow) 66%,
+    var(--color-terracotta) 100%);
+  box-shadow: inset 0 2px 4px rgba(var(--rgb-charcoal), 0.3);
+}
+
+/* The thumbs are pseudo-elements outside the global square-corner rule, so
+   their own radius still applies: the knob stays round. */
+.force-slider-group input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2.5px solid var(--color-charcoal);
+  background: radial-gradient(circle at 34% 30%, var(--color-white), var(--color-paper) 45%, var(--color-paper-shade) 100%);
+  box-shadow: 2px 2px 0 var(--color-charcoal), 0 4px 10px -3px rgba(var(--rgb-charcoal), 0.6);
+  cursor: grab;
+  transition: transform 0.15s var(--elastic-bounce);
+}
+
+.force-slider-group input[type="range"]::-webkit-slider-thumb:active {
+  transform: scale(1.14);
+  cursor: grabbing;
+}
+
+.force-slider-group input[type="range"]::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2.5px solid var(--color-charcoal);
+  background: radial-gradient(circle at 34% 30%, var(--color-white), var(--color-paper) 45%, var(--color-paper-shade) 100%);
+  box-shadow: 2px 2px 0 var(--color-charcoal);
+  cursor: grab;
+}
+
+.force-slider-group input[type="range"]::-moz-range-track {
+  height: 12px;
+  border-radius: 10px;
+  background: transparent;
+}
+
+.slider-val {
+  font-family: var(--font-mono);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--color-terracotta);
+  min-width: 74px;
+  text-align: right;
+  padding: 4px 8px;
+  background: var(--color-paper-shade);
+  border: 2px solid var(--color-charcoal);
+  box-shadow: inset 0 1px 3px rgba(var(--rgb-charcoal), 0.12);
+  transition: color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* ==================== DYNAMOMETER FORCE ZONES ==================== */
+/* mission-ui.js puts dyn-under / dyn-target / dyn-over on the dial readout
+   (.slider-val) and the stage readout (.dyn-value). */
+.slider-val.dyn-under { color: #9A7415; }
+.slider-val.dyn-target {
+  color: var(--color-sage-dark);
+  text-shadow: 0 0 8px rgba(46, 204, 113, 0.55);
+  box-shadow: inset 0 1px 3px rgba(var(--rgb-charcoal), 0.1), 0 0 0 3px rgba(var(--rgb-sage), 0.22);
+}
+.slider-val.dyn-over {
+  color: var(--color-terracotta-dark);
+  text-shadow: 0 0 8px rgba(231, 76, 60, 0.45);
+  box-shadow: inset 0 1px 3px rgba(var(--rgb-charcoal), 0.1), 0 0 0 3px rgba(var(--rgb-terracotta), 0.22);
+}
+
+.dyn-value.dyn-under { color: var(--color-chalk-yellow); }
+.dyn-value.dyn-target {
+  color: #7DDC9A;
+  text-shadow: 0 0 12px rgba(125, 220, 154, 0.6);
+}
+.dyn-value.dyn-over {
+  color: #FF8A6B;
+  text-shadow: 0 0 12px rgba(255, 138, 107, 0.6);
+}
+
+.action-buttons-group {
+  display: flex;
+  gap: 16px;
+}
+
+.action-buttons-group .btn-large {
+  flex: 1;
+}

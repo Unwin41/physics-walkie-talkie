@@ -8,8 +8,10 @@
  *
  *   window.PHYSICS_WALKIE_SERVER = 'https://physics-walkie-talkie.onrender.com';
  *
- * Any link can override it for one session with ?server=..., which is handy for
- * testing a fresh deployment (or an itch.io build) without editing files.
+ * Any link can override it with ?server=... (index.html remembers that address
+ * on the device until another one replaces it), which is handy for testing a
+ * fresh deployment (or an itch.io build) without editing files. Only http(s)
+ * addresses are accepted.
  */
 window.PHYSICS_WALKIE_SERVER = '';
 

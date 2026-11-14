@@ -1,0 +1,726 @@
+/* ==========================================================================
+   PHYSICS WALKIE-TALKIE — GAME PAGE CHROME & SHARED COMPONENTS
+   Page background, header, notification bar, views, buttons, notebook sheet
+   cards, modal shell and the small status widgets used across every screen.
+   ========================================================================== */
+
+/* Pixelated grid background instead of the paper photo. */
+body.notebook-theme {
+  color: var(--color-charcoal);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  background-color: var(--color-paper);
+  background-image:
+    linear-gradient(var(--color-dot-grid) 2px, transparent 2px),
+    linear-gradient(90deg, var(--color-dot-grid) 2px, transparent 2px);
+  background-size: 16px 16px, 16px 16px;
+  background-attachment: scroll;
+  font-family: var(--font-main);
+  font-size: 1.15rem;
+}
+
+/* ==================== TOP NAVIGATION HEADER ==================== */
+.lab-header {
+  background-color: var(--color-paper-shade);
+  border-bottom: 2px solid var(--color-charcoal);
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 10px 24px -14px rgba(var(--rgb-charcoal), 0.5);
+  position: relative;
+  z-index: 10;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.binder-rings {
+  display: flex;
+  gap: 8px;
+}
+
+.binder-rings span {
+  display: inline-block;
+  width: 14px;
+  height: 22px;
+  background: var(--color-charcoal);
+  box-shadow: inset 1px 1px 2px rgba(var(--rgb-white), 0.35);
+}
+
+.logo-box {
+  display: flex;
+  flex-direction: column;
+}
+
+.title-with-icon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.header-radio-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--color-terracotta);
+}
+
+/* The title uses the chunky 8-bit face; everything else uses VT323, which is
+   a pixel font but narrow enough not to overflow. */
+.game-title {
+  font-family: 'Press Start 2P', 'VT323', monospace;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--color-charcoal);
+  line-height: 1.2;
+  position: relative;
+  display: inline-block;
+}
+
+.game-title::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 14%; bottom: -3px;
+  height: 3px;
+  background: var(--color-terracotta);
+}
+
+.sub-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-slate-muted);
+  letter-spacing: 0.4px;
+  margin-top: 4px;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.tag-badge {
+  background-color: var(--color-paper);
+  background-image: linear-gradient(180deg, var(--color-white), var(--color-paper));
+  border: 2px solid var(--color-charcoal);
+  padding: 4px 12px;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  box-shadow: var(--shadow-card-sm);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  transition: transform 0.2s var(--elastic-bounce), box-shadow 0.2s ease;
+}
+
+.tag-badge:hover { transform: translateY(-2px); }
+
+.tag-badge .badge-label {
+  color: var(--color-slate-muted);
+  font-weight: 700;
+}
+
+.tag-badge .badge-value {
+  color: var(--color-terracotta);
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-shadow: 0 0 10px rgba(var(--rgb-terracotta), 0.35);
+}
+
+.icon-btn {
+  background: var(--color-paper);
+  border: 2px solid var(--color-charcoal);
+  padding: 8px 16px;
+  font-family: var(--font-main);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-card-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: transform 0.2s var(--elastic-bounce), box-shadow 0.2s ease;
+}
+
+.btn-icon-wrapper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ui-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.icon-btn:active {
+  transform: scale(0.92);
+  box-shadow: var(--shadow-card-pressed);
+}
+
+/* Kept after :active: at equal specificity a hovered press keeps the lift. */
+.icon-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 4px 4px 0 var(--color-charcoal), 0 10px 18px -10px rgba(var(--rgb-charcoal), 0.5);
+}
+
+/* ==================== HEADER: LATENCY + PARTNER STATUS ==================== */
+.latency-badge {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--color-sage-dark);
+  background: rgba(var(--rgb-sage), 0.12);
+  background-image: linear-gradient(180deg, rgba(var(--rgb-white), 0.7), rgba(var(--rgb-white), 0));
+  border: 1.5px dashed var(--color-sage);
+  padding: 4px 12px;
+  white-space: nowrap;
+  animation: statusPillPop 0.4s var(--elastic-bounce);
+}
+
+.partner-status-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-charcoal);
+  background: var(--color-paper-card);
+  border: 2px solid var(--color-chalk-yellow);
+  padding: 4px 14px;
+  box-shadow: var(--shadow-card-sm);
+  animation: statusPillPop 0.35s var(--elastic-bounce);
+}
+
+@keyframes statusPillPop {
+  from { transform: scale(0.85); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.partner-status-pill .status-indicator-dot {
+  width: 8px;
+  height: 8px;
+  background: var(--color-chalk-yellow);
+  animation: statusDotBlink 1.1s ease-in-out infinite;
+}
+
+@keyframes statusDotBlink {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.75); }
+}
+
+/* ==================== NOTIFICATION BAR ==================== */
+.notification-bar {
+  background:
+    linear-gradient(180deg, rgba(var(--rgb-white), 0.45), rgba(var(--rgb-white), 0) 55%),
+    var(--color-chalk-yellow);
+  color: var(--color-charcoal);
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  padding: 11px 20px;
+  text-align: center;
+  border-bottom: 2px solid var(--color-charcoal);
+  box-shadow: 0 8px 18px -10px rgba(var(--rgb-charcoal), 0.6);
+  animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(0); }
+}
+
+/* ==================== MAIN CONTAINER & VIEWS ==================== */
+.lab-container {
+  flex: 1;
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+}
+
+.view-panel {
+  display: none;
+  width: 100%;
+}
+
+.view-panel.active {
+  display: block;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ==================== BUTTONS WITH ELASTIC BOUNCE ==================== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--font-heading);
+  font-size: 1.05rem;
+  font-weight: 600;
+  padding: 12px 24px;
+  border: 2px solid var(--color-charcoal);
+  cursor: pointer;
+  text-decoration: none;
+  position: relative;
+  -webkit-user-select: none;
+  user-select: none;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.2s var(--elastic-bounce), box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.btn-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.btn-icon-sm {
+  width: 14px;
+  height: 14px;
+}
+
+/* Prevent double-click text selection flicker on game buttons */
+.elastic-btn {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.elastic-btn:hover {
+  transform: translateY(-2px) scale(0.995);
+  filter: saturate(1.06) brightness(1.03);
+}
+
+.elastic-btn:active {
+  transform: translateY(1px) scale(0.96);
+  box-shadow: var(--shadow-card-pressed);
+}
+
+/* Raised controls clip their content and stack on their own. */
+.btn,
+.btn-small,
+.icon-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.btn-primary {
+  background-color: var(--color-sage);
+  color: var(--color-white);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.18);
+}
+
+.btn-primary:hover {
+  background-color: var(--color-sage-dark);
+  background-image: linear-gradient(180deg, #528A68 0%, var(--color-sage) 45%, #2E523B 100%);
+}
+
+.btn-secondary {
+  background-color: var(--color-paper-card);
+  color: var(--color-charcoal);
+}
+
+.btn-secondary:hover {
+  background-color: var(--color-paper-shade);
+}
+
+.btn-terracotta {
+  background-color: var(--color-terracotta);
+  color: var(--color-white);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.18);
+}
+
+.btn-terracotta:hover {
+  background-color: var(--color-terracotta-dark);
+  background-image: linear-gradient(180deg, #E27A5B 0%, var(--color-terracotta) 45%, #B04E38 100%);
+}
+
+.btn-ghost {
+  background: transparent;
+  border: 2px dashed var(--color-charcoal);
+  color: var(--color-charcoal);
+  padding: 8px 16px;
+  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-small {
+  padding: 8px 16px;
+  font-size: 0.85rem;
+  background: var(--color-paper-card);
+  border: 2px solid var(--color-charcoal);
+  cursor: pointer;
+  box-shadow: var(--shadow-card-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-large {
+  padding: 16px 32px;
+  font-size: 1.15rem;
+  letter-spacing: 0.4px;
+}
+
+/* Primary action button. Declared after .elastic-btn:active on purpose: at
+   equal specificity the big shadow is kept while the button is pressed. */
+.btn-terracotta.btn-large {
+  box-shadow: 4px 4px 0 var(--color-charcoal), 0 14px 26px -14px rgba(var(--rgb-terracotta), 0.9);
+}
+
+.btn-terracotta.btn-large:hover {
+  box-shadow: 5px 6px 0 var(--color-charcoal), 0 18px 30px -14px rgba(var(--rgb-terracotta), 0.95);
+}
+
+/*
+ * Reset / discard actions. They must never read as the main action, so they
+ * invert to a terracotta outline instead of a filled block.
+ */
+.btn-danger {
+  background: var(--color-white);
+  color: var(--color-terracotta-dark);
+  border-color: var(--color-terracotta-dark);
+}
+
+.btn-danger:hover {
+  background: rgba(var(--rgb-terracotta), 0.1);
+}
+
+.btn-ghost.btn-danger {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--color-terracotta-dark);
+  color: var(--color-terracotta-dark);
+}
+
+.btn-ghost.btn-danger:hover {
+  background: rgba(var(--rgb-terracotta), 0.1);
+}
+
+/* ==================== NOTEBOOK SHEET CARDS ==================== */
+.notebook-sheet {
+  background-color: var(--color-paper-card);
+  border: 2px solid var(--color-charcoal);
+  position: relative;
+  padding: 28px;
+  box-shadow: var(--shadow-card), inset 0 1px 0 rgba(var(--rgb-white), 0.8);
+}
+
+/* Screen cards float a little higher than plain sheets. */
+.lobby-card,
+.waiting-card,
+.level-select-card {
+  transition: box-shadow 0.3s ease, transform 0.3s var(--elastic-bounce);
+  box-shadow: var(--shadow-card), var(--shadow-float);
+}
+
+.tape-strip {
+  position: absolute;
+  width: 100px;
+  height: 26px;
+  background-color: var(--color-tape);
+  opacity: 0.88;
+  box-shadow: 0 1px 3px rgba(var(--rgb-charcoal), 0.12);
+  z-index: 5;
+}
+
+.top-tape {
+  top: -13px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-1.5deg);
+}
+
+.stamp-badge {
+  display: inline-block;
+  font-family: 'Press Start 2P', 'VT323', monospace;
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--color-terracotta);
+  border: 2px dashed var(--color-terracotta);
+  padding: 4px 10px;
+  transform: rotate(-1.5deg);
+  margin-bottom: 12px;
+  text-transform: uppercase;
+  box-shadow: 2px 2px 0 rgba(var(--rgb-terracotta), 0.18);
+}
+
+/* Section headings */
+.section-heading {
+  position: relative;
+  display: inline-block;
+  padding-bottom: 8px;
+}
+
+.section-heading::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0;
+  width: 78%;
+  height: 5px;
+  background: linear-gradient(90deg, transparent, var(--color-chalk-yellow), transparent);
+  opacity: 0.9;
+}
+
+/* ==================== MODALS & OVERLAYS ==================== */
+.modal-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background:
+    radial-gradient(70% 70% at 50% 30%, rgba(var(--rgb-charcoal), 0.55) 0%, rgba(30, 38, 42, 0.86) 100%);
+  -webkit-backdrop-filter: blur(6px) saturate(1.1);
+  backdrop-filter: blur(6px) saturate(1.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.modal-card {
+  max-width: 520px;
+  width: 100%;
+  text-align: center;
+  animation: modalPop 0.35s var(--elastic-bounce);
+  overflow: visible;
+}
+
+.modal-card.success-theme {
+  border-color: var(--color-sage);
+  box-shadow: 4px 4px 0 var(--color-sage-dark), var(--shadow-float), 0 0 0 6px rgba(var(--rgb-sage), 0.12);
+}
+
+.modal-card.success-theme .modal-heading {
+  color: var(--color-sage-dark);
+}
+
+@keyframes modalPop {
+  0% { transform: scale(0.85); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.modal-stamp {
+  position: absolute;
+  top: -12px;
+  right: 20px;
+  background: var(--color-terracotta);
+  color: var(--color-white);
+  font-family: 'Press Start 2P', 'VT323', monospace;
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  padding: 4px 12px;
+  transform: rotate(3deg);
+  border: 2px solid var(--color-charcoal);
+}
+
+.modal-card.success-theme .modal-stamp {
+  background: var(--color-sage);
+}
+
+.modal-heading {
+  font-family: var(--font-heading);
+  font-size: 1.8rem;
+  margin-bottom: 8px;
+}
+
+.modal-icon-badge {
+  margin: 12px auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.modal-icon-badge svg {
+  filter: drop-shadow(0 6px 12px rgba(var(--rgb-charcoal), 0.25));
+  animation: iconBadgePop 0.5s 0.1s var(--elastic-bounce) both;
+}
+
+@keyframes iconBadgePop {
+  from { transform: scale(0.4) rotate(-12deg); opacity: 0; }
+  to { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+.modal-text {
+  font-size: 1.08rem;
+  line-height: 1.45;
+  color: var(--color-charcoal);
+  font-weight: 600;
+  margin-bottom: 20px;
+}
+
+.modal-stats {
+  background: var(--color-paper-shade);
+  background-image: linear-gradient(180deg, var(--color-white), var(--color-paper-shade));
+  border: 2px solid var(--color-charcoal);
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  box-shadow: inset 0 2px 5px rgba(var(--rgb-charcoal), 0.08);
+}
+
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+}
+
+.stat-row + .stat-row {
+  border-top: 1px dashed rgba(var(--rgb-charcoal), 0.25);
+  padding-top: 8px;
+}
+
+.stat-row strong {
+  color: var(--color-charcoal);
+  text-shadow: 0 1px 0 rgba(var(--rgb-white), 0.8);
+}
+
+.modal-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+/* ==================== MODAL STARS ==================== */
+.modal-stars-box {
+  display: flex;
+  justify-content: center;
+  margin: 6px 0 14px;
+}
+
+.star-row { display: flex; gap: 6px; justify-content: center; }
+
+.star-row svg {
+  filter: drop-shadow(1px 1px 0px rgba(var(--rgb-charcoal), 0.25));
+  animation: starPop 0.45s var(--elastic-bounce) backwards;
+}
+.star-row svg:nth-child(1) { animation-delay: 0.05s; }
+.star-row svg:nth-child(2) { animation-delay: 0.2s; }
+.star-row svg:nth-child(3) { animation-delay: 0.35s; }
+
+@keyframes starPop {
+  from { transform: scale(0) rotate(-40deg); }
+  to { transform: scale(1) rotate(0deg); }
+}
+
+.screen-shake {
+  animation: shakeAnimation 0.5s ease-in-out;
+}
+
+@keyframes shakeAnimation {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  20% { transform: translate(-3px, 2px) rotate(-0.3deg); }
+  40% { transform: translate(3px, -2px) rotate(0.3deg); }
+  60% { transform: translate(-2px, -1px) rotate(-0.15deg); }
+  80% { transform: translate(2px, 1px) rotate(0.15deg); }
+}
+
+.screen-shake-soft {
+  animation: softShakeAnimation 0.45s ease-in-out;
+}
+
+@keyframes softShakeAnimation {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-2px, 1px); }
+  50% { transform: translate(2px, -1px); }
+  75% { transform: translate(-1px, 0); }
+}
+
+.effects-layer {
+  position: fixed;
+  top: 0; left: 0; width: 100vw; height: 100vh;
+  pointer-events: none;
+  /* Above the result modal (1000) so confetti is visible, below overlays */
+  z-index: 1100;
+}
+
+/* ==================== CO-OP SERVER FAILURE BANNER ====================
+   Shown when the Socket.IO client cannot be fetched, so a static host with a
+   dead or unset server URL explains itself instead of showing a dead page. */
+.server-error-banner {
+  max-width: 880px;
+  margin: 18px auto 0;
+  padding: 12px 16px;
+  background: #FBE3DC;
+  border: 2px solid var(--color-terracotta-dark);
+  color: var(--color-charcoal);
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: 3px 3px 0 var(--color-charcoal);
+}
+.server-error-banner code {
+  font-family: var(--font-mono);
+  background: rgba(var(--rgb-charcoal), 0.08);
+  padding: 1px 4px;
+}
+.server-error-banner a { color: var(--color-terracotta-dark); font-weight: 700; }
+.server-error-banner .server-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.server-error-banner .server-form input {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 2px solid var(--color-charcoal);
+  font: inherit;
+}
+.server-error-banner .server-form button {
+  padding: 8px 16px;
+  border: 2px solid var(--color-charcoal);
+  background: var(--color-terracotta-dark);
+  color: var(--color-white);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Nicer scrollbars (WebKit + thin fallback) for log/feed/notebook panes */
+.log-stream::-webkit-scrollbar,
+.notebook-vocab-list::-webkit-scrollbar,
+.notebook-card::-webkit-scrollbar {
+  width: 8px;
+}
+
+.log-stream::-webkit-scrollbar-track,
+.notebook-vocab-list::-webkit-scrollbar-track,
+.notebook-card::-webkit-scrollbar-track {
+  background: var(--color-paper-shade);
+  border-radius: 8px;
+}
+
+.log-stream::-webkit-scrollbar-thumb,
+.notebook-vocab-list::-webkit-scrollbar-thumb,
+.notebook-card::-webkit-scrollbar-thumb {
+  background: var(--color-slate-muted);
+  border-radius: 8px;
+}
+
+.log-stream::-webkit-scrollbar-thumb:hover,
+.notebook-vocab-list::-webkit-scrollbar-thumb:hover,
+.notebook-card::-webkit-scrollbar-thumb:hover {
+  background: var(--color-charcoal);
+}
+
+.log-stream,
+.notebook-vocab-list,
+.notebook-card {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-slate-muted) var(--color-paper-shade);
+}

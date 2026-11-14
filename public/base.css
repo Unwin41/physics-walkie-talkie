@@ -1,0 +1,130 @@
+/* ==========================================================================
+   PHYSICS WALKIE-TALKIE — BASE STYLES
+   Pixel-art notebook theme: self-hosted pixel fonts, the palette tokens and
+   the global rules every page shares. Loaded first by index.html (the game)
+   and on its own by test.html (the pre/post test page).
+   Colors: #F4F0EA (Paper), #2B3539 (Charcoal Border), #E06D53 (Terracotta), #4A7C59 (Sage)
+   ========================================================================== */
+
+/* ==================== SELF-HOSTED PIXEL FONTS ====================
+   Bundled instead of loaded from fonts.googleapis.com: the itch.io build runs
+   in an iframe where an unreachable CDN would silently fall back to a system
+   font and break the pixel-art look. Files live in public/fonts/ (SIL OFL). */
+@font-face {
+  font-family: 'Press Start 2P';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/press-start-2p-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Press Start 2P';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/press-start-2p-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'VT323';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/vt323-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --color-paper: #F4F0EA;
+  --color-paper-shade: #ECE6DC;
+  --color-paper-card: #FAF8F4;
+  --color-charcoal: #2B3539;
+  --color-slate-muted: #57656C;
+  --color-terracotta: #E06D53;
+  --color-terracotta-dark: #C4573F;
+  --color-sage: #4A7C59;
+  --color-sage-dark: #375E43;
+  --color-chalk-yellow: #E8B949;
+  --color-tape: #E4D7BC;
+  --color-dot-grid: #D3CEBC;
+  --color-white: #FFFFFF;
+  /* Channel triplets for translucent tints: rgba(var(--rgb-charcoal), 0.4) */
+  --rgb-charcoal: 43, 53, 57;
+  --rgb-terracotta: 224, 109, 83;
+  --rgb-sage: 74, 124, 89;
+  --rgb-chalk-yellow: 232, 185, 73;
+  --rgb-white: 255, 255, 255;
+  --glow-sage: 0 0 0 4px rgba(var(--rgb-sage), 0.16);
+  --elastic-bounce: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  /* Pixel fonts and hard offset shadows */
+  --font-main: 'VT323', 'Courier New', monospace;
+  --font-heading: 'VT323', 'Courier New', monospace;
+  --font-mono: 'VT323', monospace;
+  --shadow-card: 4px 4px 0 0 var(--color-charcoal);
+  --shadow-card-sm: 2px 2px 0 0 var(--color-charcoal);
+  --shadow-card-pressed: 1px 1px 0 0 var(--color-charcoal);
+  --shadow-float: 6px 6px 0 0 var(--color-charcoal);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* Pixel UIs have no rounded corners. */
+*,
+*::before,
+*::after {
+  border-radius: 0 !important;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Sprites and the physics canvas must never be blurred by scaling. */
+img,
+canvas,
+.role-avatar-img,
+.slot-avatar,
+.header-avatar,
+.op-avatar-small {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Pixel articons sizing / alignment. */
+iconify-icon {
+  display: inline-block;
+  vertical-align: -0.15em;
+  line-height: 1;
+}
+
+/* ==================== KEYBOARD FOCUS ==================== */
+/* Crisp focus ring for accessibility */
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid rgba(var(--rgb-terracotta), 0.45);
+  outline-offset: 2px;
+}
+
+/* Lab stages take focus for arrow-key control; show where the keys go. */
+canvas:focus-visible {
+  outline: 3px solid var(--color-terracotta);
+  outline-offset: 2px;
+}
+
+/* Respect reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
