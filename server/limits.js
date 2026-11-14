@@ -6,9 +6,15 @@
  * radio line, 30 FPS telemetry), so only a stuck key, a script or a student
  * hammering a button ever meets them — and then the extra packets are simply
  * dropped, the game itself keeps running for everyone else.
+ *
+ * cleanText() is the matching guard for free-text fields: whatever a client
+ * sends, a handler only ever sees a trimmed string of bounded length.
  */
 'use strict';
 
+/** An HTTP client's bucket is forgotten after this long without a request. */
+const HTTP_CLIENT_IDLE_MS = 10 * 60 * 1000;
+const HTTP_SWEEP_EVERY_MS = 60 * 1000;
 
 function createBucket(burst, perSec) {
   let tokens = burst;
@@ -49,6 +55,14 @@ const SOCKET_BUCKETS = {
   control: [20, 4]      // joins, level picks, restarts, role swaps, star reports
 };
 
+/** Bucket class for a client-chosen event name. */
+function eventClass(event) {
+  // Own keys only: an event named "toString" or "constructor" used to resolve
+  // to an inherited Object member, and calling that as a bucket threw inside
+  // socket.io's packet loop and took the whole server down.
+  return Object.hasOwn(SOCKET_EVENT_CLASS, event) ? SOCKET_EVENT_CLASS[event] : 'control';
+}
+
 /**
  * socket.io middleware: drops packets over the socket's bucket for that event
  * class. Dropped packets never reach a handler, so they cannot reach a room's
@@ -60,8 +74,7 @@ function socketRateLimit(socket, next) {
     buckets[name] = createBucket(SOCKET_BUCKETS[name][0], SOCKET_BUCKETS[name][1]);
   });
   socket.use((packet, nextPacket) => {
-    const cls = SOCKET_EVENT_CLASS[packet[0]] || 'control';
-    if (buckets[cls]()) nextPacket();
+    if (buckets[eventClass(packet[0])]()) nextPacket();
   });
   next();
 }
@@ -73,9 +86,9 @@ function socketRateLimit(socket, next) {
 function httpRateLimit(burst, perSec) {
   const clients = new Map();
   const sweep = setInterval(() => {
-    const cutoff = Date.now() - 10 * 60 * 1000;
+    const cutoff = Date.now() - HTTP_CLIENT_IDLE_MS;
     clients.forEach((entry, ip) => { if (entry.seen < cutoff) clients.delete(ip); });
-  }, 60 * 1000);
+  }, HTTP_SWEEP_EVERY_MS);
   sweep.unref();
 
   return function rateLimit(req, res, next) {
@@ -91,4 +104,9 @@ function httpRateLimit(burst, perSec) {
   };
 }
 
-module.exports = { createBucket, socketRateLimit, httpRateLimit, SOCKET_BUCKETS };
+/** A client text field as a trimmed string of at most `max` characters ('' if not a string). */
+function cleanText(value, max) {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+module.exports = { socketRateLimit, httpRateLimit, cleanText };

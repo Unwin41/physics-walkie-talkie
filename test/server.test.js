@@ -357,3 +357,150 @@ test('a campaign survives a server restart and seats return by call sign', async
     await ctx.stop();
   }
 });
+
+test('an event named after an Object member does not take the server down', async () => {
+  const ctx = await boot();
+  try {
+    const socket = ctx.client();
+    await once(socket, 'connect');
+    // The rate limiter used to look these names up on a plain object and
+    // call the inherited member as a bucket.
+    ['toString', 'constructor', 'hasOwnProperty'].forEach((event) => socket.emit(event));
+    const pong = once(socket, 'pong_check');
+    socket.emit('ping_check', { sentAt: 7 });
+    assert.equal((await pong).sentAt, 7);
+  } finally {
+    await ctx.stop();
+  }
+});
+
+test('a malformed exam body gets a JSON 400 without a stack trace', async () => {
+  const ctx = await boot();
+  try {
+    const res = await fetch(`${ctx.url}/api/exam/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"name": "Ada",'
+    });
+    assert.equal(res.status, 400);
+    assert.match(res.headers.get('content-type'), /application\/json/);
+    const text = await res.text();
+    assert.equal(text.includes('SyntaxError'), false);
+    assert.equal(JSON.parse(text).error, 'bad_request');
+  } finally {
+    await ctx.stop();
+  }
+});
+
+test('closing the server leaves no reconnect grace timer running', async () => {
+  const ctx = await boot();
+  const p = await pair(ctx);
+  await ctx.stop();
+  // A leftover timer evicted the seats ten seconds later and rewrote
+  // rooms.json behind the back of whatever server used the folder next.
+  assert.deepEqual(Object.keys(ctx.instance.rooms.get(p.roomId).graceTimers), []);
+});
+
+test('listen rejects when the port is already taken', { timeout: 5000 }, async () => {
+  const ctx = await boot();
+  const second = createServer({ dataDir: ctx.dataDir });
+  try {
+    await assert.rejects(second.listen(Number(new URL(ctx.url).port)), /EADDRINUSE/);
+  } finally {
+    await second.close();
+    await ctx.stop();
+  }
+});
+
+test('reclaiming a seat from another room closes the room left behind', async () => {
+  const ctx = await boot();
+  try {
+    const first = ctx.client();
+    let created = once(first, 'room_created');
+    first.emit('create_room', { name: 'Echo' });
+    const { roomId } = await created;
+
+    const second = ctx.client();
+    created = once(second, 'room_created');
+    second.emit('create_room', { name: 'Other' });
+    const left = (await created).roomId;
+
+    const joined = once(second, 'room_joined');
+    second.emit('join_room', { roomId, name: 'Echo', prevSocketId: first.id });
+    assert.equal((await joined).reconnected, true);
+    assert.equal(ctx.instance.rooms.get(roomId).players.guide.id, second.id);
+    // The abandoned room used to stay live forever, its seat pointing at a
+    // socket that now maps to a different room.
+    assert.equal(ctx.instance.rooms.has(left), false);
+  } finally {
+    await ctx.stop();
+  }
+});
+
+test('expired campaigns are forgotten in memory at the next save', async () => {
+  const ctx = await boot();
+  try {
+    const { roomStore } = ctx.instance;
+    roomStore.saved.set('ZZZZ', { createdAt: 1, savedAt: 1, levelIndex: 3, seats: [] });
+    await roomStore.flush();
+    assert.equal(roomStore.saved.has('ZZZZ'), false);
+
+    const socket = ctx.client();
+    const refused = once(socket, 'join_error');
+    socket.emit('join_room', { roomId: 'ZZZZ', name: 'Late' });
+    assert.match((await refused).message, /No frequency/);
+  } finally {
+    await ctx.stop();
+  }
+});
+
+test('an unreadable data file is kept aside instead of being overwritten', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pwt-test-'));
+  fs.writeFileSync(path.join(dataDir, 'exams.json'), '{"attempts": {"pre|AB');
+  const ctx = await boot({ dataDir });
+  try {
+    const aside = fs.readdirSync(dataDir).filter((f) => f.startsWith('exams.json.corrupt-'));
+    assert.equal(aside.length, 1);
+    assert.equal(fs.readFileSync(path.join(dataDir, aside[0]), 'utf8'), '{"attempts": {"pre|AB');
+  } finally {
+    await ctx.stop();
+  }
+});
+
+test('a saved level index outside the campaign is pulled back onto it', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pwt-test-'));
+  const now = Date.now();
+  fs.writeFileSync(path.join(dataDir, 'rooms.json'), JSON.stringify({
+    version: 1,
+    savedAt: now,
+    rooms: { ABCD: { createdAt: now, savedAt: now, levelIndex: -3, seats: [{ role: 'guide', name: 'Echo' }] } }
+  }));
+  const ctx = await boot({ dataDir });
+  try {
+    const guide = ctx.client();
+    const start = once(guide, 'level_start');
+    guide.emit('join_room', { roomId: 'ABCD', name: 'Echo' });
+    assert.equal((await start).level_number, 1);
+  } finally {
+    await ctx.stop();
+  }
+});
+
+test('the partner status pill only relays a short status word and a number', async () => {
+  const ctx = await boot();
+  try {
+    const p = await pair(ctx);
+    const seen = [];
+    p.guide.on('partner_status', (data) => seen.push(data));
+    p.operator.emit('status_update', { status: { html: '<b>' }, value: 1 });
+    p.operator.emit('status_update', { status: 'x'.repeat(5000), value: 'big' });
+    p.operator.emit('status_update', { status: 'adjusting_force', value: 12.5 });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(seen.length, 2);
+    assert.equal(seen[0].status.length, 32);
+    assert.equal(seen[0].value, undefined);
+    assert.deepEqual(seen[1], { role: 'operator', status: 'adjusting_force', value: 12.5 });
+  } finally {
+    await ctx.stop();
+  }
+});
