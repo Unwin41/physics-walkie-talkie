@@ -404,12 +404,12 @@
   {
     "level_id": 13,
     "level_type": "shadow",
-    "physics_concept": "Shadows 3: Sunset Precision (Gün Batımı: Hassas Ölçüm)",
+    "physics_concept": "Shadows 3: Sunset Aim (Gün Batımı: Tam İsabet)",
     "guide_data": {
       "radio_prompt": "Third shadow mission! The sun is setting low in the WEST. The flag is 300 steps to the EAST, and the target band is narrow. Drag the low evening sun until the long sunset shadow ends exactly on the flag. Steady hands, over!",
       "hints": [
         "Sunset = Gün batımı",
-        "Precision = Hassaslık",
+        "Exact = Tam isabet",
         "Steady = Sabit"
       ],
       "vocab": {
@@ -431,7 +431,7 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "The sunset silhouette ended exactly on the flag. Good precision, over!",
+      "success": "The sunset silhouette ended exactly on the flag. Great aim, over!",
       "too_short": "Close but short! Nudge the sun even lower toward the horizon, then lock it in again, over!",
       "too_long": "Overshot! The shadow slipped past the flag. Raise the sun just a touch and retry, over!",
       "wrong_side": "The shadow went the wrong way! For a shadow to the EAST, the sun must sit in the WEST, over!"
@@ -476,9 +476,9 @@
   {
     "level_id": 15,
     "level_type": "shadow",
-    "physics_concept": "Shadows 5: Precision Countdown (Hassas Geri Sayım)",
+    "physics_concept": "Shadows 5: Exact Countdown (Tam İsabet Geri Sayımı)",
     "guide_data": {
-      "radio_prompt": "Precision countdown! The flag hides only 280 steps to the WEST and the band is the narrowest of the campaign: every pixel counts. The sun starts high in the EAST; move it and stretch the shadow until it ends exactly on the flag, over!",
+      "radio_prompt": "Exact countdown! The flag hides only 280 steps to the WEST and the band is the narrowest of the campaign: every pixel counts. The sun starts high in the EAST; move it and stretch the shadow until it ends exactly on the flag, over!",
       "hints": [
         "High sun = Short shadow (Yüksek güneş = kısa gölge)",
         "Narrow band = count pixels (Dar şerit = piksel say)",
@@ -489,7 +489,7 @@
         "count": "saymak",
         "pixel": "piksel",
         "exact": "tam",
-        "precision": "hassaslık",
+        "exact": "tam isabet",
         "launch": "fırlatma"
       }
     },
@@ -655,11 +655,11 @@
   {
     "level_id": 20,
     "level_type": "mirror",
-    "physics_concept": "Mirror 5: Precision Optics (Hassas Optik)",
+    "physics_concept": "Mirror 5: Exact Optics (Tam İsabet Optik)",
     "guide_data": {
       "radio_prompt": "Final optics exam! The receiver is 380 steps EAST and the band is razor thin. Only a tiny range of tilt lands the light on it. Keep your hands steady and pass this one to graduate, over!",
       "hints": [
-        "Razor thin band = pixel precision (Jilet gibi şerit)",
+        "Razor thin band = exact aim (Jilet gibi şerit)",
         "Signal steady! Hands gentle (Sinyal sakin, el yumuşak)",
         "Graduation = mezuniyet"
       ],
