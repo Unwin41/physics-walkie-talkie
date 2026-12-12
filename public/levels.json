@@ -3,18 +3,18 @@
     "level_id": 1,
     "physics_concept": "Minimal Friction on Ice (Buz Yüzeyde Düşük Sürtünme)",
     "guide_data": {
-      "radio_prompt": "Mission start! The crate is on a smooth frozen ice pond. Ice has very low friction, so it slides easily! Tell your operator to push with a gentle 6 Newtons of force to the right, over!",
+      "radio_prompt": "Mission start! The crate is on a smooth frozen ice pond. Ice has very low friction, so it slides easily! Tell your operator to push with a small 6 Newtons of force to the right, over!",
       "hints": [
         "Smooth / Ice = Kaygan Buz",
-        "Gentle = Hafif",
+        "Small = Küçük",
         "Right = Sağ"
       ],
       "vocab": {
         "slippery": "kaygan",
         "ice": "buz",
-        "gentle": "hafif / yumuşak",
+        "small": "küçük / hafif",
         "low friction": "düşük sürtünme",
-        "motion": "hareket"
+        "move": "hareket etmek"
       }
     },
     "operator_data": {
@@ -35,18 +35,18 @@
     "level_id": 2,
     "physics_concept": "High Resistance Sandpaper (Pürüzlü Zımpara / Kum Yüzey)",
     "guide_data": {
-      "radio_prompt": "Attention agent! The next terrain is rough sandpaper with high resistance. Tell your operator to pull with a strong 32 Newtons of force to overcome the gritty friction, over!",
+      "radio_prompt": "Attention agent! The next ground is rough sandpaper with a lot of friction. Tell your operator to pull hard with 32 Newtons of force to beat the rough sand, over!",
       "hints": [
         "Rough / Sand = Pürüzlü Kum",
-        "Strong = Güçlü",
+        "Hard = Güçlü / Sert",
         "Pull = Çekmek"
       ],
       "vocab": {
         "rough": "pürüzlü",
-        "resistance": "direnç",
-        "opposing force": "zıt yönlü kuvvet",
+        "hard": "güçlü / sert",
+        "a lot of friction": "çok sürtünme",
         "sandpaper": "zımpara kağıdı",
-        "traction": "çekiş"
+        "stop": "durdurmak"
       }
     },
     "operator_data": {
@@ -67,10 +67,10 @@
     "level_id": 3,
     "physics_concept": "Oak Wood Lab Bench (Ahşap Laboratuvar Tezgahı)",
     "guide_data": {
-      "radio_prompt": "We reached the lab testing bench. The surface is standard oak wood with moderate friction. Instruct your operator to apply exactly 15 Newtons of force to the right, over!",
+      "radio_prompt": "We reached the lab bench. The surface is normal wood with medium friction. Tell your operator to use exactly 15 Newtons of force to the right, over!",
       "hints": [
         "Wood = Ahşap",
-        "Moderate = Orta Düzey",
+        "Medium = Orta",
         "Right = Sağ"
       ],
       "vocab": {
@@ -99,18 +99,18 @@
     "level_id": 4,
     "physics_concept": "Heavy Ice Freight (Buz Üzerinde Uzun Kayma)",
     "guide_data": {
-      "radio_prompt": "Long distance freight run! The target is further down the frozen canal. Instruct your operator to apply 10 Newtons of force to reach the distant marker, over!",
+      "radio_prompt": "Long trip! The target is far away on the frozen canal. Tell your operator to use 10 Newtons of force to reach the far marker, over!",
       "hints": [
         "Far / Distance = Uzak Mesafe",
-        "Glide = Kayma",
-        "Accelerate = Hızlanmak"
+        "Slide = Kaymak",
+        "Speed up = Hızlanmak"
       ],
       "vocab": {
-        "glide": "kaymak",
-        "freight": "yük",
+        "slide": "kaymak",
+        "far": "uzak",
         "distance": "mesafe",
-        "acceleration": "ivme",
-        "momentum": "momentum"
+        "speed up": "hızlanmak",
+        "speed": "hız"
       }
     },
     "operator_data": {
@@ -131,18 +131,18 @@
     "level_id": 5,
     "physics_concept": "Very Coarse Gravel (Çok Pürüzlü Çakıl Zemin)",
     "guide_data": {
-      "radio_prompt": "Heavy cargo! This gravel is very coarse and has high friction. Tell your operator to pull with full strength: 40 Newtons, over!",
+      "radio_prompt": "Heavy box! This gravel is very rough and has a lot of friction. Tell your operator to pull with full strength: 40 Newtons, over!",
       "hints": [
-        "Maximum = En Yüksek",
-        "Coarse = İri Pürüzlü",
-        "Grip = Tutunma"
+        "Full = Tam / En Yüksek",
+        "Rough = Pürüzlü",
+        "Heavy = Ağır"
       ],
       "vocab": {
-        "maximum": "maksimum",
-        "coarse": "kaba / pürüzlü",
+        "full": "tam",
+        "rough": "pürüzlü",
         "gravel": "çakıl",
         "limit": "sınır",
-        "grip": "tutuş"
+        "heavy": "ağır"
       }
     },
     "operator_data": {
@@ -164,7 +164,7 @@
     "level_type": "quiz",
     "physics_concept": "Space Exam 1: The Biggest Planet (Uzay Sınavı: En Büyük Gezegen)",
     "guide_data": {
-      "radio_prompt": "Space academy, first exam question! Four planets are blinking on your scanner: Mars, Jupiter, Venus and Mercury. Which one is the biggest planet in our solar system? Tell your operator to lock in one planet, over!",
+      "radio_prompt": "Space academy, first exam question! Four planets are blinking on your scanner: Mars, Jupiter, Venus and Mercury. Which one is the biggest planet in our solar system? Tell your operator to pick one planet, over!",
       "hints": [
         "Biggest = En büyük",
         "Planet = Gezegen",
@@ -173,8 +173,8 @@
       "vocab": {
         "planet": "gezegen",
         "biggest": "en büyük",
-        "gas giant": "gaz devi",
-        "diameter": "çap",
+        "giant": "dev",
+        "size": "boyut",
         "solar system": "güneş sistemi"
       }
     },
@@ -202,12 +202,12 @@
       "hints": [
         "Hottest = En sıcak",
         "Closer = Daha yakın",
-        "Thick atmosphere = Kalın atmosfer"
+        "Thick air = Kalın hava"
       ],
       "vocab": {
         "hottest": "en sıcak",
-        "atmosphere": "atmosfer",
-        "greenhouse effect": "sera etkisi",
+        "air layer": "hava tabakası",
+        "trapped heat": "hapsolan ısı",
         "closer": "daha yakın",
         "surface": "yüzey"
       }
@@ -232,15 +232,15 @@
     "level_type": "quiz",
     "physics_concept": "Space Exam 3: The Planet With Most Moons (Uzay Sınavı: En Çok Uydulu Gezegen)",
     "guide_data": {
-      "radio_prompt": "Exam question three! Counting moons in the outer system: Jupiter, Saturn, Uranus and Neptune. Which planet has the most moons? Over!",
+      "radio_prompt": "Exam question three! Count the moons: Jupiter, Saturn, Uranus and Neptune. Which planet has the most moons? Over!",
       "hints": [
         "Most moons = En çok uydu",
         "Moon = Uydu",
-        "Orbit = Yörünge"
+        "Circle = Etrafında dönmek"
       ],
       "vocab": {
         "moon": "uydu",
-        "orbit": "yörünge",
+        "circle": "etrafında dönmek",
         "most": "en çok",
         "ring": "halka",
         "telescope": "teleskop"
@@ -266,18 +266,18 @@
     "level_type": "quiz",
     "physics_concept": "Space Exam 4: The Red Planet (Uzay Sınavı: Kızıl Gezegen)",
     "guide_data": {
-      "radio_prompt": "Exam question four! Iron oxide dust on the scanner: Mars, Jupiter, Mercury and Saturn. Which planet do we call the Red Planet? Over!",
+      "radio_prompt": "Exam question four! Red dust on the scanner: Mars, Jupiter, Mercury and Saturn. Which planet do we call the Red Planet? Over!",
       "hints": [
         "Red = Kırmızı",
         "Dust = Toz",
-        "Iron oxide = Demir oksit"
+        "Rust = Pas"
       ],
       "vocab": {
         "red planet": "kızıl gezegen",
         "dust": "toz",
-        "iron oxide": "demir oksit",
+        "rust": "pas",
         "desert": "çöl",
-        "rover": "keşif aracı"
+        "robot car": "robot araç"
       }
     },
     "quiz_data": {
@@ -300,18 +300,18 @@
     "level_type": "quiz",
     "physics_concept": "Final Exam: The Farthest Planet (Final: En Uzak Gezegen)",
     "guide_data": {
-      "radio_prompt": "FINAL EXAM QUESTION! Last scan of the outer edge: Uranus, Neptune, Saturn and Pluto. Which planet is the farthest from the Sun? Over!",
+      "radio_prompt": "FINAL EXAM QUESTION! Last scan of the far edge: Uranus, Neptune, Saturn and Pluto. Which planet is the farthest from the Sun? Over!",
       "hints": [
         "Farthest = En uzak",
         "Distance = Mesafe",
-        "Dwarf planet = Cüce gezegen"
+        "Small planet = Küçük gezegen"
       ],
       "vocab": {
         "farthest": "en uzak",
         "distance": "mesafe",
-        "outer": "dış",
-        "dwarf planet": "cüce gezegen",
-        "ice giant": "buz devi"
+        "edge": "kenar",
+        "small planet": "küçük gezegen",
+        "cold": "soğuk"
       }
     },
     "quiz_data": {
