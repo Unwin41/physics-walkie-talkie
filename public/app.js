@@ -866,7 +866,13 @@ function bootGame() {
     const isShadow = levelType === 'shadow';
     const isMirror = levelType === 'mirror';
     const isRamp = levelType === 'ramp';
-    const presets = isMirror ? {
+    const isQuiz = levelType === 'quiz';
+    const presets = isQuiz ? {
+      increase: '"Read me the candidates again!"',
+      decrease: '"Rule out the wrong ones first!"',
+      pull_right: '"Think about the distance from the Sun!"',
+      ready: '"Lock in your answer now, over!"'
+    } : isMirror ? {
       increase: '"Flatten the mirror!"',
       decrease: '"Steepen the mirror!"',
       pull_right: '"Tilt past 45° to flip the light!"',
