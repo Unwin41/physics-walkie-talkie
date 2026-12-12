@@ -1,187 +1,287 @@
 {
-  "version": 1,
+  "version": 2,
   "instrument": "Physics Walkie-Talkie CLIL pre/post test",
-  "note": "Same instrument for PRE and POST phases (standard pre/post design). Fixed question and option order on purpose: identical instrument before and after the campaign is what makes the gain comparable. Scoring is server-side only; this file must never be sent to a student with correct_index or explanation.",
+  "note": "Same instrument for PRE and POST phases (standard pre/post design). Fixed question and option order on purpose: identical instrument before and after the campaign is what makes the gain comparable. Scoring is server-side only; this file must never be sent to a student with correct_index or explanation. Version 2 is aligned to the MEB 5th-grade Science textbook (2026-2027), Unit 1 (the Sun) and Unit 2 (Force, Mass and Weight, Friction).",
   "questions": [
     {
       "id": "c01",
       "type": "concept",
       "topic": "friction",
-      "question": "A crate slides on ice (mu = 0.05) and on carpet (mu = 0.6) with the same starting speed. On which surface does it stop in the SHORTER distance?",
-      "options": ["On the ice", "On the carpet", "The same on both", "It never stops"],
+      "question": "A box is pushed over sandpaper and over smooth ice. On which surface is the friction force BIGGER?",
+      "options": [
+        "On the smooth ice",
+        "On the sandpaper",
+        "The same on both",
+        "There is no friction on either"
+      ],
       "correct_index": 1,
-      "explanation": "A bigger friction coefficient means bigger deceleration, so the carpet stops the crate in a shorter distance."
+      "explanation": "Rough surfaces apply more friction force than less rough ones (Unit 2, Friction Force). Ice is the low-friction surface in missions 1 and 4."
     },
     {
       "id": "c02",
       "type": "concept",
-      "topic": "force",
-      "question": "A crate slides at CONSTANT velocity. The applied force is ______ the friction force.",
-      "options": ["greater than", "smaller than", "equal to", "independent of"],
-      "correct_index": 2,
-      "explanation": "Constant velocity means zero net force: the push and the friction are balanced, so they are equal."
+      "topic": "friction",
+      "question": "The friction force usually acts ______ the direction of the motion.",
+      "options": [
+        "in the same direction as",
+        "opposite to",
+        "at right angles to",
+        "only after stopping, along"
+      ],
+      "correct_index": 1,
+      "explanation": "Friction acts between surfaces in contact and usually opposes the motion (Unit 2, Friction Force)."
     },
     {
       "id": "c03",
       "type": "concept",
-      "topic": "shadow",
-      "question": "Near sunset the sun sits LOW in the sky. The shadow of a pole is ______ at that time.",
-      "options": ["very short", "very long", "invisible", "pointing at the sun"],
+      "topic": "force",
+      "question": "What is the unit of force?",
+      "options": [
+        "Kilogram (kg)",
+        "Newton (N)",
+        "Meter (m)",
+        "Second (s)"
+      ],
       "correct_index": 1,
-      "explanation": "Shadow length L = height x (sun distance / sun height). A low sun means a small height, so the shadow grows very long."
+      "explanation": "Force is measured in newtons, written N. Every Operator dial in the game shows newtons."
     },
     {
       "id": "c04",
       "type": "concept",
-      "topic": "shadow",
-      "question": "The sun hangs in the WEST. The shadow of a pole points ______.",
-      "options": ["west", "east", "north", "straight down"],
+      "topic": "force",
+      "question": "Which instrument measures the size of a force?",
+      "options": [
+        "A balance with equal arms",
+        "A dynamometer",
+        "A thermometer",
+        "A ruler"
+      ],
       "correct_index": 1,
-      "explanation": "Light travels in straight lines, so the shadow always falls on the side OPPOSITE the sun: sun west, shadow east."
+      "explanation": "A dynamometer (force meter) measures force; its spring stretches more under a bigger force."
     },
     {
       "id": "c05",
       "type": "concept",
-      "topic": "optics",
-      "question": "The law of reflection says: the angle of incidence equals ______.",
-      "options": ["the angle of refraction", "the angle of reflection", "half the beam angle", "90 degrees"],
+      "topic": "mass_weight",
+      "question": "Which of these is a FORCE?",
+      "options": [
+        "Mass",
+        "Weight",
+        "Volume",
+        "Length"
+      ],
       "correct_index": 1,
-      "explanation": "Reflection bounces the beam symmetrically: incoming angle = outgoing angle, measured from the surface normal."
+      "explanation": "Weight is the pull of Earth on an object, so it is a force and is measured with a dynamometer. Mass is measured with a balance."
     },
     {
       "id": "c06",
       "type": "concept",
-      "topic": "optics",
-      "question": "You tilt a mirror by 10 degrees. The reflected beam rotates by ______.",
-      "options": ["5 degrees", "10 degrees", "20 degrees", "90 degrees"],
-      "correct_index": 2,
-      "explanation": "The beam turns by DOUBLE the tilt: both the incoming and the outgoing ray rotate 10 degrees each, 20 degrees in total."
+      "topic": "mass_weight",
+      "question": "An astronaut travels from Earth to the Moon. What happens to her mass and her weight?",
+      "options": [
+        "Both stay the same",
+        "Mass stays the same, weight gets smaller",
+        "Mass gets smaller, weight stays the same",
+        "Both get bigger"
+      ],
+      "correct_index": 1,
+      "explanation": "Mass does not change with place. Earth pulls about 6 times harder than the Moon, so her weight on the Moon is smaller."
     },
     {
       "id": "c07",
       "type": "concept",
-      "topic": "ramp",
-      "question": "A cart is released from the SAME height, but on a steeper ramp. Its stopping distance on the flat ground becomes ______.",
-      "options": ["shorter", "longer, up to the ceiling H / mu_ground", "zero", "random"],
+      "topic": "friction",
+      "question": "Which action makes friction SMALLER?",
+      "options": [
+        "Putting chains on a car tyre in snow",
+        "Putting oil on a door hinge",
+        "Wearing studded football boots",
+        "Putting chalk powder on a weightlifter's hands"
+      ],
       "correct_index": 1,
-      "explanation": "On a steeper ramp, ramp friction takes less from the cart, so the flat run grows. It never goes beyond the ceiling H / mu_ground."
+      "explanation": "Oiling hinges and engines reduces friction. Chains, studs and powder are used to increase it."
     },
     {
       "id": "c08",
       "type": "concept",
-      "topic": "ramp",
-      "question": "The ramp tilt is BELOW the critical angle, where tan(theta_c) = mu_ramp. What happens to the cart?",
-      "options": ["It slides down slowly", "It never starts moving", "It flies off the ramp", "It stops at once"],
+      "topic": "force",
+      "question": "A force can change the SHAPE of an object. Which example shows this?",
+      "options": [
+        "Kicking a football",
+        "Stretching a rubber band",
+        "A ball rolling to a stop",
+        "A car turning a corner"
+      ],
       "correct_index": 1,
-      "explanation": "Below the critical angle static friction wins: the cart stays parked on the ramp (the game judges it too_shallow)."
+      "explanation": "A stretched rubber band changes shape, and an elastic object returns to its old shape when the force stops (Unit 2, Force)."
     },
     {
       "id": "c09",
       "type": "concept",
-      "topic": "planets",
-      "question": "Which planet is the LARGEST in our Solar System?",
-      "options": ["Earth", "Saturn", "Jupiter", "Neptune"],
-      "correct_index": 2,
-      "explanation": "Jupiter is the giant of the Solar System: it has more than twice the mass of all the other planets combined."
+      "topic": "sun",
+      "question": "What kind of celestial body is the Sun?",
+      "options": [
+        "A planet",
+        "A star",
+        "A moon",
+        "A comet"
+      ],
+      "correct_index": 1,
+      "explanation": "The Sun is a star: it gives off its own heat and light, and it is the nearest star to Earth (Unit 1)."
     },
     {
       "id": "c10",
       "type": "concept",
-      "topic": "planets",
-      "question": "Which planet has the HOTTEST surface?",
-      "options": ["Mercury", "Venus", "Mars", "Jupiter"],
+      "topic": "mass_weight",
+      "question": "Earth pulls a 1 kg mass with a force of about ______.",
+      "options": [
+        "1 N",
+        "10 N",
+        "100 N",
+        "1000 N"
+      ],
       "correct_index": 1,
-      "explanation": "Venus, about 465 C: its thick carbon-dioxide atmosphere traps heat (a runaway greenhouse), beating Mercury even though Mercury is closer to the Sun."
+      "explanation": "Earth applies about 10 N of gravitational force to every 1 kg of mass (Unit 2, Mass and Weight)."
     },
     {
       "id": "v01",
       "type": "vocab",
       "topic": "friction",
       "question": "Which Turkish meaning matches the English word FRICTION?",
-      "options": ["sürtünme", "yüzey", "gölge", "eğim"],
+      "options": [
+        "sürtünme",
+        "yüzey",
+        "kuvvet",
+        "hedef"
+      ],
       "correct_index": 0,
-      "explanation": "friction = sürtünme. The mission radio uses it for every surface: 'friction fights gravity'."
+      "explanation": "friction = sürtünme. The mission radio uses it for every surface."
     },
     {
       "id": "v02",
       "type": "vocab",
       "topic": "force",
       "question": "Which Turkish meaning matches the English word SURFACE?",
-      "options": ["sürtünme", "yüzey", "hedef", "yansıma"],
-      "correct_index": 1,
-      "explanation": "surface = yüzey. Ice, sand and wood are the three surfaces of the crate missions."
+      "options": [
+        "sürtünme",
+        "sabit",
+        "yüzey",
+        "hedef"
+      ],
+      "correct_index": 2,
+      "explanation": "surface = yüzey. Ice, sand, wood and gravel are the surfaces of the crate missions."
     },
     {
       "id": "v03",
       "type": "vocab",
-      "topic": "shadow",
-      "question": "Which Turkish meaning matches the English word SHADOW?",
-      "options": ["ışık", "gölge", "güneş", "batı"],
+      "topic": "force",
+      "question": "Which Turkish meaning matches the English word FORCE?",
+      "options": [
+        "ağırlık",
+        "kuvvet",
+        "kütle",
+        "hız"
+      ],
       "correct_index": 1,
-      "explanation": "shadow = gölge. In missions 11-15 you aim with the shadow tip: 'The flag is 240 steps to the WEST'."
+      "explanation": "force = kuvvet, measured in newtons (N)."
     },
     {
       "id": "v04",
       "type": "vocab",
-      "topic": "shadow",
-      "question": "Which Turkish meaning matches the English word ELEVATION (sun elevation)?",
-      "options": ["mesafe", "yükseklik açısı", "derinlik", "genişlik"],
+      "topic": "mass_weight",
+      "question": "Which Turkish meaning matches the English word WEIGHT?",
+      "options": [
+        "kütle",
+        "ağırlık",
+        "uzunluk",
+        "sıcaklık"
+      ],
       "correct_index": 1,
-      "explanation": "elevation = yükseklik açısı: the sun's angle above the horizon. Low elevation casts long shadows."
+      "explanation": "weight = ağırlık: the pull of gravity on an object, a force."
     },
     {
       "id": "v05",
       "type": "vocab",
-      "topic": "optics",
-      "question": "Which Turkish meaning matches the English word REFLECTION?",
-      "options": ["kırılma", "yansıma", "yutulma", "dokunma"],
-      "correct_index": 1,
-      "explanation": "reflection = yansıma. The laser in missions 16-20 reaches the receiver pad by reflection."
+      "topic": "mass_weight",
+      "question": "Which Turkish meaning matches the English word MASS?",
+      "options": [
+        "kütle",
+        "kuvvet",
+        "ağırlık",
+        "yüzey"
+      ],
+      "correct_index": 0,
+      "explanation": "mass = kütle: the amount of matter in an object, measured in kg or g."
     },
     {
       "id": "v06",
       "type": "vocab",
-      "topic": "ramp",
-      "question": "Which Turkish meaning matches the English word INCLINE (slope)?",
-      "options": ["eğim", "hız", "kütle", "süre"],
-      "correct_index": 0,
-      "explanation": "incline / slope = eğim. When the Guide says 'Steepen the ramp!', the Operator drags to change the incline."
+      "topic": "friction",
+      "question": "Which Turkish meaning matches the English word ROUGH?",
+      "options": [
+        "kaygan",
+        "pürüzlü",
+        "hafif",
+        "sabit"
+      ],
+      "correct_index": 1,
+      "explanation": "rough = pürüzlü. Sandpaper and gravel are rough, so they give more friction."
     },
     {
       "id": "v07",
       "type": "vocab",
-      "topic": "ramp",
-      "question": "Which Turkish meaning matches the English word RELEASE (verb, a cart)?",
-      "options": ["bırakmak", "itmek", "çekmek", "tutmak"],
-      "correct_index": 0,
-      "explanation": "release = bırakmak. When the Guide locks the release, the cart starts from rest at the top of the ramp."
+      "topic": "friction",
+      "question": "Which Turkish meaning matches the English word SLIPPERY?",
+      "options": [
+        "pürüzlü",
+        "hedef",
+        "kaygan",
+        "ağır"
+      ],
+      "correct_index": 2,
+      "explanation": "slippery = kaygan. Ice is slippery, so the crate slides easily."
     },
     {
       "id": "v08",
       "type": "vocab",
-      "topic": "ramp",
-      "question": "Which Turkish meaning matches the English phrase TO COAST (a cart on the ground)?",
-      "options": ["serbestçe kaymak", "sıçramak", "dönmek", "parlamak"],
+      "topic": "mass_weight",
+      "question": "Which Turkish meaning matches the English word GRAVITY?",
+      "options": [
+        "yer çekimi",
+        "sürtünme",
+        "itmek",
+        "hareket"
+      ],
       "correct_index": 0,
-      "explanation": "to coast = serbestçe kaymak: moving without pushing after leaving the ramp, until friction stops it."
+      "explanation": "gravity = yer çekimi: the force that pulls objects toward the centre of the Earth."
     },
     {
       "id": "v09",
       "type": "vocab",
       "topic": "force",
       "question": "Which Turkish meaning matches the English word TARGET?",
-      "options": ["hedef", "başlangıç", "çizgi", "duvar"],
-      "correct_index": 0,
+      "options": [
+        "başlangıç",
+        "çizgi",
+        "hedef",
+        "duvar"
+      ],
+      "correct_index": 2,
       "explanation": "target = hedef. Every mission brief names a target: the pad, the flag, the receiver."
     },
     {
       "id": "v10",
       "type": "vocab",
       "topic": "force",
-      "question": "Which Turkish meaning matches the English word CONSTANT (a speed)?",
-      "options": ["sabit", "değişken", "hızlı", "boş"],
+      "question": "Which Turkish meaning matches the English word PUSH (verb)?",
+      "options": [
+        "itmek",
+        "çekmek",
+        "bırakmak",
+        "tutmak"
+      ],
       "correct_index": 0,
-      "explanation": "constant = sabit. 'Constant velocity' is the balanced-force state the crate missions aim for."
+      "explanation": "push = itmek. The Operator pushes the crate with a force; pull = çekmek."
     }
   ]
 }

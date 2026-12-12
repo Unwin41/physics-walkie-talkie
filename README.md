@@ -56,7 +56,11 @@ aracı kampanyadan **önce (PRE)** ve **sonra (POST)** uygulanır, kazanım
 karşılaştırılır.
 
 **Ölçme aracı — 20 soru, İngilizce:** 10 fizik kavramı + 10 görev kelimesi
-(sürtünme, gölge, yansıma, eğim...), kampanyadaki 5 konu bloğuyla hizalı.
+(sürtünme, kuvvet, kütle, ağırlık, yüzey...). Sorular MEB 5. Sınıf Fen Bilimleri
+ders kitabıyla (2026-2027) hizalıdır: 1. Ünite (Güneş) ve 2. Ünite (Kuvvet,
+Kütle ve Ağırlık, Sürtünme Kuvveti). Kitapta olmayan konular (gölge, yansıma,
+rampanın kritik açısı, gezegen sıralaması) ölçme aracından çıkarıldı; bu
+görevler oyunda durur ama ön/son testte ölçülmez.
 PRE ve POST aynı soruları sorar — kazanımlar ancak böyle karşılaştırılabilir.
 Havuz kök dizindeki `exam-bank.json`'da durur; dosya cevap anahtarını
 taşıdığı için bilerek `public/` DIŞINDADIR (statik olarak indirilemez).
