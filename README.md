@@ -2,6 +2,8 @@
 
 İki kişilik, tarayıcıda oynanan CLIL fizik oyunu.
 
+**Hedef kitle: 6. ve 7. sınıf (CLIL) öğrencileri; İngilizce dil seviyesi A1–A2.** Metin, ipucu ve kelime kartları kısa cümlelerle ve temel kelimelerle yazılır.
+
 - **Player 1 – The Guide:** İngilizce radyo talimatını okur, kelime kartlarını görür, operatörün ekranını canlı izler. Fizik kontrolü yoktur.
 - **Player 2 – The Operator:** Sadece radyodan gelen talimatı duyar; kuvvet vektörünü, sürtünme yüzeyini ve dinamometreyi o yönetir.
 - Kasa hedef bayrağın üzerinde durursa görev tamamlanır. Skor, süre ve hata sayısına göre 1–3 yıldız verilir.

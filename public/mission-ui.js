@@ -72,9 +72,9 @@
 
   /** Measured figures the Guide report adds in front of a light-round miss. */
   const LIGHT_STATS = {
-    shadow: (e) => `Sun at ${e.sunElevation}°, shadow ${e.shadowLength} px.`,
-    mirror: (e) => `Mirror at ${e.playerAngle}°, beam ${e.beamLength} px.`,
-    ramp: (e) => `Board at ${e.playerAngle}°, coast ${e.runLength} px.`
+    shadow: (e) => `Sun at ${e.sunElevation}°, shadow ${e.shadowLength} steps.`,
+    mirror: (e) => `Mirror at ${e.playerAngle}°, beam ${e.beamLength} steps.`,
+    ramp: (e) => `Board at ${e.playerAngle}°, coast ${e.runLength} steps.`
   };
 
   function calculateStars(elapsedSeconds, errors) {
@@ -294,17 +294,17 @@
   const LAB_READOUTS = {
     shadow: {
       nodes: ['opSunAngle', 'opShadowLength'],
-      values: (eng) => [`${Math.round(eng.elevationDeg())}°`, `${Math.round(eng.shadowLength())} px`]
+      values: (eng) => [`${Math.round(eng.elevationDeg())}°`, `${Math.round(eng.shadowLength())} steps`]
     },
     mirror: {
       nodes: ['opMirrorAngle', 'opBeamReach'],
-      values: (eng) => [`${Math.round(eng.angleDeg())}°`, eng.beamTip().landed ? `${Math.round(eng.beamReach())} px` : 'Off']
+      values: (eng) => [`${Math.round(eng.angleDeg())}°`, eng.beamTip().landed ? `${Math.round(eng.beamReach())} steps` : 'Off']
     },
     ramp: {
       nodes: ['opRampAngle', 'opCartRun'],
       values: (eng) => {
         const run = eng.cartRun();
-        return [`${Math.round(eng.angleDeg())}°`, run > 0 ? `${Math.round(run)} px` : 'Stuck'];
+        return [`${Math.round(eng.angleDeg())}°`, run > 0 ? `${Math.round(run)} steps` : 'Stuck'];
       }
     }
   };
