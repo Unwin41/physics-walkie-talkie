@@ -5,7 +5,7 @@
     "guide_data": {
       "radio_prompt": "Mission start! The crate is on a smooth frozen ice pond. Ice has very low friction, so it slides easily! Tell your operator to push with a small 6 Newtons of force to the right, over!",
       "hints": [
-        "Smooth / Ice = Kaygan Buz",
+        "Slippery / Ice = Kaygan Buz",
         "Small = Küçük",
         "Right = Sağ"
       ],
@@ -33,9 +33,9 @@
   },
   {
     "level_id": 2,
-    "physics_concept": "High Resistance Sandpaper (Pürüzlü Zımpara / Kum Yüzey)",
+    "physics_concept": "Rough Sand (Pürüzlü Kum Yüzey)",
     "guide_data": {
-      "radio_prompt": "Attention agent! The next ground is rough sandpaper with a lot of friction. Tell your operator to pull hard with 32 Newtons of force to beat the rough sand, over!",
+      "radio_prompt": "Attention agent! The next ground is rough sand with a lot of friction. Tell your operator to pull hard with 32 Newtons of force to move the crate across the sand, over!",
       "hints": [
         "Rough / Sand = Pürüzlü Kum",
         "Hard = Güçlü / Sert",
@@ -45,7 +45,7 @@
         "rough": "pürüzlü",
         "hard": "güçlü / sert",
         "a lot of friction": "çok sürtünme",
-        "sandpaper": "zımpara kağıdı",
+        "sand": "kum",
         "stop": "durdurmak"
       }
     },
@@ -97,7 +97,7 @@
   },
   {
     "level_id": 4,
-    "physics_concept": "Heavy Ice Freight (Buz Üzerinde Uzun Kayma)",
+    "physics_concept": "Long Ice Slide (Buz Üzerinde Uzun Kayma)",
     "guide_data": {
       "radio_prompt": "Long trip! The target is far away on the frozen canal. Tell your operator to use 10 Newtons of force to reach the far marker, over!",
       "hints": [
@@ -129,9 +129,9 @@
   },
   {
     "level_id": 5,
-    "physics_concept": "Very Coarse Gravel (Çok Pürüzlü Çakıl Zemin)",
+    "physics_concept": "Very Rough Gravel (Çok Pürüzlü Çakıl Zemin)",
     "guide_data": {
-      "radio_prompt": "Heavy box! This gravel is very rough and has a lot of friction. Tell your operator to pull with full strength: 40 Newtons, over!",
+      "radio_prompt": "Heavy box! This sandy gravel is very rough and has a lot of friction. Tell your operator to pull with full strength: 40 Newtons, over!",
       "hints": [
         "Full = Tam / En Yüksek",
         "Rough = Pürüzlü",
@@ -254,7 +254,7 @@
         "Neptune"
       ],
       "correct_option": "Saturn",
-      "explanation": "Saturn has the most confirmed moons (more than 270), ahead of Jupiter."
+      "explanation": "Saturn has the most confirmed moons (the most of any planet), ahead of Jupiter."
     },
     "feedback": {
       "success": "Correct! Saturn leads the moon count. List updated, over!",
@@ -368,7 +368,7 @@
   {
     "level_id": 12,
     "level_type": "shadow",
-    "physics_concept": "Shadows 2: High Midday Sun, Short Shadow (Yüksek Güneş: Kısa Gölge)",
+    "physics_concept": "Shadows 2: High Sun, Short Shadow (Yüksek Güneş: Kısa Gölge)",
     "guide_data": {
       "radio_prompt": "Careful now, agent! The flag is much closer this time, only 150 steps to the WEST, and the sun is HIGH. A high sun makes a SHORT shadow! Drag the sun up high on the east side so the short shadow just touches the flag, over!",
       "hints": [
@@ -380,7 +380,7 @@
         "high": "yüksek",
         "short": "kısa",
         "go up": "yukarı çıkmak",
-        "noon": "öğle vakti",
+        "sky": "gökyüzü",
         "close": "yakın",
         "touch": "dokunmak"
       }
@@ -477,7 +477,7 @@
     "level_type": "shadow",
     "physics_concept": "Shadows 5: Exact Countdown (Tam İsabet Geri Sayımı)",
     "guide_data": {
-      "radio_prompt": "Exact countdown! The flag is only 280 steps to the WEST and the target is the smallest of all missions. The sun starts high in the EAST; move it and stretch the shadow until it ends exactly on the flag, over!",
+      "radio_prompt": "Exact countdown! The flag is only 280 steps to the WEST and the target is the smallest of all missions. The sun starts high in the sky on the EAST side; move it and stretch the shadow until it ends exactly on the flag, over!",
       "hints": [
         "High sun = Short shadow (Yüksek güneş = kısa gölge)",
         "Small target = Küçük hedef",
@@ -514,7 +514,7 @@
     "guide_data": {
       "radio_prompt": "Light lab open! A laser shines at the mirror, and the receiver is 150 steps EAST of the mirror. Tilt the mirror a little so the light bounces onto the receiver. Light leaves a mirror at the same angle it comes in, over!",
       "hints": [
-        "Angle in = angle out (Giren açı = çıkan açı)",
+        "Incoming angle = reflected angle (Gelme açısı = yansıma açısı)",
         "Flat mirror = light goes far (Yatık ayna = ışık uzağa gider)",
         "East = Doğu"
       ],
@@ -552,7 +552,7 @@
       "hints": [
         "Flat mirror = far (Yatık ayna = uzağa)",
         "Steep mirror = close (Dik ayna = yakına)",
-        "Angle in = angle out (Giren açı = çıkan açı)"
+        "Incoming angle = reflected angle (Gelme açısı = yansıma açısı)"
       ],
       "vocab": {
         "receiver": "alıcı",
@@ -582,7 +582,7 @@
   {
     "level_id": 18,
     "level_type": "mirror",
-    "physics_concept": "Mirror 3: Gentle Angle, Giant Throw (Nazik Açı, Dev Atış)",
+    "physics_concept": "Mirror 3: Small Tilt, Long Distance (Küçük Eğim, Uzun Mesafe)",
     "guide_data": {
       "radio_prompt": "Light challenge! The receiver is 320 steps EAST, almost at the wall. Only a very small tilt sends light that far: keep the mirror almost flat. Small tilt, long distance, over!",
       "hints": [
@@ -689,7 +689,7 @@
   {
     "level_id": 21,
     "level_type": "ramp",
-    "physics_concept": "Gentle Incline on the Wet Board (Islak Tahtada Düşük Eğim)",
+    "physics_concept": "Small Slope on the Wet Board (Islak Tahtada Küçük Eğim)",
     "guide_data": {
       "radio_prompt": "Ramp mission! The cart is at the top of a wet board with a small slope. A soft slope makes the cart slide a short way. Tell your operator how to tilt the board so the cart stops 240 steps from the bottom of the ramp, over!",
       "hints": [
@@ -725,7 +725,7 @@
   {
     "level_id": 22,
     "level_type": "ramp",
-    "physics_concept": "Standard Wooden Ramp (Standart Ahşap Rampa)",
+    "physics_concept": "Wooden Ramp (Ahşap Rampa)",
     "guide_data": {
       "radio_prompt": "New ground, agent: a wooden ramp. A medium slope makes a medium slide. Let the cart go so it stops 200 steps from the bottom of the ramp, over!",
       "hints": [
@@ -737,7 +737,7 @@
         "wooden": "ahşap",
         "ramp": "rampa / eğik düzlem",
         "stop": "durmak",
-        "gravity": "yerçekimi"
+        "gravity": "yer çekimi"
       }
     },
     "ramp_data": {
@@ -771,7 +771,7 @@
       "vocab": {
         "carpet": "halı",
         "rough": "pürüzlü",
-        "gravity": "yerçekimi",
+        "gravity": "yer çekimi",
         "steep": "dik"
       }
     },
@@ -795,7 +795,7 @@
   {
     "level_id": 24,
     "level_type": "ramp",
-    "physics_concept": "Long Run-Out Glass Ramp (Uzun Kaymalı Cam Rampa)",
+    "physics_concept": "Long Glass Ramp (Uzun Cam Rampa)",
     "guide_data": {
       "radio_prompt": "Second to last mission: a glass ramp with a long, slippery floor. The cart slides far, so you need only a medium angle. Stop the cart 300 steps away, over!",
       "hints": [
@@ -830,7 +830,7 @@
   {
     "level_id": 25,
     "level_type": "ramp",
-    "physics_concept": "Steep Gravel Ramp Grand Final (Dik Çakıl Rampa Final)",
+    "physics_concept": "Steep Gravel Ramp, Final (Dik Çakıl Rampa, Son Görev)",
     "guide_data": {
       "radio_prompt": "Last mission, agents! The ramp has rough gravel on it, so friction is high and the cart needs a steep slope. Stop the cart 260 steps from the bottom and finish the game, over!",
       "hints": [

@@ -890,7 +890,7 @@ function bootGame() {
     } : {
       increase: '"Increase the force!"',
       decrease: '"Decrease the force!"',
-      pull_right: '"Pull towards the right!"',
+      pull_right: '"Apply force to the right!"',
       ready: '"Apply the force now, over!"'
     };
     document.querySelectorAll('.radio-preset-btn').forEach((btn) => {
@@ -993,7 +993,7 @@ function bootGame() {
       if (el.btnGuideLockSun) el.btnGuideLockSun.disabled = true;
       if (el.gSunAngle) el.gSunAngle.textContent = '--';
       if (el.gShadowLength) {
-        el.gShadowLength.textContent = '-- px';
+        el.gShadowLength.textContent = '-- steps';
         el.gShadowLength.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
         el.gShadowLength.classList.add('shadow-inside');
       }
@@ -1015,7 +1015,7 @@ function bootGame() {
       if (el.btnGuideLockMirror) el.btnGuideLockMirror.disabled = true;
       if (el.gMirrorAngle) el.gMirrorAngle.textContent = '--';
       if (el.gBeamReach) {
-        el.gBeamReach.textContent = '-- px';
+        el.gBeamReach.textContent = '-- steps';
         el.gBeamReach.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
         el.gBeamReach.classList.add('shadow-inside');
       }
@@ -1037,7 +1037,7 @@ function bootGame() {
       if (el.btnGuideLockRamp) el.btnGuideLockRamp.disabled = true;
       if (el.gRampAngle) el.gRampAngle.textContent = '--';
       if (el.gCartRun) {
-        el.gCartRun.textContent = '-- px';
+        el.gCartRun.textContent = '-- steps';
         el.gCartRun.classList.remove('shadow-short', 'shadow-inside', 'shadow-long');
         el.gCartRun.classList.add('shadow-inside');
       }
@@ -1164,8 +1164,8 @@ function bootGame() {
     const dir = Math.sign(target.x - originX) || 1;
     const half = target.width / 2;
     const off = (tipX - target.x) * dir; // < 0 short of the pad, > 0 past it
-    if (off < -half) return { text: `${Math.round(-off - half)} px short`, cls: 'shadow-short' };
-    if (off > half) return { text: `${Math.round(off - half)} px long`, cls: 'shadow-long' };
+    if (off < -half) return { text: `${Math.round(-off - half)} steps short`, cls: 'shadow-short' };
+    if (off > half) return { text: `${Math.round(off - half)} steps long`, cls: 'shadow-long' };
     return { text: 'On the pad', cls: 'shadow-inside' };
   }
 
@@ -1215,7 +1215,7 @@ function bootGame() {
     if (el.gSunAngle) el.gSunAngle.textContent = elevLabel;
     if (el.gShadowLength) {
       const len = Math.round(Math.abs(tipX - eng.state.pole.x));
-      if (el.gShadowLength.textContent !== `${len} px`) el.gShadowLength.textContent = `${len} px`;
+      if (el.gShadowLength.textContent !== `${len} steps`) el.gShadowLength.textContent = `${len} steps`;
     }
 
     // Live footage is flowing: the Guide may confirm a lock.
@@ -1270,7 +1270,7 @@ function bootGame() {
     }
     if (el.gMirrorAngle) el.gMirrorAngle.textContent = angleLabel;
     if (el.gBeamReach) {
-      const reachLabel = beam.landed ? `${Math.round(Math.abs(beam.tipX - pivot.x))} px` : 'OFF';
+      const reachLabel = beam.landed ? `${Math.round(Math.abs(beam.tipX - pivot.x))} steps` : 'OFF';
       if (el.gBeamReach.textContent !== reachLabel) el.gBeamReach.textContent = reachLabel;
     }
 
@@ -1310,7 +1310,7 @@ function bootGame() {
     let diffClass = 'shadow-short';
     let runLabel = 'Stuck';
     if (run > 0) {
-      runLabel = `${Math.round(run)} px`;
+      runLabel = `${Math.round(run)} steps`;
       ({ text: diffText, cls: diffClass } = padDiff(eng.state.baseX + run, t, eng.state.baseX));
     }
 
