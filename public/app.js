@@ -868,10 +868,10 @@ function bootGame() {
     const isRamp = levelType === 'ramp';
     const isQuiz = levelType === 'quiz';
     const presets = isQuiz ? {
-      increase: '"Read me the candidates again!"',
-      decrease: '"Rule out the wrong ones first!"',
-      pull_right: '"Think about the distance from the Sun!"',
-      ready: '"Lock in your answer now, over!"'
+      increase: '"Say the planets again!"',
+      decrease: '"Which planets are wrong?"',
+      pull_right: '"Think about the Sun!"',
+      ready: '"Pick your planet now, over!"'
     } : isMirror ? {
       increase: '"Flatten the mirror!"',
       decrease: '"Steepen the mirror!"',

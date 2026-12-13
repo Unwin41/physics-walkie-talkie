@@ -1,20 +1,20 @@
 [
   {
     "level_id": 1,
-    "physics_concept": "Minimal Friction on Ice (Buz Yüzeyde Düşük Sürtünme)",
+    "physics_concept": "Ice: Little Friction (Buz: Az Sürtünme)",
     "guide_data": {
-      "radio_prompt": "Mission start! The crate is on a smooth frozen ice pond. Ice has very low friction, so it slides easily! Tell your operator to push with a small 6 Newtons of force to the right, over!",
+      "radio_prompt": "Start! The box is on ice. Ice is slippery. Tell your operator: push the box to the right with 6 Newtons, over!",
       "hints": [
-        "Slippery / Ice = Kaygan Buz",
-        "Small = Küçük",
+        "Ice = Buz",
+        "Slippery = Kaygan",
         "Right = Sağ"
       ],
       "vocab": {
-        "slippery": "kaygan",
         "ice": "buz",
-        "small": "küçük / hafif",
-        "low friction": "düşük sürtünme",
-        "move": "hareket etmek"
+        "slippery": "kaygan",
+        "push": "itmek",
+        "small": "küçük",
+        "right": "sağ"
       }
     },
     "operator_data": {
@@ -26,27 +26,27 @@
       "distance": 360
     },
     "feedback": {
-      "too_low": "The crate stopped before the target! Push a little more, over!",
-      "too_high": "Way too fast! The ice is very slippery and the crate went past the flag! Over!",
-      "success": "Fantastic glide! The crate stopped right on the target mark! Roger that!"
+      "too_low": "The box stops before the flag. Push a little more, over!",
+      "too_high": "Too much! The box goes past the flag, over!",
+      "success": "Great! The box is on the flag, over!"
     }
   },
   {
     "level_id": 2,
     "physics_concept": "Rough Sand (Pürüzlü Kum Yüzey)",
     "guide_data": {
-      "radio_prompt": "Attention agent! The next ground is rough sand with a lot of friction. Tell your operator to pull hard with 32 Newtons of force to move the crate across the sand, over!",
+      "radio_prompt": "New ground! It is sand. Sand is rough. Tell your operator: pull the box with 32 Newtons, over!",
       "hints": [
-        "Rough / Sand = Pürüzlü Kum",
-        "Hard = Güçlü / Sert",
+        "Sand = Kum",
+        "Rough = Pürüzlü",
         "Pull = Çekmek"
       ],
       "vocab": {
-        "rough": "pürüzlü",
-        "hard": "güçlü / sert",
-        "a lot of friction": "çok sürtünme",
         "sand": "kum",
-        "stop": "durdurmak"
+        "rough": "pürüzlü",
+        "pull": "çekmek",
+        "strong": "güçlü",
+        "stop": "durmak"
       }
     },
     "operator_data": {
@@ -58,27 +58,27 @@
       "distance": 300
     },
     "feedback": {
-      "too_low": "Not enough power! The heavy friction stopped the crate short! Over!",
-      "too_high": "Too much power! It went too far! Try again, over!",
-      "success": "Exactly right! 32 Newtons was just right for the sand, over!"
+      "too_low": "Not enough force! The sand stops the box, over!",
+      "too_high": "Too much force! The box goes too far, over!",
+      "success": "Yes! 32 Newtons is right for sand, over!"
     }
   },
   {
     "level_id": 3,
-    "physics_concept": "Oak Wood Lab Bench (Ahşap Laboratuvar Tezgahı)",
+    "physics_concept": "Wood Table (Ahşap Masa)",
     "guide_data": {
-      "radio_prompt": "We reached the lab bench. The surface is normal wood with medium friction. Tell your operator to use exactly 15 Newtons of force to the right, over!",
+      "radio_prompt": "This is a wood table. Wood is not slippery and not rough. Tell your operator: push the box to the right with 15 Newtons, over!",
       "hints": [
         "Wood = Ahşap",
-        "Medium = Orta",
+        "Table = Masa",
         "Right = Sağ"
       ],
       "vocab": {
+        "wood": "ahşap",
+        "table": "masa",
         "force": "kuvvet",
         "friction": "sürtünme",
-        "surface": "yüzey",
-        "push": "itmek",
-        "direction": "yön"
+        "push": "itmek"
       }
     },
     "operator_data": {
@@ -90,27 +90,27 @@
       "distance": 320
     },
     "feedback": {
-      "too_low": "Not enough force! The friction of the wood stopped it, over!",
-      "too_high": "Too much force! The crate went too far. Over!",
-      "success": "Good push! The crate slid across the wooden bench and stopped on the mark, over!"
+      "too_low": "Not enough force! The box stops, over!",
+      "too_high": "Too much force! The box goes too far, over!",
+      "success": "Good! The box is on the mark, over!"
     }
   },
   {
     "level_id": 4,
-    "physics_concept": "Long Ice Slide (Buz Üzerinde Uzun Kayma)",
+    "physics_concept": "Long Ice Road (Uzun Buz Yolu)",
     "guide_data": {
-      "radio_prompt": "Long trip! The target is far away on the frozen river. Tell your operator to use 10 Newtons of force to reach the far mark, over!",
+      "radio_prompt": "The flag is far away. The ice road is long. Tell your operator: use 10 Newtons, over!",
       "hints": [
-        "Far / Distance = Uzak Mesafe",
-        "Slide = Kaymak",
-        "Speed up = Hızlanmak"
+        "Far = Uzak",
+        "Long = Uzun",
+        "Ice = Buz"
       ],
       "vocab": {
-        "slide": "kaymak",
         "far": "uzak",
-        "distance": "mesafe",
-        "speed up": "hızlanmak",
-        "speed": "hız"
+        "long": "uzun",
+        "road": "yol",
+        "slide": "kaymak",
+        "fast": "hızlı"
       }
     },
     "operator_data": {
@@ -122,27 +122,27 @@
       "distance": 420
     },
     "feedback": {
-      "too_low": "Stopped short on the long ice run! Use a little more force, over!",
-      "too_high": "Too fast! It slid past the end! Over!",
-      "success": "Long glide, right on the flag! Roger that!"
+      "too_low": "The box stops too early. Use a little more force, over!",
+      "too_high": "Too fast! The box goes past the end, over!",
+      "success": "Great! The box is on the flag, over!"
     }
   },
   {
     "level_id": 5,
-    "physics_concept": "Very Rough Gravel (Çok Pürüzlü Çakıl Zemin)",
+    "physics_concept": "Rough Gravel (Pürüzlü Çakıl Zemin)",
     "guide_data": {
-      "radio_prompt": "Heavy box! This sandy gravel is very rough and has a lot of friction. Tell your operator to pull with full strength: 40 Newtons, over!",
+      "radio_prompt": "The ground is gravel. Gravel is very rough. Tell your operator: pull the box with 40 Newtons, over!",
       "hints": [
-        "Full = Tam / En Yüksek",
-        "Rough = Pürüzlü",
-        "Heavy = Ağır"
+        "Gravel = Çakıl",
+        "Very rough = Çok pürüzlü",
+        "Strong = Güçlü"
       ],
       "vocab": {
-        "full": "tam",
-        "rough": "pürüzlü",
         "gravel": "çakıl",
-        "limit": "sınır",
-        "heavy": "ağır"
+        "rough": "pürüzlü",
+        "heavy": "ağır",
+        "pull": "çekmek",
+        "strong": "güçlü"
       }
     },
     "operator_data": {
@@ -154,9 +154,9 @@
       "distance": 290
     },
     "feedback": {
-      "too_low": "The gravel is holding the crate! We need full power, over!",
-      "too_high": "Pulled too hard! It went too far! Try again, over!",
-      "success": "Strong pull! The crate crossed the gravel and stopped on the target, over!"
+      "too_low": "Not enough force! The gravel stops the box, over!",
+      "too_high": "Too much force! The box goes too far, over!",
+      "success": "Strong pull! The box is on the target, over!"
     }
   },
   {
@@ -164,18 +164,18 @@
     "level_type": "quiz",
     "physics_concept": "Space Exam 1: The Biggest Planet (Uzay Sınavı: En Büyük Gezegen)",
     "guide_data": {
-      "radio_prompt": "Space academy, first exam question! Four planets are blinking on your scanner: Mars, Jupiter, Venus and Mercury. Which one is the biggest planet in our solar system? Tell your operator to pick one planet, over!",
+      "radio_prompt": "Question one! Four planets are on the screen: Mars, Jupiter, Venus and Mercury. Which planet is the biggest? Tell your operator to pick one, over!",
       "hints": [
         "Biggest = En büyük",
         "Planet = Gezegen",
-        "Solar system = Güneş sistemi"
+        "Big = Büyük"
       ],
       "vocab": {
         "planet": "gezegen",
+        "big": "büyük",
         "biggest": "en büyük",
-        "giant": "dev",
-        "size": "boyut",
-        "solar system": "güneş sistemi"
+        "small": "küçük",
+        "sun": "güneş"
       }
     },
     "quiz_data": {
@@ -186,11 +186,11 @@
         "Mercury"
       ],
       "correct_option": "Jupiter",
-      "explanation": "Jupiter is the biggest planet: about 11 Earths would fit across its diameter."
+      "explanation": "Jupiter is the biggest planet. About 11 Earths fit across it."
     },
     "feedback": {
-      "success": "Correct! Jupiter is the biggest planet in the solar system. Scanner locked, over!",
-      "wrong": "No! That planet is too small. Look again, over!"
+      "success": "Yes! Jupiter is the biggest planet, over!",
+      "wrong": "No. This planet is small. Look again, over!"
     }
   },
   {
@@ -198,18 +198,18 @@
     "level_type": "quiz",
     "physics_concept": "Space Exam 2: The Hottest Planet (Uzay Sınavı: En Sıcak Gezegen)",
     "guide_data": {
-      "radio_prompt": "Exam question two! The scanner shows Mercury, Venus, Earth and Neptune. Which planet is the hottest one, even though Mercury is closer to the Sun? Over!",
+      "radio_prompt": "Question two! The planets are Mercury, Venus, Earth and Neptune. Which planet is the hottest? Mercury is close to the Sun, but it is not the hottest, over!",
       "hints": [
+        "Hot = Sıcak",
         "Hottest = En sıcak",
-        "Closer = Daha yakın",
-        "Thick air = Kalın hava"
+        "Close = Yakın"
       ],
       "vocab": {
+        "hot": "sıcak",
         "hottest": "en sıcak",
-        "air layer": "hava tabakası",
-        "trapped heat": "hapsolan ısı",
-        "closer": "daha yakın",
-        "surface": "yüzey"
+        "close": "yakın",
+        "sun": "güneş",
+        "air": "hava"
       }
     },
     "quiz_data": {
@@ -220,30 +220,30 @@
         "Neptune"
       ],
       "correct_option": "Venus",
-      "explanation": "Venus is the hottest planet: its thick atmosphere traps heat at about 465 degrees Celsius."
+      "explanation": "Venus is the hottest planet. Its thick air keeps the heat."
     },
     "feedback": {
-      "success": "Exactly! Venus keeps the heat with its thick air. Good job, over!",
-      "wrong": "Not that one! Being close to the Sun is not enough. One planet keeps its heat. Look again, over!"
+      "success": "Yes! Venus is the hottest planet, over!",
+      "wrong": "No. Close to the Sun is not enough. Look again, over!"
     }
   },
   {
     "level_id": 8,
     "level_type": "quiz",
-    "physics_concept": "Space Exam 3: The Planet With Most Moons (Uzay Sınavı: En Çok Uydulu Gezegen)",
+    "physics_concept": "Space Exam 3: Most Moons (Uzay Sınavı: En Çok Uydu)",
     "guide_data": {
-      "radio_prompt": "Exam question three! Count the moons: Jupiter, Saturn, Uranus and Neptune. Which planet has the most moons? Over!",
+      "radio_prompt": "Question three! The planets are Jupiter, Saturn, Uranus and Neptune. Which planet has the most moons? Over!",
       "hints": [
-        "Most moons = En çok uydu",
         "Moon = Uydu",
-        "Circle = Etrafında dönmek"
+        "Most = En çok",
+        "Planet = Gezegen"
       ],
       "vocab": {
         "moon": "uydu",
-        "circle": "etrafında dönmek",
         "most": "en çok",
+        "count": "saymak",
         "ring": "halka",
-        "telescope": "teleskop"
+        "planet": "gezegen"
       }
     },
     "quiz_data": {
@@ -254,11 +254,11 @@
         "Neptune"
       ],
       "correct_option": "Saturn",
-      "explanation": "Saturn has the most known moons of all the planets, more than Jupiter."
+      "explanation": "Saturn has the most moons of all the planets."
     },
     "feedback": {
-      "success": "Correct! Saturn has the most moons. Good job, over!",
-      "wrong": "Close, but that planet does not have the most moons. Count again, over!"
+      "success": "Yes! Saturn has the most moons, over!",
+      "wrong": "Close, but no. This planet does not have the most moons. Look again, over!"
     }
   },
   {
@@ -266,18 +266,18 @@
     "level_type": "quiz",
     "physics_concept": "Space Exam 4: The Red Planet (Uzay Sınavı: Kızıl Gezegen)",
     "guide_data": {
-      "radio_prompt": "Exam question four! Red dust on the scanner: Mars, Jupiter, Mercury and Saturn. Which planet do we call the Red Planet? Over!",
+      "radio_prompt": "Question four! The planets are Mars, Jupiter, Mercury and Saturn. Which planet is the Red Planet? Over!",
       "hints": [
         "Red = Kırmızı",
         "Dust = Toz",
-        "Rust = Pas"
+        "Planet = Gezegen"
       ],
       "vocab": {
-        "red planet": "kızıl gezegen",
+        "red": "kırmızı",
         "dust": "toz",
         "rust": "pas",
-        "desert": "çöl",
-        "robot car": "robot araç"
+        "planet": "gezegen",
+        "ground": "yer / zemin"
       }
     },
     "quiz_data": {
@@ -288,11 +288,11 @@
         "Saturn"
       ],
       "correct_option": "Mars",
-      "explanation": "Mars looks red because rust covers its surface."
+      "explanation": "Mars is red because rust is on the ground."
     },
     "feedback": {
-      "success": "Correct! Mars is the Red Planet. Signal confirmed, over!",
-      "wrong": "Not this one! Only one planet is covered in rusty dust. Look again, over!"
+      "success": "Yes! Mars is the Red Planet, over!",
+      "wrong": "No. Only one planet has red dust. Look again, over!"
     }
   },
   {
@@ -300,17 +300,17 @@
     "level_type": "quiz",
     "physics_concept": "Final Exam: The Farthest Planet (Final: En Uzak Gezegen)",
     "guide_data": {
-      "radio_prompt": "FINAL EXAM QUESTION! Last scan of the far edge: Uranus, Neptune, Saturn and Pluto. Which planet is the farthest from the Sun? Over!",
+      "radio_prompt": "Last question! The planets are Uranus, Neptune, Saturn and Pluto. Which planet is the farthest from the Sun? Over!",
       "hints": [
+        "Far = Uzak",
         "Farthest = En uzak",
-        "Distance = Mesafe",
-        "Small planet = Küçük gezegen"
+        "Sun = Güneş"
       ],
       "vocab": {
+        "far": "uzak",
         "farthest": "en uzak",
-        "distance": "mesafe",
-        "edge": "kenar",
-        "small planet": "küçük gezegen",
+        "sun": "güneş",
+        "small": "küçük",
         "cold": "soğuk"
       }
     },
@@ -322,19 +322,19 @@
         "Pluto"
       ],
       "correct_option": "Neptune",
-      "explanation": "Neptune is the farthest planet from the Sun. Pluto is a dwarf planet, not a planet."
+      "explanation": "Neptune is the farthest planet from the Sun. Pluto is a small planet, not a big planet."
     },
     "feedback": {
-      "success": "Correct! Neptune is the farthest planet from the Sun. You passed the space exam, over!",
-      "wrong": "No! One of those is not a planet. Look again, over!"
+      "success": "Yes! Neptune is the farthest planet. You pass the space exam, over!",
+      "wrong": "No. One of these is not a planet. Look again, over!"
     }
   },
   {
     "level_id": 11,
     "level_type": "shadow",
-    "physics_concept": "Shadows 1: Morning Sun, Long Shadow (Sabah Güneşi: Uzun Gölge)",
+    "physics_concept": "Shadows 1: Low Sun, Long Shadow (Alçak Güneş: Uzun Gölge)",
     "guide_data": {
-      "radio_prompt": "Shadow mission start! A rocket stands on the launch pad and the flag is 240 steps away to the WEST. A low sun makes a LONG shadow! Drag the sun down near the ground on the EAST side so the shadow ends on the flag, over!",
+      "radio_prompt": "Shadow mission! The flag is 240 steps to the WEST. A low sun makes a long shadow. Move the sun down on the EAST side. The shadow must reach the flag, over!",
       "hints": [
         "Low sun = Long shadow (Alçak güneş = uzun gölge)",
         "East = Doğu",
@@ -342,11 +342,11 @@
       ],
       "vocab": {
         "shadow": "gölge",
+        "sun": "güneş",
+        "low": "alçak",
         "long": "uzun",
-        "ground": "yer / zemin",
         "east": "doğu",
-        "west": "batı",
-        "low": "alçak"
+        "west": "batı"
       }
     },
     "shadow_data": {
@@ -359,10 +359,10 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "Right on the flag! The low morning sun made a long shadow. Light travels in straight lines, over!",
-      "too_short": "The shadow stopped before the flag! Move the sun lower to make it longer, over!",
-      "too_long": "The shadow ran past the flag! Move the sun higher to make it shorter, over!",
-      "wrong_side": "Wrong side, agent! The shadow always falls on the side AWAY from the sun. Move the sun to the other side, over!"
+      "success": "Yes! The low sun makes a long shadow. The shadow is on the flag, over!",
+      "too_short": "The shadow is too short. Move the sun lower, over!",
+      "too_long": "The shadow is too long. Move the sun higher, over!",
+      "wrong_side": "Wrong side! The shadow goes away from the sun. Move the sun to the other side, over!"
     }
   },
   {
@@ -370,19 +370,18 @@
     "level_type": "shadow",
     "physics_concept": "Shadows 2: High Sun, Short Shadow (Yüksek Güneş: Kısa Gölge)",
     "guide_data": {
-      "radio_prompt": "Careful now, agent! The flag is much closer this time, only 150 steps to the WEST, and the sun is HIGH. A high sun makes a SHORT shadow! Drag the sun up high on the east side so the short shadow just touches the flag, over!",
+      "radio_prompt": "The flag is close. It is 150 steps to the WEST. The sun is high. A high sun makes a short shadow. Move the sun up on the EAST side, over!",
       "hints": [
         "High sun = Short shadow (Yüksek güneş = kısa gölge)",
-        "Go up = Yukarı çıkmak",
-        "High = Yüksek"
+        "High = Yüksek",
+        "Short = Kısa"
       ],
       "vocab": {
         "high": "yüksek",
         "short": "kısa",
-        "go up": "yukarı çıkmak",
-        "sky": "gökyüzü",
         "close": "yakın",
-        "touch": "dokunmak"
+        "sun": "güneş",
+        "up": "yukarı"
       }
     },
     "shadow_data": {
@@ -395,27 +394,27 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "Exactly! The high sun made a short shadow. It touches the flag, over!",
-      "too_short": "The shadow is too short! Move the sun a little lower to make it longer. Keep the sun on the EAST side, over!",
-      "too_long": "Too long! The sun is far too low. Move it higher so the shadow gets shorter, over!",
-      "wrong_side": "Wrong side! The shadow went the wrong way. The sun must sit on the side opposite the flag, over!"
+      "success": "Yes! The high sun makes a short shadow. It is on the flag, over!",
+      "too_short": "The shadow is too short. Move the sun a little lower. Keep it on the EAST side, over!",
+      "too_long": "The shadow is too long. Move the sun higher, over!",
+      "wrong_side": "Wrong side! The sun must be on the other side of the flag, over!"
     }
   },
   {
     "level_id": 13,
     "level_type": "shadow",
-    "physics_concept": "Shadows 3: Sunset Aim (Gün Batımı: Tam İsabet)",
+    "physics_concept": "Shadows 3: Sunset (Gün Batımı)",
     "guide_data": {
-      "radio_prompt": "Third shadow mission! The sun is going down in the WEST. The flag is 300 steps to the EAST, and the target is small. Drag the low evening sun until the long shadow ends exactly on the flag. Go slowly, over!",
+      "radio_prompt": "The sun is going down in the WEST. The flag is 300 steps to the EAST. The target is small. Move the low sun slowly. The shadow must end on the flag, over!",
       "hints": [
         "Sunset = Gün batımı",
-        "Exact = Tam isabet",
-        "Slowly = Yavaşça"
+        "Slowly = Yavaşça",
+        "Small = Küçük"
       ],
       "vocab": {
         "sunset": "gün batımı",
-        "exactly": "tam olarak",
         "slowly": "yavaşça",
+        "small": "küçük",
         "evening": "akşam",
         "shadow": "gölge"
       }
@@ -430,30 +429,29 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "The sunset shadow ended exactly on the flag. Great aim, over!",
-      "too_short": "Close, but too short! Move the sun a little lower, then lock it again, over!",
-      "too_long": "Too far! The shadow went past the flag. Move the sun a little higher and try again, over!",
-      "wrong_side": "The shadow went the wrong way! For a shadow to the EAST, the sun must sit in the WEST, over!"
+      "success": "Yes! The shadow is on the flag, over!",
+      "too_short": "The shadow is too short. Move the sun a little lower, over!",
+      "too_long": "The shadow is too long. Move the sun a little higher, over!",
+      "wrong_side": "Wrong side! For a shadow to the EAST, the sun must be in the WEST, over!"
     }
   },
   {
     "level_id": 14,
     "level_type": "shadow",
-    "physics_concept": "Shadows 4: The Long March East (Doğuya Uzun Yürüyüş)",
+    "physics_concept": "Shadows 4: A Very Long Shadow (Çok Uzun Gölge)",
     "guide_data": {
-      "radio_prompt": "Long way! The flag is 380 steps to the EAST and the target is wide. You need a VERY LONG shadow: the sun must be far to the WEST, almost on the ground, over!",
+      "radio_prompt": "The flag is far away. It is 380 steps to the EAST. You need a very long shadow. Put the sun low in the WEST, over!",
       "hints": [
         "Low sun = Very long shadow (Alçak güneş = çok uzun gölge)",
         "Far = Uzak",
         "East = Doğu"
       ],
       "vocab": {
-        "walk": "yürümek",
         "far": "uzak",
-        "wide": "geniş",
         "very long": "çok uzun",
-        "ground": "yer / zemin",
-        "east": "doğu"
+        "low": "alçak",
+        "east": "doğu",
+        "west": "batı"
       }
     },
     "shadow_data": {
@@ -466,29 +464,29 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "The long shadow reached the flag, over!",
-      "too_short": "The shadow stopped short! Move the sun more to the WEST and keep it low, over!",
-      "too_long": "Too long! Move the sun a little higher, over!",
-      "wrong_side": "Wrong side! For an east flag the sun must stay on the WEST side, over!"
+      "success": "Yes! The long shadow is on the flag, over!",
+      "too_short": "The shadow is too short. Move the sun more to the WEST and keep it low, over!",
+      "too_long": "The shadow is too long. Move the sun a little higher, over!",
+      "wrong_side": "Wrong side! For a flag in the EAST, the sun must be in the WEST, over!"
     }
   },
   {
     "level_id": 15,
     "level_type": "shadow",
-    "physics_concept": "Shadows 5: Exact Countdown (Tam İsabet Geri Sayımı)",
+    "physics_concept": "Shadows 5: Small Target (Küçük Hedef)",
     "guide_data": {
-      "radio_prompt": "Small target! The flag is 280 steps to the WEST and the target is the smallest of all missions. The sun starts high in the sky on the EAST side. Move it until the shadow ends exactly on the flag, over!",
+      "radio_prompt": "Small target! The flag is 280 steps to the WEST. The sun is high on the EAST side. Move the sun slowly. The shadow must end on the flag, over!",
       "hints": [
         "High sun = Short shadow (Yüksek güneş = kısa gölge)",
-        "Small target = Küçük hedef",
+        "Small = Küçük",
         "West = Batı"
       ],
       "vocab": {
         "small": "küçük",
-        "count": "saymak",
-        "exact": "tam isabet",
-        "start": "başlamak",
-        "target": "hedef"
+        "target": "hedef",
+        "slowly": "yavaşça",
+        "high": "yüksek",
+        "west": "batı"
       }
     },
     "shadow_data": {
@@ -501,10 +499,10 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "Perfect! The shadow tip landed inside the small target, over!",
-      "too_short": "So close, still short of the flag! Move the sun lower to make the shadow longer, over!",
-      "too_long": "The shadow went past the small target! Move the sun a little higher, over!",
-      "wrong_side": "Wrong side, agent! A west flag needs the sun on the EAST side, over!"
+      "success": "Perfect! The shadow is in the small target, over!",
+      "too_short": "The shadow is too short. Move the sun lower, over!",
+      "too_long": "The shadow is too long. Move the sun a little higher, over!",
+      "wrong_side": "Wrong side! For a flag in the WEST, the sun must be in the EAST, over!"
     }
   },
   {
@@ -512,18 +510,18 @@
     "level_type": "mirror",
     "physics_concept": "Mirror 1: First Bounce (İlk Yansıma)",
     "guide_data": {
-      "radio_prompt": "Light lab open! A laser shines at the mirror, and the receiver is 150 steps EAST of the mirror. Tilt the mirror a little so the light bounces onto the receiver. The light leaves the mirror at the same angle it comes in, over!",
+      "radio_prompt": "Light lab! A laser shines on the mirror. The receiver is 150 steps to the EAST. Tilt the mirror. The light must hit the receiver. The light leaves the mirror at the same angle, over!",
       "hints": [
-        "Incoming angle = reflected angle (Gelme açısı = yansıma açısı)",
-        "Flat mirror = light goes far (Yatık ayna = ışık uzağa gider)",
+        "Mirror = Ayna",
+        "Same angle in and out (Giriş ve çıkış açısı aynı)",
         "East = Doğu"
       ],
       "vocab": {
         "light": "ışık",
         "mirror": "ayna",
         "laser": "lazer",
-        "bounce": "yansımak / sekmek",
-        "angle": "açı"
+        "angle": "açı",
+        "receiver": "alıcı"
       }
     },
     "mirror_data": {
@@ -537,10 +535,10 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "First bounce, perfect landing! The beam went straight into the receiver, over!",
-      "too_short": "The light fell short of the pad! Make the mirror a little flatter so the light goes farther, over!",
-      "too_long": "The light flew past the receiver! Tilt the mirror up a little so the light goes less far, over!",
-      "wrong_side": "The beam never reached the ground! It went back or up. Tilt the mirror again slowly, over!"
+      "success": "Yes! The light hits the receiver, over!",
+      "too_short": "The light is too short. Make the mirror flatter, over!",
+      "too_long": "The light goes too far. Tilt the mirror up a little, over!",
+      "wrong_side": "The light does not touch the ground. Tilt the mirror again slowly, over!"
     }
   },
   {
@@ -548,18 +546,18 @@
     "level_type": "mirror",
     "physics_concept": "Mirror 2: Far Receiver (Uzak Alıcı)",
     "guide_data": {
-      "radio_prompt": "This time it is farther: the receiver is 280 steps EAST of the mirror. A flat mirror sends light FAR, a steep mirror sends it CLOSE. Change the tilt until the light spot lands on the receiver, over!",
+      "radio_prompt": "The receiver is far. It is 280 steps to the EAST. A flat mirror sends the light far. A steep mirror sends the light close. Tilt the mirror. The light must hit the receiver, over!",
       "hints": [
-        "Flat mirror = far (Yatık ayna = uzağa)",
-        "Steep mirror = close (Dik ayna = yakına)",
-        "Incoming angle = reflected angle (Gelme açısı = yansıma açısı)"
+        "Flat mirror = Far (Düz ayna = uzak)",
+        "Steep mirror = Close (Dik ayna = yakın)",
+        "Far = Uzak"
       ],
       "vocab": {
-        "receiver": "alıcı",
-        "send": "göndermek",
+        "flat": "düz",
+        "steep": "dik",
         "far": "uzak",
         "close": "yakın",
-        "change": "değiştirmek"
+        "receiver": "alıcı"
       }
     },
     "mirror_data": {
@@ -573,29 +571,29 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "Long shot! The light spot hit the middle of the receiver, over!",
-      "too_short": "The spot stopped short of the receiver! Make the mirror flatter to send the light farther, over!",
-      "too_long": "Too far! The light went past the receiver. Tilt the mirror up a little, over!",
-      "wrong_side": "No landing! The beam went up or backwards. Tilt the mirror again slowly, over!"
+      "success": "Yes! The light hits the middle of the receiver, over!",
+      "too_short": "The light is too short. Make the mirror flatter, over!",
+      "too_long": "The light goes too far. Tilt the mirror up a little, over!",
+      "wrong_side": "The light goes up or back. Tilt the mirror again slowly, over!"
     }
   },
   {
     "level_id": 18,
     "level_type": "mirror",
-    "physics_concept": "Mirror 3: Small Tilt, Long Distance (Küçük Eğim, Uzun Mesafe)",
+    "physics_concept": "Mirror 3: Small Tilt (Küçük Eğim)",
     "guide_data": {
-      "radio_prompt": "Light challenge! The receiver is 320 steps EAST, almost at the wall. Only a very small tilt sends light that far: keep the mirror almost flat. Small tilt, long distance, over!",
+      "radio_prompt": "The receiver is very far. It is 320 steps to the EAST. Use a very small tilt. Keep the mirror almost flat, over!",
       "hints": [
-        "Small tilt = long distance (Küçük eğim = uzun mesafe)",
-        "Small angle, big change (Küçük açı, büyük değişim)",
+        "Small tilt = Long way (Küçük eğim = uzun mesafe)",
+        "Flat = Düz",
         "East = Doğu"
       ],
       "vocab": {
         "small": "küçük",
         "tilt": "eğim",
+        "flat": "düz",
         "wall": "duvar",
-        "challenge": "zor görev",
-        "flat": "düz / yatık"
+        "far": "uzak"
       }
     },
     "mirror_data": {
@@ -609,28 +607,29 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "The small tilt sent the light all the way to the receiver, over!",
-      "too_short": "The beam dropped early! Make the mirror even flatter so the light goes farther, over!",
-      "too_long": "The beam crossed the pad and hit the wall beyond it! Tilt up a little, over!",
-      "wrong_side": "The light never landed! It left the lab. Make the mirror flatter and try again, over!"
+      "success": "Yes! The light hits the receiver, over!",
+      "too_short": "The light is too short. Make the mirror flatter, over!",
+      "too_long": "The light goes past the receiver. Tilt the mirror up a little, over!",
+      "wrong_side": "The light leaves the lab. Make the mirror flatter, over!"
     }
   },
   {
     "level_id": 19,
     "level_type": "mirror",
-    "physics_concept": "Mirror 4: Bounce Back West (Batıya Dönüş)",
+    "physics_concept": "Mirror 4: Light Goes West (Işık Batıya Gider)",
     "guide_data": {
-      "radio_prompt": "Surprise order! The receiver is on the WEST side, 240 steps BEHIND the mirror. After a 45 degree tilt the light goes to the other side! Make the mirror steeper until the light lands in the west, over!",
+      "radio_prompt": "Surprise! The receiver is in the WEST, behind the mirror. It is 240 steps away. Tilt the mirror more than 45 degrees. Then the light goes to the other side, over!",
       "hints": [
-        "More than 45 degrees = light changes side (45 dereceden fazla = taraf değişir)",
-        "Steep mirror = light goes up (Dik ayna = ışık yukarı gider)",
+        "More than 45 degrees = Other side (45 dereceden fazla = diğer taraf)",
+        "Steep = Dik",
         "West = Batı"
       ],
       "vocab": {
-        "steeper": "daha dik",
-        "change side": "taraf değiştirmek",
+        "steep": "dik",
         "behind": "arkada",
-        "after": "sonra"
+        "other side": "diğer taraf",
+        "west": "batı",
+        "degree": "derece"
       }
     },
     "mirror_data": {
@@ -644,29 +643,29 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "The beam bounced back west onto the receiver! After 45 degrees the mirror sends the light to the other side, over!",
-      "too_short": "The light is still going EAST! Make the mirror steeper than 45 degrees to send it back west, over!",
-      "too_long": "The light flipped too far west and went past the receiver! Tilt a little less, over!",
-      "wrong_side": "The light is still going EAST or flew straight up! After 45 degrees the bounce flips back west, so make the mirror steeper, over!"
+      "success": "Yes! The light goes to the west and hits the receiver, over!",
+      "too_short": "The light still goes EAST. Make the mirror steeper than 45 degrees, over!",
+      "too_long": "The light goes too far west. Tilt the mirror a little less, over!",
+      "wrong_side": "The light goes EAST or up. Make the mirror steeper than 45 degrees, over!"
     }
   },
   {
     "level_id": 20,
     "level_type": "mirror",
-    "physics_concept": "Mirror 5: Exact Optics (Tam İsabet Optik)",
+    "physics_concept": "Mirror 5: Thin Target (İnce Hedef)",
     "guide_data": {
-      "radio_prompt": "Final light exam! The receiver is 380 steps EAST and the target is very thin. Only a tiny tilt lands the light on it. Move slowly and finish this one to win, over!",
+      "radio_prompt": "Last light test! The receiver is 380 steps to the EAST. The target is very thin. Use a very small tilt. Move slowly, over!",
       "hints": [
-        "Thin target = exact aim (İnce hedef = tam isabet)",
+        "Thin = İnce",
         "Slowly = Yavaşça",
-        "Win = Kazanmak"
+        "Last = Son"
       ],
       "vocab": {
         "thin": "ince",
         "slowly": "yavaşça",
-        "win": "kazanmak",
-        "exam": "sınav",
-        "final": "son"
+        "last": "son",
+        "test": "test",
+        "target": "hedef"
       }
     },
     "mirror_data": {
@@ -680,29 +679,29 @@
       "unit": "px"
     },
     "feedback": {
-      "success": "Optics exam passed! The beam landed exactly on the thin receiver, over!",
-      "too_short": "The beam missed the thin target a little! Flatten the mirror a little, over!",
-      "too_long": "A little past the target! Raise the tilt a little, over!",
-      "wrong_side": "The light left the lab! Move the tilt back to the small range, over!"
+      "success": "You pass the light test! The light hits the receiver, over!",
+      "too_short": "The light is a little short. Make the mirror a little flatter, over!",
+      "too_long": "The light is a little far. Tilt the mirror up a little, over!",
+      "wrong_side": "The light leaves the lab. Move the tilt back, over!"
     }
   },
   {
     "level_id": 21,
     "level_type": "ramp",
-    "physics_concept": "Small Slope on the Wet Board (Islak Tahtada Küçük Eğim)",
+    "physics_concept": "Wet Ramp (Islak Rampa)",
     "guide_data": {
-      "radio_prompt": "Ramp mission! The cart is at the top of a wet board with a small slope. A small slope makes the cart slide a short way. Tell your operator how to tilt the board so the cart stops 240 steps from the bottom of the ramp, over!",
+      "radio_prompt": "Ramp mission! The cart is at the top of a wet ramp. Wet ramps are slippery. Tell your operator to tilt the board. The cart must stop 240 steps from the bottom, over!",
       "hints": [
-        "Wet board = ıslak tahta (kaygan, araba kolay kayar)",
-        "Small slope = hafif eğim",
-        "Let go = bırakmak (kolu batıya çekmek eğimi azaltır)"
+        "Wet = Islak",
+        "Slippery = Kaygan",
+        "Slope = Eğim"
       ],
       "vocab": {
-        "slope": "eğim",
-        "let go": "bırakmak",
+        "ramp": "rampa",
+        "cart": "araba",
+        "wet": "ıslak",
         "slippery": "kaygan",
-        "friction": "sürtünme",
-        "cart": "araba"
+        "slope": "eğim"
       }
     },
     "ramp_data": {
@@ -716,28 +715,29 @@
       "unit": "px"
     },
     "feedback": {
-      "too_shallow": "The slope was too small! The cart did not move. Make the board steeper, over!",
-      "too_short": "Almost there! The cart stopped before the landing pad. Make the board a little steeper, over!",
-      "too_long": "Too steep! The cart flew past the pad! Make the board flatter, over!",
-      "success": "Good job! The cart stopped right on the pad, over!"
+      "too_shallow": "The slope is too small. The cart does not move. Make the board steeper, over!",
+      "too_short": "The cart stops before the pad. Make the board a little steeper, over!",
+      "too_long": "Too steep! The cart goes past the pad. Make the board flatter, over!",
+      "success": "Good job! The cart stops on the pad, over!"
     }
   },
   {
     "level_id": 22,
     "level_type": "ramp",
-    "physics_concept": "Wooden Ramp (Ahşap Rampa)",
+    "physics_concept": "Wood Ramp (Ahşap Rampa)",
     "guide_data": {
-      "radio_prompt": "New ground, agent: a wooden ramp. A medium slope makes a medium slide. Let the cart go so it stops 200 steps from the bottom of the ramp, over!",
+      "radio_prompt": "New ramp! It is made of wood. Use a medium slope. The cart must stop 200 steps from the bottom, over!",
       "hints": [
-        "Wood = ahşap rampa",
-        "Medium slope = orta eğim",
-        "Stop = durmak"
+        "Wood = Ahşap",
+        "Medium = Orta",
+        "Stop = Durmak"
       ],
       "vocab": {
-        "wooden": "ahşap",
-        "ramp": "rampa / eğik düzlem",
+        "wood": "ahşap",
+        "ramp": "rampa",
+        "medium": "orta",
         "stop": "durmak",
-        "gravity": "yer çekimi"
+        "slope": "eğim"
       }
     },
     "ramp_data": {
@@ -751,28 +751,29 @@
       "unit": "px"
     },
     "feedback": {
-      "too_shallow": "Friction was too strong, and the cart did not move! Make the slope bigger, over!",
-      "too_short": "Not enough angle! The cart stopped before the pad. Make the ramp steeper, over!",
-      "too_long": "Whoa! The cart went far past the pad. Tilt it a little less, over!",
-      "success": "Perfect! The cart stopped exactly on the pad, over!"
+      "too_shallow": "The slope is too small. The cart does not move. Make the slope bigger, over!",
+      "too_short": "The cart stops before the pad. Make the ramp steeper, over!",
+      "too_long": "The cart goes far past the pad. Tilt it a little less, over!",
+      "success": "Perfect! The cart stops on the pad, over!"
     }
   },
   {
     "level_id": 23,
     "level_type": "ramp",
-    "physics_concept": "Rough Carpet Ramp (Pürüzlü Halı Rampa)",
+    "physics_concept": "Carpet Ramp (Halı Rampa)",
     "guide_data": {
-      "radio_prompt": "Look at this ramp: it has rough carpet on it. Friction is strong, so only a steep board can make the cart move. Target: stop 160 steps from the bottom, over!",
+      "radio_prompt": "This ramp has a carpet. Carpet is rough. The cart needs a steep slope to move. The cart must stop 160 steps from the bottom, over!",
       "hints": [
-        "Rough carpet = pürüzlü halı (çok sürtünme!)",
-        "Steep = dik",
-        "Smallest slope = en küçük eğim (altında araba kımıldamaz)"
+        "Carpet = Halı",
+        "Rough = Pürüzlü",
+        "Steep = Dik"
       ],
       "vocab": {
         "carpet": "halı",
         "rough": "pürüzlü",
-        "gravity": "yer çekimi",
-        "steep": "dik"
+        "steep": "dik",
+        "move": "hareket etmek",
+        "gravity": "yer çekimi"
       }
     },
     "ramp_data": {
@@ -786,28 +787,29 @@
       "unit": "px"
     },
     "feedback": {
-      "too_shallow": "The carpet holds the cart and it does not move! Make the board much steeper, over!",
-      "too_short": "Still short of the pad! Make the board a little steeper, over!",
-      "too_long": "Way past the pad! Make the angle a little smaller, over!",
-      "success": "Good call! The steep board got the cart moving, and it stopped on the pad, over!"
+      "too_shallow": "The carpet stops the cart. Make the board much steeper, over!",
+      "too_short": "The cart stops before the pad. Make the board a little steeper, over!",
+      "too_long": "The cart goes far past the pad. Make the angle a little smaller, over!",
+      "success": "Good job! The cart stops on the pad, over!"
     }
   },
   {
     "level_id": 24,
     "level_type": "ramp",
-    "physics_concept": "Long Glass Ramp (Uzun Cam Rampa)",
+    "physics_concept": "Glass Ramp (Cam Rampa)",
     "guide_data": {
-      "radio_prompt": "Almost the last mission! This is a glass ramp with a long, slippery floor. The cart slides far, so you need only a medium angle. Stop the cart 300 steps away, over!",
+      "radio_prompt": "Almost the last mission! This ramp is made of glass. Glass is very slippery. The cart goes far. Use a medium slope. The cart must stop 300 steps from the bottom, over!",
       "hints": [
-        "Glass = cam",
-        "Long slippery floor = uzun kaygan zemin",
-        "Medium slope = orta eğim"
+        "Glass = Cam",
+        "Slippery = Kaygan",
+        "Medium = Orta"
       ],
       "vocab": {
         "glass": "cam",
         "slippery": "kaygan",
         "slide": "kaymak",
-        "speed": "hız"
+        "far": "uzak",
+        "medium": "orta"
       }
     },
     "ramp_data": {
@@ -821,28 +823,29 @@
       "unit": "px"
     },
     "feedback": {
-      "too_shallow": "The cart did not move on the glass! Push the angle up, over!",
-      "too_short": "Just short of the pad! Make it a little steeper, over!",
-      "too_long": "Too much angle! The ground is slippery and the cart went far past the pad. Make the angle smaller, over!",
-      "success": "Nice run! The cart slid down the glass ramp and stopped on the pad, over!"
+      "too_shallow": "The cart does not move. Make the slope bigger, over!",
+      "too_short": "The cart stops before the pad. Make it a little steeper, over!",
+      "too_long": "The ramp is slippery and the cart goes far past the pad. Make the slope smaller, over!",
+      "success": "Nice! The cart stops on the pad, over!"
     }
   },
   {
     "level_id": 25,
     "level_type": "ramp",
-    "physics_concept": "Steep Gravel Ramp, Final (Dik Çakıl Rampa, Son Görev)",
+    "physics_concept": "Gravel Ramp: Last Mission (Çakıl Rampa: Son Görev)",
     "guide_data": {
-      "radio_prompt": "Last mission, agents! The ramp has rough gravel on it, so friction is high and the cart needs a steep slope. Stop the cart 260 steps from the bottom and finish the game, over!",
+      "radio_prompt": "Last mission! The ramp has gravel. Gravel is rough, so the cart needs a steep slope. The cart must stop 260 steps from the bottom, over!",
       "hints": [
-        "Gravel = çakıl (çok sürtünme)",
-        "Steep slope = dik eğim",
-        "Last mission = son görev!"
+        "Gravel = Çakıl",
+        "Steep = Dik",
+        "Last = Son"
       ],
       "vocab": {
         "gravel": "çakıl",
         "rough": "pürüzlü",
         "steep": "dik",
-        "last": "son"
+        "last": "son",
+        "finish": "bitirmek"
       }
     },
     "ramp_data": {
@@ -856,10 +859,10 @@
       "unit": "px"
     },
     "feedback": {
-      "too_shallow": "The gravel holds the cart and it does not move! Make the board steeper, over!",
-      "too_short": "So close! Make it a little steeper, over!",
-      "too_long": "The cart went far past the pad! Make the slope smaller, over!",
-      "success": "MISSION COMPLETE! The cart came down the steep gravel and stopped on the pad. Great teamwork. Over and out!"
+      "too_shallow": "The gravel stops the cart. Make the board steeper, over!",
+      "too_short": "The cart stops before the pad. Make it a little steeper, over!",
+      "too_long": "The cart goes far past the pad. Make the slope smaller, over!",
+      "success": "MISSION COMPLETE! The cart stops on the pad. Great teamwork. Over and out!"
     }
   }
 ]
