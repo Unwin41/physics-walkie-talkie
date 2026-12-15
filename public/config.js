@@ -13,6 +13,20 @@
  */
 window.PHYSICS_WALKIE_SERVER = '';
 
+// The always-on co-op server (Render). Vercel serves only these static files:
+// its serverless functions cannot hold the live Socket.IO connection.
+var PHYSICS_WALKIE_GAME_SERVER = 'https://physics-walkie-talkie.onrender.com';
+
+// Static hosts that are NOT the game server. Add a custom domain here if the
+// Vercel site gets one (for example 'fizik.okulum.k12.tr').
+var PHYSICS_WALKIE_STATIC_HOSTS = [];
+
+(function () {
+  var host = window.location.hostname || '';
+  var onVercel = /\.vercel\.app$/.test(host) || PHYSICS_WALKIE_STATIC_HOSTS.indexOf(host) !== -1;
+  if (onVercel) window.PHYSICS_WALKIE_SERVER = PHYSICS_WALKIE_GAME_SERVER;
+})();
+
 // The Android app (Capacitor) has no same-origin server, so it talks to the
 // deployed one. Browsers opening server.js keep using their own origin.
 if (window.Capacitor) {

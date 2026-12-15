@@ -13,6 +13,7 @@ const { Server } = require('socket.io');
 
 const { TOTAL_LEVELS } = require('./levels');
 const { createRoomStore, createExamStore } = require('./store');
+const { supabaseFromEnv } = require('./supabase');
 const { mountExam } = require('./exam');
 const { attachRooms } = require('./rooms');
 const { socketRateLimit } = require('./limits');
@@ -27,8 +28,12 @@ function createServer(options = {}) {
   // origin check adds no secrecy — it only stops other sites embedding it.
   const corsOrigins = String(options.corsOrigins || '').split(',').map((o) => o.trim()).filter(Boolean);
 
-  const roomStore = createRoomStore(dataDir);
-  const examStore = createExamStore(dataDir);
+  // Supabase is optional: options.supabase (tests) or the SUPABASE_* env vars.
+  const remote = options.supabase !== undefined ? options.supabase : supabaseFromEnv();
+  const roomStore = createRoomStore(dataDir, remote);
+  const examStore = createExamStore(dataDir, remote);
+  // Saved campaigns/attempts come back from Supabase before the first player.
+  const ready = Promise.all([roomStore.loadRemote(), examStore.loadRemote()]);
   /** roomId -> room */
   const rooms = new Map();
 
@@ -51,7 +56,7 @@ function createServer(options = {}) {
   app.use(express.json({ limit: '64kb' }));
   app.use(express.static(PUBLIC_DIR, { extensions: ['html'] }));
   app.get('/health', (req, res) => {
-    res.json({ status: 'ok', rooms: rooms.size, levels: TOTAL_LEVELS });
+    res.json({ status: 'ok', rooms: rooms.size, levels: TOTAL_LEVELS, storage: remote ? 'supabase' : 'file' });
   });
 
   mountExam(app, examStore);
@@ -65,7 +70,8 @@ function createServer(options = {}) {
     roomStore,
     examStore,
     /** Resolves with the bound port (pass 0 for a free one). */
-    listen(port) {
+    async listen(port) {
+      await ready;
       return new Promise((resolve) => {
         server.listen(port, () => resolve(server.address().port));
       });
@@ -74,6 +80,7 @@ function createServer(options = {}) {
     async close() {
       protocol.closeAll();
       await new Promise((resolve) => io.close(() => resolve()));
+      await ready;
       await roomStore.flush();
       await examStore.idle();
     },

@@ -87,9 +87,19 @@ function createJsonFile(filePath, key, serialize) {
 const SAVE_DEBOUNCE_MS = 1500;
 const SAVE_TTL_MS = 24 * 60 * 60 * 1000; // one school day after the last save
 
-function createRoomStore(dataDir) {
+/** Push rows to Supabase without ever failing the game over it. */
+function pushRemote(remote, table, rows) {
+  if (!remote || !rows.length) return Promise.resolve();
+  return remote.upsert(table, rows).catch((err) => {
+    console.warn(`Supabase save failed (${table}):`, err && err.message);
+  });
+}
+
+function createRoomStore(dataDir, remote = null) {
   /** code -> persisted room state. Loaded once at boot, written by a debounce. */
   const saved = new Map();
+  /** codes changed since the last Supabase push */
+  const remoteDirty = new Set();
   let saveTimer = null;
 
   const file = createJsonFile(path.join(dataDir, 'rooms.json'), 'rooms', () => {
@@ -117,21 +127,55 @@ function createRoomStore(dataDir) {
     }
   }
 
+  function pushDirty() {
+    const rows = [];
+    remoteDirty.forEach((code) => {
+      const state = saved.get(code);
+      if (state) rows.push({ code, state, saved_at: new Date(state.savedAt || Date.now()).toISOString() });
+    });
+    remoteDirty.clear();
+    return pushRemote(remote, 'rooms', rows);
+  }
+
+  function writeAll() {
+    return Promise.all([file.save(), pushDirty()]);
+  }
+
   return {
     saved,
+    /**
+     * Merge campaigns saved in Supabase into memory (boot only). The local file
+     * may be gone after a redeploy; Supabase is the copy that survives.
+     */
+    async loadRemote() {
+      if (!remote) return;
+      try {
+        const rows = await remote.selectAll('rooms', 'code,state');
+        const cutoff = Date.now() - SAVE_TTL_MS;
+        (rows || []).forEach(({ code, state }) => {
+          if (!state || typeof state.createdAt !== 'number') return;
+          if ((state.savedAt || state.createdAt) < cutoff) return;
+          const local = saved.get(code);
+          if (!local || (local.savedAt || 0) < (state.savedAt || 0)) saved.set(code, state);
+        });
+      } catch (err) {
+        console.warn('Supabase load failed (rooms):', err && err.message);
+      }
+    },
     /** Store one room's state and schedule the debounced flush. */
     set(code, state) {
       saved.set(code, state);
+      if (remote) remoteDirty.add(code);
       if (saveTimer) return;
       saveTimer = setTimeout(() => {
         saveTimer = null;
-        file.save();
+        writeAll();
       }, SAVE_DEBOUNCE_MS);
     },
-    /** Write now (async); resolves once on disk. */
+    /** Write now (async); resolves once on disk (and in Supabase, if set). */
     flush() {
       cancelTimer();
-      return file.save();
+      return writeAll();
     },
     flushSync() {
       cancelTimer();
@@ -142,7 +186,7 @@ function createRoomStore(dataDir) {
 
 // ---------------- CLIL pre/post test persistence (data/exams.json) ----------
 
-function createExamStore(dataDir) {
+function createExamStore(dataDir, remote = null) {
   /** key -> stored attempt. One attempt per (phase, room code, call sign). */
   const attempts = new Map();
 
@@ -158,10 +202,59 @@ function createExamStore(dataDir) {
     if (attempt && typeof attempt.submittedAt === 'number') attempts.set(key, attempt);
   });
 
+  function examRow(key, a) {
+    return {
+      key,
+      phase: a.phase,
+      name: a.name,
+      room_code: a.roomCode,
+      score: a.score,
+      total: a.total,
+      concept_score: a.conceptScore,
+      vocab_score: a.vocabScore,
+      retake: !!a.retake,
+      submitted_at: new Date(a.submittedAt).toISOString(),
+      answers: a.answers
+    };
+  }
+
   return {
     attempts,
-    /** Exam writes are rare (two per student per whole campaign): save at once. */
-    save: file.save,
+    /** Merge attempts stored in Supabase into memory (boot only). */
+    async loadRemote() {
+      if (!remote) return;
+      try {
+        const rows = await remote.selectAll('exam_attempts');
+        (rows || []).forEach((r) => {
+          if (!r || !r.key || attempts.has(r.key)) return;
+          attempts.set(r.key, {
+            phase: r.phase,
+            name: r.name,
+            roomCode: r.room_code,
+            submittedAt: Date.parse(r.submitted_at),
+            score: r.score,
+            total: r.total,
+            conceptScore: r.concept_score,
+            vocabScore: r.vocab_score,
+            retake: !!r.retake,
+            answers: r.answers || []
+          });
+        });
+      } catch (err) {
+        console.warn('Supabase load failed (exam_attempts):', err && err.message);
+      }
+    },
+    /**
+     * Exam writes are rare (two per student per whole campaign): save at once.
+     * `key` names the attempt that changed, so only that row goes to Supabase.
+     */
+    save(key) {
+      const attempt = key ? attempts.get(key) : null;
+      return Promise.all([
+        file.save(),
+        attempt ? pushRemote(remote, 'exam_attempts', [examRow(key, attempt)]) : null
+      ]);
+    },
     flushSync: file.flushSync,
     idle: file.idle
   };

@@ -151,6 +151,7 @@ project/
 │   ├── levels.js          # levels.json + role göre süzülmüş görev paketleri
 │   ├── exam.js            # /api/exam/* (ön/son test, sunucuda puanlama)
 │   ├── store.js           # data/rooms.json + data/exams.json (asenkron, atomik)
+│   ├── supabase.js        # isteğe bağlı Supabase yansısı (SUPABASE_* ortam değişkenleri)
 │   └── limits.js          # hız sınırları (socket + HTTP)
 ├── test/                  # node:test testleri (npm test); test/e2e: tarayıcı testleri
 ├── package.json
@@ -192,6 +193,10 @@ project/
 - Bağlantı kopunca oyuncunun koltuğu 10 saniye tutulur; bu süre içinde geri
   dönen oyuncu aynı rolden devam eder, sonra oda kapanır (kayıt diskte kalır,
   frekans sonradan diriltilebilir).
+- **Yayın düzeni: GitHub + Vercel + Supabase (+ Render'da canlı sunucu).** Adım adım
+  kurulum: [`docs/TASIMA-REHBERI.md`](docs/TASIMA-REHBERI.md). `SUPABASE_URL` ve
+  `SUPABASE_SERVICE_ROLE_KEY` tanımlıysa kampanya ve test kayıtları Supabase'de de tutulur
+  (tablolar: `supabase/schema.sql`); tanımlı değilse `data/` dosyaları yeterlidir.
 - Oyun kalıcı bir Node süreci ister: `server.js`'i Render / Railway / Fly.io gibi
   bir yerde çalıştırın; istemci başka bir yerde barındırılıyorsa `config.js`
   içindeki sunucu adresini güncelleyin.

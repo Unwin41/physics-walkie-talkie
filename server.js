@@ -9,9 +9,11 @@
  *   levels.js   public/levels.json and the role-filtered level payloads
  *   exam.js     the CLIL pre/post test API
  *   store.js    data/rooms.json + data/exams.json persistence
+ *   supabase.js optional Supabase mirror of both stores
  *
  * Environment: PORT (default 3000), DATA_DIR (default ./data), CORS_ORIGINS (optional comma-separated list of
- * other sites allowed to open the co-op socket).
+ * other sites allowed to open the co-op socket), SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (optional: keep
+ * campaigns and test results in Supabase so a redeploy cannot lose them).
  */
 
 'use strict';
