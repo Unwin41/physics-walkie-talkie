@@ -505,7 +505,12 @@ function bootGame() {
       if (!socket.connected) {
         socket.once('connect', request.send);
         if (!socket.active) socket.connect();
+        request.waited = true;
         return;
+      }
+      if (request.waited) {
+        request.waited = false;
+        showNotification('Radio server connected.', 1500);
       }
       request.attempts += 1;
       socket.emit(event, payload);
@@ -524,7 +529,9 @@ function bootGame() {
     };
     lobbyRequest = request;
     setLobbyBusy(true);
-    if (!socket.connected) showNotification('Connecting to the radio server...', 3000);
+    // A free server sleeps when idle and needs up to a minute to wake: keep the
+    // message up the whole time so the tap does not look ignored.
+    if (!socket.connected) showNotification('Waking up the radio server. This can take up to 1 minute, please wait...', 90000);
     request.send();
   }
 
