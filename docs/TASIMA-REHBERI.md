@@ -52,7 +52,7 @@ kalıcı olur.
 
 ## 2. adım: Render'a Supabase bilgilerini girin (yaklaşık 3 dakika)
 
-1. <https://dashboard.render.com> → **physics-walkie-talkie** servisi.
+1. <https://dashboard.render.com> → **physics-walkie-talkie-new** servisi (main dalından çalışan aktif servis).
 2. **Environment** → **Add Environment Variable**:
 
    | Key | Value |
@@ -62,7 +62,7 @@ kalıcı olur.
    | `CORS_ORIGINS` | Vercel adresi (3. adımdan sonra doldurulur, ör. `https://physics-walkie-talkie.vercel.app`) |
 
 3. **Save Changes**. Render sunucuyu kendiliğinden yeniden başlatır.
-4. Kontrol: `https://physics-walkie-talkie.onrender.com/health` adresinde
+4. Kontrol: `https://physics-walkie-talkie-new.onrender.com/health` adresinde
    `"storage":"supabase"` yazmalı. `"file"` yazıyorsa değişkenleri kontrol edin.
 
 ## 3. adım: Vercel'de yayın (yaklaşık 5 dakika)
@@ -127,6 +127,6 @@ Sağ üstten **Export → CSV** ile Excel'e aktarılır.
 - [ ] 3. adım: Vercel'de repoyu içe aktar → Deploy
 - [ ] 2. adıma dön: `CORS_ORIGINS` = Vercel adresi
 - [ ] 4. adım: deneme
-- [ ] (İsteğe bağlı) Render'daki fazla servisleri temizleyin: şu an üç oyun servisi
-      var (`physics-walkie-talkie`, `-new`, `-1`). Vercel `physics-walkie-talkie`
-      servisini kullanır; Android uygulaması `-1` servisini kullanıyor.
+- [ ] (İsteğe bağlı) Render'daki fazla servisleri temizleyin: üç oyun servisi var.
+      Vercel `physics-walkie-talkie-new` servisini kullanır (aktif, main dalı);
+      `physics-walkie-talkie` askıya alınmış durumda; Android uygulaması `-1` servisini kullanıyor.

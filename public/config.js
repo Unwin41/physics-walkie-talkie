@@ -6,7 +6,7 @@
  * a purely static host — itch.io, GitHub Pages, an S3 bucket — because those
  * cannot run the Node process the co-op mode needs:
  *
- *   window.PHYSICS_WALKIE_SERVER = 'https://physics-walkie-talkie.onrender.com';
+ *   window.PHYSICS_WALKIE_SERVER = 'https://physics-walkie-talkie-new.onrender.com';
  *
  * Any link can override it for one session with ?server=..., which is handy for
  * testing a fresh deployment (or an itch.io build) without editing files.
@@ -15,7 +15,7 @@ window.PHYSICS_WALKIE_SERVER = '';
 
 // The always-on co-op server (Render). Vercel serves only these static files:
 // its serverless functions cannot hold the live Socket.IO connection.
-var PHYSICS_WALKIE_GAME_SERVER = 'https://physics-walkie-talkie.onrender.com';
+var PHYSICS_WALKIE_GAME_SERVER = 'https://physics-walkie-talkie-new.onrender.com';
 
 // Static hosts that are NOT the game server. Add a custom domain here if the
 // Vercel site gets one (for example 'fizik.okulum.k12.tr').

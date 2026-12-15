@@ -6,7 +6,7 @@
   "outputDirectory": "public",
   "cleanUrls": true,
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://physics-walkie-talkie.onrender.com/api/:path*" },
-    { "source": "/health", "destination": "https://physics-walkie-talkie.onrender.com/health" }
+    { "source": "/api/:path*", "destination": "https://physics-walkie-talkie-new.onrender.com/api/:path*" },
+    { "source": "/health", "destination": "https://physics-walkie-talkie-new.onrender.com/health" }
   ]
 }
