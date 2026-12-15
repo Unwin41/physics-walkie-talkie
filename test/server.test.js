@@ -439,3 +439,9 @@ test('a Supabase outage never breaks the game or the test', async () => {
     console.warn = warn;
   }
 });
+
+test('the bundled Socket.IO client matches the server version', () => {
+  const bundled = fs.readFileSync(path.join(__dirname, '..', 'public', 'vendor', 'socket.io.min.js'));
+  const shipped = fs.readFileSync(path.join(path.dirname(require.resolve('socket.io')), '..', 'client-dist', 'socket.io.min.js'));
+  assert.ok(bundled.equals(shipped), 'run: cp node_modules/socket.io/client-dist/socket.io.min.js public/vendor/');
+});

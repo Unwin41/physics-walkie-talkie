@@ -34,7 +34,14 @@
       window.PHYSICS_WALKIE_SERVER = base;
 
       var socketTag = document.createElement('script');
-      socketTag.src = base + '/socket.io/socket.io.js';
+      if (window.PHYSICS_WALKIE_LOCAL_CLIENT && base) {
+        // Static host (Vercel): bundled client, and a wake-up call so a sleeping
+        // game server starts booting while the student types a call sign.
+        socketTag.src = 'vendor/socket.io.min.js';
+        try { fetch(base + '/health', { mode: 'no-cors', cache: 'no-store' }).catch(function () {}); } catch (e) { /* old browser */ }
+      } else {
+        socketTag.src = base + '/socket.io/socket.io.js';
+      }
       socketTag.onload = function () {
         // app.js boots itself whether it arrives before or after the parser is
         // done, so it can be injected as soon as Socket.IO is available.

@@ -24,7 +24,13 @@ var PHYSICS_WALKIE_STATIC_HOSTS = [];
 (function () {
   var host = window.location.hostname || '';
   var onVercel = /\.vercel\.app$/.test(host) || PHYSICS_WALKIE_STATIC_HOSTS.indexOf(host) !== -1;
-  if (onVercel) window.PHYSICS_WALKIE_SERVER = PHYSICS_WALKIE_GAME_SERVER;
+  if (onVercel) {
+    window.PHYSICS_WALKIE_SERVER = PHYSICS_WALKIE_GAME_SERVER;
+    // Load the Socket.IO client from this site, not from the game server: a
+    // sleeping free Render server takes up to a minute to answer, and the
+    // page's buttons must work (and say "waking up") during that minute.
+    window.PHYSICS_WALKIE_LOCAL_CLIENT = true;
+  }
 })();
 
 // The Android app (Capacitor) has no same-origin server, so it talks to the
