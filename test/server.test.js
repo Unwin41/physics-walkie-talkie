@@ -357,3 +357,85 @@ test('a campaign survives a server restart and seats return by call sign', async
     await ctx.stop();
   }
 });
+
+/** In-memory stand-in for the Supabase REST client (same two methods). */
+function fakeSupabase() {
+  const tables = { rooms: new Map(), exam_attempts: new Map() };
+  return {
+    tables,
+    async selectAll(table) {
+      return Array.from(tables[table].values()).map((row) => JSON.parse(JSON.stringify(row)));
+    },
+    async upsert(table, rows) {
+      const pk = table === 'rooms' ? 'code' : 'key';
+      rows.forEach((row) => tables[table].set(row[pk], JSON.parse(JSON.stringify(row))));
+    }
+  };
+}
+
+test('with Supabase set, campaigns and test results survive a wiped disk', async () => {
+  const supabase = fakeSupabase();
+  let ctx = await boot({ supabase });
+  let roomId;
+  try {
+    const p = await pair(ctx);
+    roomId = p.roomId;
+    await selectLevel(p, 12);
+
+    const bank = await (await fetch(`${ctx.url}/api/exam/bank`)).json();
+    const answers = bank.questions.map((q) => ({ id: q.id, picked: 0 }));
+    const res = await fetch(`${ctx.url}/api/exam/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phase: 'pre', name: 'Ada', roomCode: roomId, answers })
+    });
+    assert.equal(res.status, 200);
+    const health = await (await fetch(`${ctx.url}/health`)).json();
+    assert.equal(health.storage, 'supabase');
+  } finally {
+    await ctx.stop();
+  }
+
+  assert.equal(supabase.tables.rooms.get(roomId).state.levelIndex, 11);
+  const row = supabase.tables.exam_attempts.get(`pre|${roomId}|ada`);
+  assert.equal(row.name, 'Ada');
+  assert.equal(row.room_code, roomId);
+
+  // A redeploy on a free host: brand-new empty data dir, same Supabase.
+  ctx = await boot({ supabase });
+  try {
+    assert.equal(ctx.instance.roomStore.saved.get(roomId).levelIndex, 11);
+    assert.ok(ctx.instance.examStore.attempts.has(`pre|${roomId}|ada`));
+
+    const operator = ctx.client();
+    const start = once(operator, 'level_start');
+    operator.emit('join_room', { roomId, name: 'bravo' });
+    assert.equal((await start).level_number, 12);
+  } finally {
+    await ctx.stop();
+  }
+});
+
+test('a Supabase outage never breaks the game or the test', async () => {
+  const broken = {
+    async selectAll() { throw new Error('offline'); },
+    async upsert() { throw new Error('offline'); }
+  };
+  const warn = console.warn;
+  console.warn = () => {};
+  const ctx = await boot({ supabase: broken });
+  try {
+    const p = await pair(ctx);
+    await selectLevel(p, 3);
+    const bank = await (await fetch(`${ctx.url}/api/exam/bank`)).json();
+    const res = await fetch(`${ctx.url}/api/exam/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phase: 'post', name: 'Bo', answers: bank.questions.map((q) => ({ id: q.id, picked: 1 })) })
+    });
+    assert.equal(res.status, 200);
+  } finally {
+    await ctx.stop();
+    console.warn = warn;
+  }
+});

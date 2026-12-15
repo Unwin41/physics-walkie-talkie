@@ -101,7 +101,7 @@ function mountExam(app, examStore) {
       answers: items.map((it) => ({ id: it.id, picked: it.picked, correct: it.correct }))
     });
     // The answer sheet is on disk before the student sees the review.
-    await examStore.save();
+    await examStore.save(key);
 
     res.json({
       phase,
