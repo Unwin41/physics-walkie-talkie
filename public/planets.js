@@ -67,10 +67,10 @@
     Venus: 'Venus is the 2nd planet from the Sun, 12,104 km wide (almost Earth-sized), with no moons; its thick clouds trap heat at about 464 °C.',
     Earth: 'Earth is the 3rd planet from the Sun, 12,742 km wide, with 1 moon.',
     Mars: 'Mars is the 4th planet from the Sun, 6,779 km wide (about half of Earth), with 2 small moons.',
-    Jupiter: 'Jupiter is the 5th planet from the Sun, 139,820 km wide (about 11 Earths), with a very large number of moons.',
-    Saturn: 'Saturn is the 6th planet from the Sun, 116,460 km wide (about 9 Earths), with bright rings and the most known moons of any planet.',
-    Uranus: 'Uranus is the 7th planet from the Sun, 50,724 km wide (about 4 Earths), with more than 25 moons; it spins on its side.',
-    Neptune: 'Neptune is the 8th planet from the Sun, 49,244 km wide (about 4 Earths), with 16 moons.',
+    Jupiter: 'Jupiter is the 5th planet from the Sun, 139,820 km wide (about 11 Earths), with a very large number of moons and thin, faint rings.',
+    Saturn: 'Saturn is the 6th planet from the Sun, 116,460 km wide (about 9 Earths), with the biggest, brightest rings (made of ice and dust) and the most known moons of any planet.',
+    Uranus: 'Uranus is the 7th planet from the Sun, 50,724 km wide (about 4 Earths), with more than 25 moons and thin, dark rings; it spins on its side.',
+    Neptune: 'Neptune is the 8th planet from the Sun, 49,244 km wide (about 4 Earths), with 16 moons and thin, faint rings.',
     Pluto: 'Pluto is a dwarf planet beyond Neptune, 2,377 km wide (smaller than our Moon), with 5 moons.'
   };
 
