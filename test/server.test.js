@@ -282,6 +282,21 @@ test('wrong tries and restarts add to the mission time, reading the report does 
   }
 });
 
+test('an origin allowlist still lets the Android app in, and nobody else', async () => {
+  const ctx = await boot({ corsOrigins: 'https://site.example' });
+  try {
+    const allowed = async (origin) => {
+      const res = await fetch(`${ctx.url}/socket.io/?EIO=4&transport=polling`, { headers: { Origin: origin } });
+      return res.headers.get('access-control-allow-origin');
+    };
+    assert.equal(await allowed('https://site.example'), 'https://site.example');
+    assert.equal(await allowed('http://localhost'), 'http://localhost');
+    assert.equal(await allowed('https://other.example'), null);
+  } finally {
+    await ctx.stop();
+  }
+});
+
 /** Solve the last mission with every other one already timed at 10 s. */
 async function finishCampaign(ctx, p) {
   const room = ctx.instance.rooms.get(p.roomId);

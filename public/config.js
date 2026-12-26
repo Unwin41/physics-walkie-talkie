@@ -34,7 +34,8 @@ var PHYSICS_WALKIE_STATIC_HOSTS = [];
 })();
 
 // The Android app (Capacitor) has no same-origin server, so it talks to the
-// deployed one. Browsers opening server.js keep using their own origin.
+// same deployed one as the website: app and web players can share a room. Browsers opening server.js keep using their own origin.
 if (window.Capacitor) {
-  window.PHYSICS_WALKIE_SERVER = 'https://physics-walkie-talkie-1.onrender.com';
+  window.PHYSICS_WALKIE_SERVER = PHYSICS_WALKIE_GAME_SERVER;
+  window.PHYSICS_WALKIE_LOCAL_CLIENT = true; // same reason as on Vercel
 }

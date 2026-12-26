@@ -128,5 +128,7 @@ Sağ üstten **Export → CSV** ile Excel'e aktarılır.
 - [ ] 2. adıma dön: `CORS_ORIGINS` = Vercel adresi
 - [ ] 4. adım: deneme
 - [ ] (İsteğe bağlı) Render'daki fazla servisleri temizleyin: üç oyun servisi var.
-      Vercel `physics-walkie-talkie-new` servisini kullanır (aktif, main dalı);
-      `physics-walkie-talkie` askıya alınmış durumda; Android uygulaması `-1` servisini kullanıyor.
+      Vercel ve Android uygulaması (1.1 ve sonrası) `physics-walkie-talkie-new` servisini
+      kullanır (aktif, main dalı);
+      `physics-walkie-talkie` askıya alınmış durumda; `-1` servisini yalnızca eski Android
+      uygulaması (1.0) kullanıyor, telefonlar güncellenince kapatılabilir.
