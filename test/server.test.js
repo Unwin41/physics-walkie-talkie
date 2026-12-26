@@ -170,6 +170,15 @@ test('each seat only gets its half of the mission', async () => {
   }
 });
 
+test('space exam titles and miss messages never give the question away', () => {
+  // Both texts reach the Operator, who must hear the question over the radio.
+  const clue = /big|hot|cold|ring|red|dust|far|close|small|sun\b|büyük|sıcak|halka|kızıl|uzak/i;
+  for (const level of LEVELS.filter((l) => l.level_type === 'quiz')) {
+    assert.doesNotMatch(level.physics_concept, clue);
+    assert.doesNotMatch(level.feedback.wrong, clue);
+  }
+});
+
 test('server judges a crate push and unlocks the next mission', async () => {
   const ctx = await boot();
   try {
