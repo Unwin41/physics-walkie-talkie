@@ -1,5 +1,6 @@
 -- Physics Walkie-Talkie — Supabase tables.
--- Run once: Supabase dashboard -> SQL Editor -> New query -> paste -> Run.
+-- Run once, and again after an update adds a table (existing data is kept):
+-- Supabase dashboard -> SQL Editor -> New query -> paste -> Run.
 -- The "walkie_" prefix keeps these tables apart from any other project that
 -- shares the same free Supabase database.
 
@@ -23,10 +24,19 @@ create table if not exists public.walkie_exam_attempts (
   answers        jsonb not null default '[]'::jsonb
 );
 
+-- Finished campaigns for the time leaderboard.
+create table if not exists public.walkie_leaderboard (
+  key            text primary key,        -- ROOM|campaign start
+  team           text not null,           -- call signs
+  total_seconds  numeric not null,        -- sum of the best time per mission
+  finished_at    timestamptz not null
+);
+
 -- Only the game server (service_role key) may read or write. With RLS on and no
 -- policies, the public anon key sees nothing, so student answers stay private.
 alter table public.walkie_rooms enable row level security;
 alter table public.walkie_exam_attempts enable row level security;
+alter table public.walkie_leaderboard enable row level security;
 
 -- Pre/post side by side for each student: Table Editor -> walkie_exam_results
 -- -> Export to CSV gives the research spreadsheet.

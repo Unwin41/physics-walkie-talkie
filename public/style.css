@@ -1972,6 +1972,8 @@ body.notebook-theme {
 /* Victory Screen */
 .victory-card {
   max-width: 600px;
+  max-height: 92vh;
+  overflow-y: auto;
 }
 
 .victory-stamp {
@@ -2016,7 +2018,7 @@ body.notebook-theme {
 }
 
 /* ==========================================================================
-   STATUS, STARS, LEVEL SELECT, NOTEBOOK, RECONNECT
+   STATUS, TIMES, LEVEL SELECT, NOTEBOOK, RECONNECT
    ========================================================================== */
 
 /* ==================== HEADER: LATENCY + PARTNER STATUS ==================== */
@@ -2102,27 +2104,18 @@ body.notebook-theme {
 }
 .btn-listen-nb:hover { color: var(--color-terracotta); }
 
-/* ==================== MODAL STARS ==================== */
-.modal-stars-box {
+/* ==================== MODAL TIME ==================== */
+.modal-time-box {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
   margin: 6px 0 14px;
 }
+.modal-time-label { font-size: 0.9rem; color: var(--color-slate-muted); }
+.modal-time-box .time-value { font-size: 2.2rem; line-height: 1; }
+.time-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
-.star-row { display: flex; gap: 6px; justify-content: center; }
-
-.star-row svg {
-  filter: drop-shadow(1px 1px 0px rgba(var(--rgb-charcoal), 0.25));
-  animation: starPop 0.45s var(--elastic-bounce) backwards;
-}
-.star-row svg:nth-child(1) { animation-delay: 0.05s; }
-.star-row svg:nth-child(2) { animation-delay: 0.2s; }
-.star-row svg:nth-child(3) { animation-delay: 0.35s; }
-
-@keyframes starPop {
-  from { transform: scale(0) rotate(-40deg); }
-  to { transform: scale(1) rotate(0deg); }
-}
 
 /* ==================== LEVEL SELECT DASHBOARD ==================== */
 .level-select-card {
@@ -2214,7 +2207,7 @@ body.notebook-theme {
   padding: 2px 8px;
 }
 
-.level-card-stars { display: flex; gap: 2px; min-height: 12px; }
+.level-card-time { font-family: var(--font-mono); min-height: 1em; line-height: 1; }
 
 .level-lock-icon {
   position: absolute;
@@ -2435,26 +2428,24 @@ input:focus-visible {
 /* Push the surveillance canvas above its scanline overlay stacking context cleanly */
 #mini-canvas-wrapper { isolation: isolate; }
 
-/* ==================== VICTORY STAR SUMMARY ==================== */
-.victory-stars-summary { margin: 18px 0 8px; }
+/* ==================== VICTORY TIMES ==================== */
+.victory-times { margin: 18px 0 8px; }
 
-.victory-stars-grid {
-  display: flex;
-  flex-direction: column;
+.victory-times-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
   gap: 6px;
-  max-width: 300px;
-  margin: 0 auto;
 }
 
 .victory-level-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 8px;
   background: var(--color-paper);
   border: 2px dashed var(--color-slate-muted);
   border-radius: 10px;
-  padding: 5px 14px;
+  padding: 5px 10px;
 }
 
 .victory-level-row .level-label {
@@ -2463,7 +2454,15 @@ input:focus-visible {
   font-weight: 700;
 }
 
-.victory-level-row .star-row svg { width: 15px; height: 15px; }
+.victory-total-row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding: 8px 14px;
+  border-top: 2px solid var(--color-charcoal);
+  font-size: 1.3rem;
+}
+.victory-board-title { margin-top: 18px; }
 
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 900px) {
@@ -3196,7 +3195,7 @@ canvas:focus-visible {
 }
 .leaderboard-row {
   display: grid;
-  grid-template-columns: 34px 1fr auto auto;
+  grid-template-columns: 34px 1fr auto;
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
@@ -3227,13 +3226,11 @@ canvas:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.leaderboard-solved { color: var(--color-slate-muted); font-size: 0.9em; white-space: nowrap; text-align: left; }
+.leaderboard-own { border-color: var(--color-terracotta); border-width: 3px; }
 .leaderboard-time { font-family: 'Space Mono', monospace; font-weight: bold; white-space: nowrap; }
 
 @media (max-width: 520px) {
-  .leaderboard-row { grid-template-columns: 30px 1fr auto; row-gap: 2px; }
-  .leaderboard-solved { grid-column: 2; grid-row: 2; }
-  .leaderboard-time { grid-column: 3; grid-row: 1 / span 2; }
+  .leaderboard-row { grid-template-columns: 30px 1fr auto; }
 }
 
 /* ==========================================================================
@@ -3355,7 +3352,7 @@ textarea {
 /* ---- Mission archive: locked cards are quiet, the current one leads ---- */
 .level-card.current::after { display: none; }
 .level-card.locked .level-card-surface:empty,
-.level-card.locked .level-card-stars { display: none; }
+.level-card.locked .level-card-time { display: none; }
 .level-card.locked { opacity: 0.7; }
 .level-card:hover { transform: none; }
 .level-card.unlocked:hover { box-shadow: var(--shadow-card); background-color: var(--color-paper-card); }

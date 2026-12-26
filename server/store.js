@@ -1,6 +1,6 @@
 /**
- * JSON-file persistence for campaigns (data/rooms.json) and CLIL test
- * attempts (data/exams.json).
+ * JSON-file persistence for campaigns (data/rooms.json), CLIL test attempts
+ * (data/exams.json) and finished campaign times (data/leaderboard.json).
  *
  * Writes are asynchronous and coalesced: a burst of saves while one write is
  * in flight becomes a single follow-up write, so a busy classroom never
@@ -80,7 +80,7 @@ function createJsonFile(filePath, key, serialize) {
 // ---------------- campaign persistence (survives server restarts) ----------
 // Rooms live in memory and die with the process. A classroom that loses the
 // server mid-campaign should not replay twenty-five missions: finished missions,
-// stars and the current level are mirrored to data/rooms.json, and a offline
+// times and the current level are mirrored to data/rooms.json, and a offline
 // student can revive it by typing the same 4-character frequency again — with
 // their old call sign, they even land back on their own seat.
 
@@ -260,4 +260,53 @@ function createExamStore(dataDir, remote = null) {
   };
 }
 
-module.exports = { createRoomStore, createExamStore, SAVE_TTL_MS };
+// ---------------- time leaderboard (data/leaderboard.json) ----------
+// Kept apart from the campaigns: those expire after a day and "Play Again"
+// clears them, while a finished team stays on the board.
+
+function createTimeStore(dataDir, remote = null) {
+  /** campaign key -> { team, total, finishedAt } */
+  const finished = new Map();
+
+  const file = createJsonFile(path.join(dataDir, 'leaderboard.json'), 'finished', () => Object.fromEntries(finished));
+
+  /** Keep the faster of two totals for one campaign. */
+  function merge(key, entry) {
+    if (!entry || typeof entry.total !== 'number') return false;
+    const current = finished.get(key);
+    if (current && current.total <= entry.total) return false;
+    finished.set(key, entry);
+    return true;
+  }
+
+  Object.entries(file.load()).forEach(([key, entry]) => merge(key, entry));
+
+  return {
+    finished,
+    /** Merge totals stored in Supabase into memory (boot only). */
+    async loadRemote() {
+      if (!remote) return;
+      try {
+        const rows = await remote.selectAll('leaderboard');
+        (rows || []).forEach((r) => merge(r.key, {
+          team: r.team, total: Number(r.total_seconds), finishedAt: Date.parse(r.finished_at)
+        }));
+      } catch (err) {
+        console.warn('Supabase load failed (leaderboard):', err && err.message);
+      }
+    },
+    /** Record a finished campaign; a slower total than before is ignored. */
+    record(key, { team, total }) {
+      const finishedAt = Date.now();
+      if (!merge(key, { team, total, finishedAt })) return;
+      file.save();
+      pushRemote(remote, 'leaderboard', [
+        { key, team, total_seconds: total, finished_at: new Date(finishedAt).toISOString() }
+      ]);
+    },
+    flushSync: file.flushSync,
+    idle: file.idle
+  };
+}
+
+module.exports = { createRoomStore, createExamStore, createTimeStore, SAVE_TTL_MS };

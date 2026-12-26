@@ -32,8 +32,6 @@ function bootGame() {
     physicsEngine: null,
     effectsCannon: null,
     // Scoring
-    levelErrors: 0,
-    levelStars: {}, // { [levelNum]: stars }
     allVocab: {}, // Accumulated vocabulary across levels
     // Co-op
     latencyMs: 0,
@@ -95,7 +93,6 @@ function bootGame() {
   // Lives in the public/sfx.js module.
   const sfx = new window.SoundFX(() => state.audioEnabled);
   const MissionUI = window.MissionUI; // shared mission screens (mission-ui.js)
-  const { calculateStars, renderStars } = MissionUI;
 
   document.addEventListener('click', (e) => {
     if (e.target.closest('button')) sfx.playClick();
@@ -206,13 +203,16 @@ function bootGame() {
     statTargetForce: document.getElementById('stat-target-force'),
     statTargetRow: document.getElementById('stat-target-row'),
     statTimeTaken: document.getElementById('stat-time-taken'),
-    modalStarsBox: document.getElementById('modal-stars-box'),
+    modalTimeBox: document.getElementById('modal-time-box'),
+    modalTimeValue: document.getElementById('modal-time-value'),
+    statTimeRow: document.getElementById('stat-time-row'),
     partnerStatusText: document.getElementById('partner-status-text'),
     btnModalRetry: document.getElementById('btn-modal-retry'),
     btnModalNext: document.getElementById('btn-modal-next'),
     btnModalSwapRoles: document.getElementById('btn-modal-swap-roles'),
     victoryModal: document.getElementById('victory-modal'),
-    victoryStarsSummary: document.getElementById('victory-stars-summary'),
+    victoryTimes: document.getElementById('victory-times'),
+    victoryLeaderboard: document.getElementById('victory-leaderboard'),
     btnPlayAgain: document.getElementById('btn-play-again'),
     notebookOverlay: document.getElementById('notebook-overlay'),
     notebookVocabList: document.getElementById('notebook-vocab-list'),
@@ -257,8 +257,8 @@ function bootGame() {
   }
 
   // ==================== TIMER ====================
-  function startMissionTimer() {
-    missionTimer.start();
+  function startMissionTimer(level) {
+    missionTimer.start((level && level.time_spent) || 0);
   }
 
   function stopMissionTimer() {
@@ -347,12 +347,13 @@ function bootGame() {
   // so a demonstrator can jump into level 11 without the campaign grind.
   function populateLevelGrid(data) {
     state.levelListData = data;
+    const times = data.levelTimes || {};
     MissionUI.renderLevelGrid(el.levelSelectGrid, (data.levels || []).map((lvl) => ({
       number: lvl.level_number,
       type: lvl.level_type,
       surface: lvl.surface_type,
       unlocked: state.openAllLevels || lvl.level_number <= data.unlockedLevels,
-      stars: (data.levelStars && data.levelStars[lvl.level_number]) || 0,
+      time: lvl.level_number in times ? MissionUI.formatTime(times[lvl.level_number]) : '',
       current: lvl.level_number === state.currentLevelNumber
     })), {
       onPick: (number) => socket.emit('select_level', { level_number: number, force: state.openAllLevels }),
@@ -382,10 +383,6 @@ function bootGame() {
   socket.on('select_level_error', (data) => {
     sfx.playErrorThud();
     showNotification(data.message);
-  });
-
-  socket.on('stars_reported', (data) => {
-    state.levelStars = data.levelStars || state.levelStars;
   });
 
   // ==================== RECONNECT OVERLAY ====================
@@ -620,7 +617,6 @@ function bootGame() {
     state.levelData = level;
     state.currentLevelNumber = level.level_number;
     state.totalLevels = level.total_levels;
-    state.levelErrors = 0;
 
     el.levelCounterDisplay.textContent = `Level ${level.level_number} of ${level.total_levels}`;
     el.levelConceptDisplay.textContent = level.physics_concept;
@@ -644,7 +640,7 @@ function bootGame() {
       return;
     }
 
-    startMissionTimer();
+    startMissionTimer(level);
 
     showView('game');
     sfx.playRogerBeep();
@@ -1379,7 +1375,7 @@ function bootGame() {
     const eng = state.physicsEngine;
     if (eng && eng.state.isSimulating) return; // the previous shot is still sliding
     // A double click used to send two shots before the first verdict came
-    // back; the server counted both, so one miss cost two errors (stars).
+    // back; the server counted both, so one miss counted twice.
     if (state.forcePending) return;
     const force = eng.state.appliedForce;
     if (force <= 0) { showNotification('Please drag the vector arrow or dial to apply a force first.'); return; }
@@ -1538,10 +1534,6 @@ function bootGame() {
     state.forcePending = false;
     if (state.physicsEngine && state.physicsEngine.state.isSimulating) return;
 
-    if (evaluation.outcome !== 'success') {
-      state.levelErrors++;
-    }
-
     // Shadow, mirror, exam + ramp rounds have no crate to animate: both
     // players get the verdict now. The Operator's sun/strip/cart keeps its
     // verdict ring via applyOutcome.
@@ -1590,19 +1582,12 @@ function bootGame() {
     });
 
     const success = evalResult.outcome === 'success';
-    let stars = 0;
-    if (success) {
-      state.effectsCannon.burst(85);
-      // Star authority on the server: use its verdict when the packet carries
-      // one (it does since the server-counted build); fall back to the local
-      // tally only for a packet from an older server.
-      stars = typeof evalResult.stars === 'number'
-        ? evalResult.stars
-        : calculateStars(timerResult.seconds, state.levelErrors);
-      state.levelStars[state.currentLevelNumber] = stars;
-    }
+    if (success) state.effectsCannon.burst(85);
 
-    MissionUI.paintVerdictBanner(el, evalResult, { stars, sfx });
+    // The server's clock is the one that counts for the leaderboard; the local
+    // one only covers a packet from an older server.
+    const time = typeof evalResult.time === 'number' ? evalResult.time : timerResult.seconds;
+    MissionUI.paintVerdictBanner(el, evalResult, { time, sfx });
     if (el.btnModalSwapRoles) el.btnModalSwapRoles.classList.toggle('hidden', !success);
     refreshIcons();
   }
@@ -1634,7 +1619,6 @@ function bootGame() {
     el.displayRole.textContent = state.role === 'guide' ? 'Guide' : 'Operator';
 
     state.levelSelectShown = true;   // skip the dashboard; jump straight into the level
-    state.levelErrors = 0;
     state.lastShadowPacket = null;
     state.lastMirrorPacket = null;
     state.lastRampPacket = null;
@@ -1719,8 +1703,8 @@ function bootGame() {
     if (state.role === 'guide') socket.emit('state_request');
 
     // The report modal stopped the clock; the swapped replay gets a fresh one
-    // (the server restarts its star clock at the same moment).
-    startMissionTimer();
+    // (the server restarts its clock at the same moment).
+    startMissionTimer(data.level);
     state.forcePending = false;
     showSwapOverlay(data);
     sfx.playRogerBeep();
@@ -1745,31 +1729,19 @@ function bootGame() {
   }
 
   // ==================== GAME COMPLETE ====================
-  socket.on('game_completed', () => {
+  socket.on('game_completed', (data) => {
     sfx.playSuccessChime();
     state.effectsCannon.burst(140);
     el.feedbackModal.classList.add('hidden');
     el.victoryModal.classList.remove('hidden');
 
-    if (el.victoryStarsSummary) {
-      let summaryHTML = '<div class="victory-stars-grid">';
-      for (let i = 1; i <= state.totalLevels; i++) {
-        const stars = state.levelStars[i] || 0;
-        summaryHTML += `<div class="victory-level-row">
-          <span class="level-label">Level ${i}</span>
-          ${renderStars(stars)}
-        </div>`;
-      }
-      summaryHTML += '</div>';
-      el.victoryStarsSummary.innerHTML = summaryHTML;
-    }
+    MissionUI.renderTimeSummary(el.victoryTimes, data.levelTimes, state.totalLevels, data.total);
+    MissionUI.renderLeaderboard(el.victoryLeaderboard, data.leaderboard);
     refreshIcons();
   });
 
   el.btnPlayAgain.addEventListener('click', () => {
     el.victoryModal.classList.add('hidden');
-    state.levelStars = {};
-    state.levelErrors = 0;
     state.levelSelectShown = false; // Show the mission dashboard again
     socket.emit('restart_game');
   });
@@ -1856,43 +1828,9 @@ function bootGame() {
   }
 
   // ==================== LEADERBOARD OVERLAY ====================
-  function formatRaceTime(seconds) {
-    if (seconds < 60) return `${seconds.toFixed(1)}s`;
-    const m = Math.floor(seconds / 60);
-    const rest = seconds - m * 60;
-    return `${m}:${rest < 10 ? '0' : ''}${rest.toFixed(1)}`;
-  }
-
-  function renderLeaderboard(data) {
-    const list = el.leaderboardList;
-    if (!list) return;
-    const teams = (data && data.teams) || [];
-    list.innerHTML = '';
-    if (!teams.length) {
-      list.innerHTML = '<p class="notebook-empty">No missions solved yet. Be the first team on the board</p>';
-      return;
-    }
-    teams.forEach((row, i) => {
-      const item = document.createElement('div');
-      item.className = `leaderboard-row${i < 3 ? ` leaderboard-top-${i + 1}` : ''}`;
-      const rank = document.createElement('span');
-      rank.className = 'leaderboard-rank';
-      rank.textContent = String(i + 1);
-      const team = document.createElement('span');
-      team.className = 'leaderboard-team';
-      team.textContent = row.team; // call signs are student input: never innerHTML
-      const solved = document.createElement('span');
-      solved.className = 'leaderboard-solved';
-      solved.textContent = `${row.solved}/${data.totalLevels} missions`;
-      const time = document.createElement('span');
-      time.className = 'leaderboard-time';
-      time.textContent = formatRaceTime(row.total);
-      item.append(rank, team, solved, time);
-      list.appendChild(item);
-    });
-  }
-
-  socket.on('leaderboard_data', renderLeaderboard);
+  socket.on('leaderboard_data', (data) => {
+    if (el.leaderboardList) MissionUI.renderLeaderboard(el.leaderboardList, data);
+  });
 
   if (el.btnOpenLeaderboard) {
     el.btnOpenLeaderboard.addEventListener('click', () => {

@@ -111,6 +111,47 @@ test('co-op crate: a weak push stalls, the target force lands', async () => {
   await closeAll(guide, operator);
 });
 
+test('times replace stars: verdict, archive, victory screen and leaderboard', async () => {
+  const { guide, operator } = await openPair(25);
+  await operator.waitForFunction(() => !!window.__rampEngine);
+  const code = (await guide.textContent('#display-room-code')).trim();
+  const room = server.rooms.get(code);
+  for (let n = 1; n < 25; n++) room.levelTimes[n] = 10 + n;
+  server.timeStore.record('ZZZZ|1', { team: 'Slow & Steady', total: 9999 });
+
+  const rd = require('../../public/levels.json')[24].ramp_data;
+  const RampEval = require('../../public/ramp-eval.js');
+  const angle = Array.from({ length: 90 }, (_, a) => a).find((a) => RampEval.outcomeFor(a, rd) === 'success');
+  await operator.evaluate((a) => {
+    window.__rampEngine.setAngle(a);
+    window.__rampEngine.emitRampUpdate(true); // past the 30 FPS throttle
+  }, angle);
+  await guide.waitForFunction((a) => {
+    const t = window.__rampEngine && window.__rampEngine.lastMiniTelemetry;
+    return t && Math.abs(t.angle - a) < 0.05;
+  }, angle);
+  await guide.click('#btn-guide-lock-ramp');
+  assert.equal((await verdict(operator)).title, 'Mission complete');
+  assert.match(await operator.textContent('#modal-time-value'), /^\d+\.\ds$/);
+  assert.equal(await operator.locator('#feedback-modal polygon').count(), 0);
+
+  await operator.click('#btn-modal-next');
+  await guide.waitForSelector('#victory-modal:not(.hidden)');
+  assert.equal(await guide.locator('.victory-level-row').count(), 25);
+  const total = (await guide.textContent('.victory-total-row .time-value')).trim();
+  assert.match(total, /^9:\d\d\.\d$/);
+  const own = guide.locator('#victory-leaderboard .leaderboard-own');
+  assert.equal((await own.locator('.leaderboard-team').textContent()), 'Echo & Bravo');
+  assert.equal((await own.locator('.leaderboard-time').textContent()), total);
+
+  const visitor = await openPage();
+  await visitor.goto(`${base}/index.html`);
+  await visitor.click('#btn-open-leaderboard');
+  await visitor.waitForSelector('#leaderboard-list .leaderboard-row');
+  assert.deepEqual(await visitor.locator('#leaderboard-list .leaderboard-team').allTextContents(), ['Echo & Bravo', 'Slow & Steady']);
+  await closeAll(guide, operator, visitor);
+});
+
 test('co-op space exam: a miss shows the picked planet, never the answer', async () => {
   const { guide, operator } = await openPair(6);
   await operator.click('.quiz-option-btn:has-text("Mars")');
