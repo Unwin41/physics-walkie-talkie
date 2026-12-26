@@ -12,7 +12,7 @@ const express = require('express');
 const { Server } = require('socket.io');
 
 const { TOTAL_LEVELS } = require('./levels');
-const { createRoomStore, createExamStore } = require('./store');
+const { createRoomStore, createExamStore, createTimeStore } = require('./store');
 const { supabaseFromEnv } = require('./supabase');
 const { mountExam } = require('./exam');
 const { attachRooms } = require('./rooms');
@@ -32,8 +32,9 @@ function createServer(options = {}) {
   const remote = options.supabase !== undefined ? options.supabase : supabaseFromEnv();
   const roomStore = createRoomStore(dataDir, remote);
   const examStore = createExamStore(dataDir, remote);
+  const timeStore = createTimeStore(dataDir, remote);
   // Saved campaigns/attempts come back from Supabase before the first player.
-  const ready = Promise.all([roomStore.loadRemote(), examStore.loadRemote()]);
+  const ready = Promise.all([roomStore.loadRemote(), examStore.loadRemote(), timeStore.loadRemote()]);
   /** roomId -> room */
   const rooms = new Map();
 
@@ -60,7 +61,7 @@ function createServer(options = {}) {
   });
 
   mountExam(app, examStore);
-  const protocol = attachRooms(io, { rooms, roomStore });
+  const protocol = attachRooms(io, { rooms, roomStore, timeStore });
 
   return {
     app,
@@ -69,6 +70,7 @@ function createServer(options = {}) {
     rooms,
     roomStore,
     examStore,
+    timeStore,
     /** Resolves with the bound port (pass 0 for a free one). */
     async listen(port) {
       await ready;
@@ -83,11 +85,13 @@ function createServer(options = {}) {
       await ready;
       await roomStore.flush();
       await examStore.idle();
+      await timeStore.idle();
     },
     /** Blocking final save for process exit. */
     flushSync() {
       roomStore.flushSync();
       examStore.flushSync();
+      timeStore.flushSync();
     }
   };
 }

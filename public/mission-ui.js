@@ -1,7 +1,7 @@
 /**
  * Physics Walkie-Talkie — mission UI for the co-op client (app.js).
  *
- * The mission screens: progress tracker, star rows, the live force readout
+ * The mission screens: progress tracker, mission times, leaderboard rows, the live force readout
  * pulse and the verdict modal. Anything here takes its DOM nodes as
  * arguments, so app.js keeps its own `el` map and state.
  *
@@ -9,8 +9,6 @@
  */
 (function () {
   'use strict';
-
-  const STAR_POINTS = '12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26';
 
   // ==================== MODAL SVG ICONS ====================
   const ICONS = {
@@ -77,29 +75,50 @@
     ramp: (e) => `Board at ${e.playerAngle}°, coast ${e.runLength} steps.`
   };
 
-  function calculateStars(elapsedSeconds, errors) {
-    if (errors === 0 && elapsedSeconds < 20) return 3;
-    if (errors <= 1 || elapsedSeconds < 40) return 2;
-    return 1;
-  }
-
   function formatElapsed(seconds) {
     return seconds >= 60 ? `${Math.floor(seconds / 60)}m ${seconds % 60}s` : `${seconds}s`;
   }
 
-  function renderStars(count) {
-    const star = (fill) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="${fill}" stroke="#2B3539" stroke-width="1.5"><polygon points="${STAR_POINTS}"/></svg>`;
-    let html = '<div class="star-row">';
-    for (let i = 1; i <= 3; i++) html += star(i <= count ? '#E8B949' : '#D9D0C8');
-    return html + '</div>';
+  /** A recorded time in tenths of a second: "8.4s", "1:05.2". */
+  function formatTime(seconds) {
+    if (seconds < 60) return `${seconds.toFixed(1)}s`;
+    const m = Math.floor(seconds / 60);
+    const rest = (seconds - m * 60).toFixed(1);
+    return `${m}:${rest.padStart(4, '0')}`;
   }
 
-  function renderStarsMini(count) {
-    let html = '';
-    for (let i = 1; i <= 3; i++) {
-      html += `<svg width="11" height="11" viewBox="0 0 24 24" fill="${i <= count ? '#E8B949' : 'none'}" stroke="#2B3539" stroke-width="2"><polygon points="${STAR_POINTS}"/></svg>`;
+  /** Leaderboard rows into `list`; `data` is the server's leaderboard payload. */
+  function renderLeaderboard(list, data) {
+    const teams = (data && data.teams) || [];
+    list.innerHTML = '';
+    if (!teams.length) {
+      list.innerHTML = '<p class="notebook-empty">No team has finished every mission yet. Be the first on the board</p>';
+      return;
     }
-    return html;
+    teams.forEach((row) => {
+      const item = document.createElement('div');
+      item.className = `leaderboard-row${row.rank <= 3 ? ` leaderboard-top-${row.rank}` : ''}${row.own ? ' leaderboard-own' : ''}`;
+      const cell = (name, text) => {
+        const span = document.createElement('span');
+        span.className = `leaderboard-${name}`;
+        span.textContent = text; // call signs are student input: never innerHTML
+        item.appendChild(span);
+      };
+      cell('rank', String(row.rank));
+      cell('team', row.team);
+      cell('time', formatTime(row.total));
+      list.appendChild(item);
+    });
+  }
+
+  /** Every mission's time and the campaign total (null while one is missing). */
+  function renderTimeSummary(box, levelTimes, totalLevels, total) {
+    const row = (label, time) => `<span class="level-label">${label}</span><span class="time-value">${typeof time === 'number' ? formatTime(time) : '–'}</span>`;
+    let html = '<div class="victory-times-grid">';
+    for (let i = 1; i <= totalLevels; i++) html += `<div class="victory-level-row">${row(`Level ${i}`, levelTimes[i])}</div>`;
+    html += `</div><div class="victory-total-row">${row('Total time', total)}</div>`;
+    if (total === null) html += '<p class="section-desc">Solve every mission to put your team on the leaderboard.</p>';
+    box.innerHTML = html;
   }
 
   /** Restart the readout's CSS tick animation. */
@@ -184,11 +203,11 @@
   }
 
   /**
-   * Fill the verdict modal's banner half (theme, stamp, title, icon, stars,
-   * retry/next buttons), play the matching sound and open the modal. `stars`
-   * is the award for a success and ignored on a miss.
+   * Fill the verdict modal's banner half (theme, stamp, title, icon, time,
+   * retry/next buttons), play the matching sound and open the modal. `time`
+   * is the solve time in seconds and ignored on a miss.
    */
-  function paintVerdictBanner(el, evaluation, { stars, sfx }) {
+  function paintVerdictBanner(el, evaluation, { time, sfx }) {
     const success = evaluation.outcome === 'success';
     const banner = success
       ? { stamp: 'LEVEL COMPLETED', title: 'Mission complete', svg: ICONS.success }
@@ -202,10 +221,10 @@
     el.modalTitle.textContent = banner.title;
     el.modalIcon.innerHTML = banner.svg;
 
-    if (el.modalStarsBox) {
-      if (success) el.modalStarsBox.innerHTML = renderStars(stars);
-      el.modalStarsBox.classList.toggle('hidden', !success);
-    }
+    if (success) el.modalTimeValue.textContent = formatTime(time);
+    el.modalTimeBox.classList.toggle('hidden', !success);
+    // The big time replaces the small row of the force report.
+    el.statTimeRow.classList.toggle('hidden', success);
     el.btnModalRetry.classList.toggle('hidden', success);
     el.btnModalNext.classList.toggle('hidden', !success);
 
@@ -334,7 +353,7 @@
 
   /**
    * The mission archive grid. `cards` are { number, type, surface, unlocked,
-   * stars, current }; `onPick(number)` runs for an open card, `onLocked(number)`
+   * time, current }; `onPick(number)` runs for an open card, `onLocked(number)`
    * for a locked one.
    */
   function renderLevelGrid(grid, cards, { onPick, onLocked }) {
@@ -343,11 +362,11 @@
     cards.forEach((c) => {
       const card = document.createElement('button');
       card.className = `level-card elastic-btn ${c.unlocked ? 'unlocked' : 'locked'} ${c.current ? 'current' : ''}`;
-      card.setAttribute('aria-label', `Mission ${c.number}, ${c.unlocked ? levelCardLabel(c.type, c.surface) : 'locked'}, ${c.stars} of 3 stars`);
+      card.setAttribute('aria-label', `Mission ${c.number}, ${c.unlocked ? levelCardLabel(c.type, c.surface) : 'locked'}${c.time ? `, best time ${c.time}` : ''}`);
       card.innerHTML = `
         <span class="level-card-num">${c.number}</span>
         <span class="level-card-surface">${c.unlocked ? levelCardLabel(c.type, c.surface) : ''}</span>
-        <span class="level-card-stars">${renderStarsMini(c.stars)}</span>
+        <span class="level-card-time">${c.time}</span>
         ${c.unlocked ? '' : `<span class="level-lock-icon">${LOCK_SVG}</span>`}
       `;
       card.addEventListener('click', () => (c.unlocked ? onPick(c.number) : onLocked(c.number)));
@@ -365,10 +384,10 @@
     paintLabReadouts,
     levelCardLabel,
     renderLevelGrid,
-    calculateStars,
     formatElapsed,
-    renderStars,
-    renderStarsMini,
+    formatTime,
+    renderLeaderboard,
+    renderTimeSummary,
     pulseDynValue,
     renderProgressTracker,
     missBanner,

@@ -84,19 +84,21 @@ sınıfı (kontrol) aynı konuları geleneksel yöntemle işler. Her iki sınıf
 PRE ve POST uygulanır; ortalama kazanç (POST−PRE) iki grup arasında
 karşılaştırılır ve madde analizi ile desteklenir.
 
-## Kampanya dayanıklılığı ve yıldız otoritesi
+## Kampanya dayanıklılığı, görev süreleri ve liderlik tablosu
 
 - **Kampanya kalıcılığı:** her oda, ilerlemesi (görev indeksi, açılan görevler,
-  yıldızlar, etkinlik defteri) ve koltuk çağrı adlarıyla
+  görev süreleri) ve koltuk çağrı adlarıyla
   `data/rooms.json`'a yazılır (1,5 sn aralıklı debounce, asenkron yazma +
   kapanışta senkron flush, 24 saat TTL, atomik tmp+rename). Sunucu çöksüp yeniden başladığında
   öğrenciler aynı 4 karakterlik frekansı girip kaldıkları görevden devam eder;
   kendi çağrı adlarını yazanlar koltuklarına (rolüne) geri oturur.
-- **Yıldız otoritesi sunucudadır:** her "başarılı" kararı sunucu tarafından
-  verilirken süreyi (görev saati) ve başarısız deneme sayısını sunucunun
-  kendi karnesi belirler; istemcinin `report_stars` talebi yalnızca
-  sunucunun doğruladığı değere kadar yükseltilebilir — hileli istemci kendine
-  daha çok yıldız yazamaz.
+- **Süreyi sunucu ölçer:** her görevin süresi son (yeniden) başlatmadan
+  başarıya kadar sunucuda tutulur; hileli istemci daha kısa süre yazamaz.
+  Tekrar oynanan görevde takımın en iyi süresi kalır.
+- **Süre liderlik tablosu:** 25 görevin hepsi bitince en iyi süreler toplanır ve
+  takım tabloya girer (en düşük toplam birinci). Yarım kalan kampanyalar
+  listelenmez. Kayıt `data/leaderboard.json`'da ve varsa Supabase'deki
+  `walkie_leaderboard` tablosunda kalıcıdır; "Tekrar Oyna" takımı tablodan silmez.
 
 ## Nasıl çalıştırılır
 
@@ -158,6 +160,7 @@ project/
 ├── exam-bank.json         # 20 soruluk ön/son test havuzu + CEVAP ANAHTARI
 │                          #   (bilerek public/ dışında: statik indirilemez)
 ├── data/                  # sunucu çalışırken oluşur: rooms.json (kampanya kaydı),
+│                          # leaderboard.json (biten kampanyaların toplam süreleri),
 │                          #   exams.json (ön/son test denemeleri)
 └── public/
     ├── index.html         # co-op lobi + Guide / Operator HUD

@@ -257,7 +257,7 @@
         <div class="tape-strip top-tape"></div>
         <div class="stamp-badge">MISSION ARCHIVE</div>
         <h2 class="section-heading">Choose a mission</h2>
-        <p class="section-desc">Solve a mission fast and with few mistakes to earn more stars. Finish a mission to unlock the next one.</p>
+        <p class="section-desc">Solve each mission as fast as you can. When every mission is done, your best times are added up for the leaderboard. Finish a mission to unlock the next one.</p>
         <div id="level-select-grid" class="level-select-grid">
         </div>
         <div class="modal-actions">
@@ -730,7 +730,9 @@
       <h3 id="modal-title" class="modal-heading">Mission complete</h3>
       <div class="modal-icon-badge" id="modal-icon">
       </div>
-      <div id="modal-stars-box" class="modal-stars-box hidden">
+      <div id="modal-time-box" class="modal-time-box hidden">
+        <span class="modal-time-label">Your time</span>
+        <strong id="modal-time-value" class="time-value">0.0s</strong>
       </div>
       <p id="modal-message" class="modal-text">Mission report will appear here.</p>
       
@@ -743,7 +745,7 @@
           <span>Target Force:</span>
           <strong id="stat-target-force">0.0 N</strong>
         </div>
-        <div class="stat-row">
+        <div class="stat-row" id="stat-time-row">
           <span>Time Taken:</span>
           <strong id="stat-time-taken">0s</strong>
         </div>
@@ -774,8 +776,9 @@
       <p class="modal-text">
         You and your partner finished the whole campaign: force and friction, the space exam, shadows, mirrors and ramps, all over the radio in English.
       </p>
-      <div id="victory-stars-summary" class="victory-stars-summary">
-      </div>
+      <div id="victory-times" class="victory-times"></div>
+      <h3 class="victory-board-title">Leaderboard</h3>
+      <div id="victory-leaderboard" class="leaderboard-list"></div>
       <button id="btn-play-again" class="btn btn-primary elastic-btn">
         <iconify-icon icon="pixelarticons:reload" class="btn-icon"></iconify-icon>
         <span>Play Again (Tekrar Oyna)</span>
@@ -825,7 +828,7 @@
       <div class="tape-strip top-tape"></div>
       <div class="stamp-badge">Fastest teams</div>
       <h3 id="leaderboard-title" class="modal-heading">Leaderboard</h3>
-      <p class="section-desc">Most missions solved wins; ties go to the lower total time (each team's best time per mission).</p>
+      <p class="section-desc">Teams that finished every mission, ranked by total time (their best time on each mission, added up).</p>
       <div id="leaderboard-list" class="leaderboard-list" aria-live="polite">
         <!-- Populated dynamically via app.js -->
       </div>

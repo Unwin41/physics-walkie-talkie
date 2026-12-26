@@ -13,8 +13,10 @@ const path = require('path');
 const { io: connect } = require('socket.io-client');
 
 const { createServer } = require('../server/index');
+const { buildLeaderboard } = require('../server/leaderboard');
 const LEVELS = require('../public/levels.json');
 const MirrorEval = require('../public/mirror-eval.js');
+const RampEval = require('../public/ramp-eval.js');
 
 async function boot(options = {}) {
   const dataDir = options.dataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'pwt-test-'));
@@ -197,7 +199,7 @@ test('server judges a crate push and unlocks the next mission', async () => {
     p.operator.emit('submit_force', { force: op.target_force });
     const win = await result;
     assert.equal(win.outcome, 'success');
-    assert.ok(win.stars >= 1 && win.stars <= 3);
+    assert.ok(win.time >= 0 && win.time < 5);
 
     const list = once(p.guide, 'level_list_data');
     p.guide.emit('level_list');
@@ -236,7 +238,7 @@ test('a solve records the team\'s best time for the leaderboard', async () => {
     await solve();
     assert.equal((await feed()).levelTimes[1], first);
 
-    // A fresh campaign wipes the times with the stars.
+    // A fresh campaign wipes the times.
     const reset = once(p.guide, 'level_start');
     p.guide.emit('restart_game');
     await reset;
@@ -246,25 +248,80 @@ test('a solve records the team\'s best time for the leaderboard', async () => {
   }
 });
 
-test('the lobby leaderboard ranks teams without leaking room codes', async () => {
+/** Solve the last mission with every other one already timed at 10 s. */
+async function finishCampaign(ctx, p) {
+  const room = ctx.instance.rooms.get(p.roomId);
+  for (let n = 1; n < LEVELS.length; n++) room.levelTimes[n] = 10;
+  await selectLevel(p, LEVELS.length);
+  const rd = LEVELS[LEVELS.length - 1].ramp_data;
+  const angle = Array.from({ length: 90 }, (_, a) => a).find((a) => RampEval.outcomeFor(a, rd) === 'success');
+  const result = once(p.guide, 'evaluation_result');
+  p.guide.emit('submit_ramp', { angle });
+  assert.equal((await result).outcome, 'success');
+}
+
+async function askBoard(ctx) {
+  const visitor = ctx.client();
+  const reply = once(visitor, 'leaderboard_data');
+  visitor.emit('leaderboard_request');
+  return reply;
+}
+
+test('only a finished campaign reaches the leaderboard, with its summed time', async () => {
   const ctx = await boot();
+  let again;
   try {
     const p = await pair(ctx);
     const result = once(p.guide, 'evaluation_result');
     p.operator.emit('submit_force', { force: LEVELS[0].operator_data.target_force });
     await result;
+    assert.deepEqual((await askBoard(ctx)).teams, []);
 
-    // Any socket may ask, seated or not.
-    const visitor = ctx.client();
-    const reply = once(visitor, 'leaderboard_data');
-    visitor.emit('leaderboard_request');
-    const board = await reply;
-    assert.equal(board.totalLevels, 25);
-    assert.equal(board.teams.length, 1);
-    assert.equal(board.teams[0].team, 'Echo & Bravo');
-    assert.equal(board.teams[0].solved, 1);
-    assert.equal(typeof board.teams[0].total, 'number');
+    await finishCampaign(ctx, p);
+    const done = once(p.operator, 'game_completed');
+    p.guide.emit('next_level');
+    const { total, levelTimes, leaderboard } = await done;
+    assert.equal(Object.keys(levelTimes).length, 25);
+    assert.ok(total >= 240 && total < 245);
+    assert.deepEqual(leaderboard.teams, [{ rank: 1, team: 'Echo & Bravo', total, own: true }]);
+
+    // The public board never carries the room code.
+    const board = await askBoard(ctx);
+    assert.deepEqual(board.teams, [{ rank: 1, team: 'Echo & Bravo', total }]);
     assert.ok(!JSON.stringify(board).includes(p.roomId));
+
+    // Playing again clears the mission times but not the team's place.
+    const reset = once(p.guide, 'level_start');
+    p.guide.emit('restart_game');
+    await reset;
+    assert.equal((await askBoard(ctx)).teams[0].total, total);
+
+    await ctx.stop();
+    again = await boot({ dataDir: ctx.dataDir });
+    assert.equal((await askBoard(again)).teams[0].total, total);
+  } finally {
+    await (again || ctx).stop();
+  }
+});
+
+test('the board sorts by total and adds the asking team below the top ten', () => {
+  const finished = new Map();
+  for (let i = 1; i <= 12; i++) finished.set(`R${i}|1`, { team: `T${i}`, total: 100 + i });
+  const { teams } = buildLeaderboard(finished, 25, 'R12|1');
+  assert.deepEqual(teams.slice(0, 2).map((t) => t.team), ['T1', 'T2']);
+  assert.equal(teams.length, 11);
+  assert.deepEqual(teams[10], { rank: 12, team: 'T12', total: 112, own: true });
+});
+
+test('finished times come back from Supabase, keeping the faster total', async () => {
+  const supabase = fakeSupabase();
+  let ctx = await boot({ supabase });
+  ctx.instance.timeStore.record('AAAA|1', { team: 'A & B', total: 200 });
+  ctx.instance.timeStore.record('AAAA|1', { team: 'A & B', total: 250 });
+  await ctx.stop();
+  ctx = await boot({ supabase }); // empty data dir, as after a redeploy
+  try {
+    assert.equal((await askBoard(ctx)).teams[0].total, 200);
   } finally {
     await ctx.stop();
   }
@@ -369,7 +426,7 @@ test('a campaign survives a server restart and seats return by call sign', async
 
 /** In-memory stand-in for the Supabase REST client (same two methods). */
 function fakeSupabase() {
-  const tables = { rooms: new Map(), exam_attempts: new Map() };
+  const tables = { rooms: new Map(), exam_attempts: new Map(), leaderboard: new Map() };
   return {
     tables,
     async selectAll(table) {

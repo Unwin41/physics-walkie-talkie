@@ -140,7 +140,7 @@ function levelListPayload(room) {
       surface_type: level.operator_data ? level.operator_data.surface_type : null
     })),
     unlockedLevels: room.unlockedLevels,
-    levelStars: room.levelStars
+    levelTimes: room.levelTimes
   };
 }
 

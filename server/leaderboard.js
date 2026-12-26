@@ -1,10 +1,9 @@
 /**
- * Public "fastest teams" leaderboard for the lobby screen.
+ * Public time leaderboard: teams that solved EVERY mission, fastest total
+ * first. The total is the sum of the team's best time per mission.
  *
- * Built from the best solve time per mission that rooms.js records with the
- * star clock. It is open to every student, so it
- * carries call signs and times only — never a room code, which would let a
- * stranger dial into a team's empty seat.
+ * It is open to every student, so it carries call signs and times only — never
+ * a room code, which would let a stranger dial into a team's empty seat.
  */
 'use strict';
 
@@ -19,53 +18,31 @@ function teamLabel(names) {
   return label || 'Unknown agents';
 }
 
-function liveNames(room) {
-  const saved = room.savedSeats || {};
-  const pick = (role) => (room.players[role] && room.players[role].name) || saved[role];
-  return { guide: pick('guide'), operator: pick('operator') };
-}
-
-function savedNames(state) {
-  return (state.seats || []).reduce((acc, seat) => {
-    if (seat && seat.name) acc[seat.role] = seat.name;
-    return acc;
-  }, {});
-}
-
-function summarize(id, names, levelTimes) {
-  let solved = 0;
+/** Sum of every mission time in seconds, or null while a mission is missing. */
+function campaignTotal(levelTimes, totalLevels) {
   let total = 0;
-  Object.keys(levelTimes || {}).forEach((n) => {
-    const t = levelTimes[n];
-    if (typeof t === 'number' && Number.isFinite(t)) {
-      solved += 1;
-      total += t;
-    }
-  });
-  return solved ? { id, team: teamLabel(names), solved, total: Math.round(total * 10) / 10 } : null;
+  for (let n = 1; n <= totalLevels; n++) {
+    const time = levelTimes[n];
+    if (typeof time !== 'number' || !Number.isFinite(time)) return null;
+    total += time;
+  }
+  return Math.round(total * 10) / 10;
 }
 
 /**
- * Top teams across live and saved campaigns: more missions solved first,
- * then the lower total of best times. The room id only breaks exact ties and
- * is stripped before the rows leave the server.
+ * The board from finished campaigns (key -> { team, total }). The asking
+ * team's row (`ownKey`) is flagged, and added below the top rows when it did
+ * not make them. Keys hold the room code: they break exact ties and stay here.
  */
-function buildLeaderboard(rooms, savedRooms, totalLevels, limit = LEADERBOARD_LIMIT) {
-  const rows = [];
-  rooms.forEach((room) => {
-    const row = summarize(room.id, liveNames(room), room.levelTimes);
-    if (row) rows.push(row);
-  });
-  savedRooms.forEach((state, code) => {
-    if (rooms.has(code)) return;
-    const row = summarize(code, savedNames(state), state.levelTimes);
-    if (row) rows.push(row);
-  });
-  rows.sort((a, b) => (b.solved - a.solved) || (a.total - b.total) || a.id.localeCompare(b.id));
-  return {
-    totalLevels,
-    teams: rows.slice(0, limit).map(({ team, solved, total }) => ({ team, solved, total }))
-  };
+function buildLeaderboard(finished, totalLevels, ownKey = null, limit = LEADERBOARD_LIMIT) {
+  const rows = [...finished.entries()]
+    .sort(([keyA, a], [keyB, b]) => (a.total - b.total) || keyA.localeCompare(keyB))
+    .map(([key, { team, total }], i) => {
+      const row = { rank: i + 1, team, total };
+      if (key === ownKey) row.own = true;
+      return row;
+    });
+  return { totalLevels, teams: rows.filter((row, i) => i < limit || row.own) };
 }
 
-module.exports = { buildLeaderboard, LEADERBOARD_LIMIT };
+module.exports = { buildLeaderboard, campaignTotal, teamLabel, LEADERBOARD_LIMIT };

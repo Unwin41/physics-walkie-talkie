@@ -18,7 +18,7 @@ const ShadowEval = require('../public/shadow-eval.js');
 const MirrorEval = require('../public/mirror-eval.js');
 const RampEval = require('../public/ramp-eval.js');
 const { LEVELS, TOTAL_LEVELS, levelType, levelPayload, levelListPayload } = require('./levels');
-const { buildLeaderboard } = require('./leaderboard');
+const { buildLeaderboard, campaignTotal, teamLabel } = require('./leaderboard');
 
 /** How long a player's seat is held after a dropped connection (ms). */
 const RECONNECT_GRACE_MS = 10000;
@@ -32,17 +32,6 @@ function otherRole(role) {
 
 function roleLabel(role) {
   return role === 'guide' ? 'Guide' : 'Operator';
-}
-
-/**
- * Star rating from server-tracked facts ONLY: the number of failed attempts
- * and the seconds since the mission's last start, counted from the server's
- * own tally — a patched client cannot hand itself gold.
- */
-function starsFor(errors, seconds) {
-  if (errors === 0 && seconds < 20) return 3;
-  if (errors <= 1 || seconds < 40) return 2;
-  return 1;
 }
 
 /** Case-tolerant equality for call signs. */
@@ -90,14 +79,27 @@ function roomUpdatePayload(room) {
 /** The current mission was solved at least once (server-judged). */
 function currentLevelSolved(room) {
   const levelNumber = room.levelIndex + 1;
-  return (room.authoritativeStars[levelNumber] || 0) > 0 || room.unlockedLevels > levelNumber;
+  return levelNumber in room.levelTimes || room.unlockedLevels > levelNumber;
+}
+
+/** Leaderboard key of a campaign: replays in the same room share one row. */
+function campaignKey(room) {
+  return `${room.id}|${room.createdAt}`;
+}
+
+/** Call signs by role; an empty seat falls back to its reservation. */
+function roomNames(room) {
+  const saved = room.savedSeats || {};
+  const pick = (role) => (room.players[role] && room.players[role].name) || saved[role];
+  return { guide: pick('guide'), operator: pick('operator') };
 }
 
 /**
  * Wire the room protocol onto `io`. `rooms` (roomId -> room) is shared with
- * the server instance; `roomStore` persists campaigns between restarts.
+ * the server instance; `roomStore` persists campaigns between restarts and
+ * `timeStore` keeps the finished ones for the leaderboard.
  */
-function attachRooms(io, { rooms, roomStore }) {
+function attachRooms(io, { rooms, roomStore, timeStore }) {
   /** socket.id -> { roomId, role }; kept through a disconnect so a rejoin can claim it. */
   const seats = new Map();
   const savedRooms = roomStore.saved;
@@ -110,8 +112,6 @@ function attachRooms(io, { rooms, roomStore }) {
       finished: !!room.finished,
       levelIndex: room.levelIndex,
       unlockedLevels: room.unlockedLevels,
-      levelStars: room.levelStars,
-      authoritativeStars: room.authoritativeStars,
       levelTimes: room.levelTimes,
       // A live seat wins; an empty one keeps its reservation. destroyRoom runs
       // after the seats are detached, so reading room.players alone used to
@@ -132,37 +132,30 @@ function attachRooms(io, { rooms, roomStore }) {
   }
 
   /**
-   * Award stars for a success the server itself just judged, remember the
-   * verdict as authoritative (report_stars can never exceed it) and push the
-   * star map to both screens. Time comes from the last level (re)start — the
-   * same moment the client starts its mission timer. The same clock feeds
-   * the leaderboard: the team's best solve time per mission, in tenths of a
-   * second, kept only when it beats the previous best.
+   * Time a success the server itself just judged, so a patched client cannot
+   * claim a faster one. The clock runs from the last level (re)start — the same
+   * moment the client starts its mission timer — and is kept in tenths of a
+   * second, only when it beats the team's best. Once every mission has a time,
+   * the total goes on the leaderboard.
    */
-  function storeStarsForSuccess(room, levelNumber) {
-    const elapsedMs = Math.max(0, Date.now() - room.levelStartedAt);
-    const seconds = Math.round(elapsedMs / 1000);
-    const stars = starsFor(room.levelErrors, seconds);
-    room.authoritativeStars[levelNumber] = Math.max(room.authoritativeStars[levelNumber] || 0, stars);
-    room.levelStars[levelNumber] = Math.max(room.levelStars[levelNumber] || 0, stars);
-    if (room.levelStartedAt > 0) {
-      const time = Math.round(elapsedMs / 100) / 10;
-      const best = room.levelTimes[levelNumber];
-      if (!(best <= time)) room.levelTimes[levelNumber] = time;
-    }
-    io.to(room.id).emit('stars_reported', { levelStars: room.levelStars });
+  function storeTimeForSuccess(room, levelNumber) {
+    const time = Math.round(Math.max(0, Date.now() - room.levelStartedAt) / 100) / 10;
+    const best = room.levelTimes[levelNumber];
+    if (!(best <= time)) room.levelTimes[levelNumber] = time;
+    const total = campaignTotal(room.levelTimes, TOTAL_LEVELS);
+    if (total !== null) timeStore.record(campaignKey(room), { team: teamLabel(roomNames(room)), total });
+    io.to(room.id).emit('times_reported', { levelTimes: room.levelTimes });
     persistRoom(room);
-    return stars;
+    return time;
   }
 
   /**
-   * Shared tail of every verdict: count a miss, unlock the next mission on a
-   * win, award stars and send the result to both seats. `fields` holds the
+   * Shared tail of every verdict: unlock the next mission on a
+   * win, record the time and send the result to both seats. `fields` holds the
    * mode-specific evaluation figures.
    */
   function publishVerdict(room, level, outcome, fields) {
     const success = outcome === 'success';
-    if (!success) room.levelErrors += 1;
     if (success) {
       room.unlockedLevels = Math.max(
         room.unlockedLevels,
@@ -179,7 +172,7 @@ function attachRooms(io, { rooms, roomStore }) {
       evaluation.feedbackText = (level.feedback && level.feedback[outcome]) || level.feedback.success;
     }
     if (success) {
-      evaluation.stars = storeStarsForSuccess(room, room.levelIndex + 1);
+      evaluation.time = storeTimeForSuccess(room, room.levelIndex + 1);
     }
 
     touchRoom(room);
@@ -210,14 +203,11 @@ function attachRooms(io, { rooms, roomStore }) {
       // A save from a longer campaign build must not point past the level list.
       levelIndex: Math.min(state.levelIndex || 0, TOTAL_LEVELS - 1),
       unlockedLevels: state.unlockedLevels || 1,
-      levelStars: state.levelStars || {},
-      authoritativeStars: state.authoritativeStars || {},
       levelTimes: state.levelTimes || {},
       graceTimers: {},
       createdAt: state.createdAt || Date.now(),
       lastActivity: Date.now(),
       finished: !!state.finished,
-      levelErrors: 0,
       levelStartedAt: 0,
       revived: true,
       savedSeats: (state.seats || []).reduce(function (acc, seat) {
@@ -234,9 +224,8 @@ function attachRooms(io, { rooms, roomStore }) {
   }
 
   function emitLevelStart(room) {
-    // Fresh mission = fresh server-tracked score line: this is the moment the
-    // clients spin up their timers too, so the star clock starts here.
-    room.levelErrors = 0;
+    // The clients start their timers at this moment too, so the server's
+    // mission clock starts here.
     room.levelStartedAt = Date.now();
     ['guide', 'operator'].forEach((role) => {
       const seat = room.players[role];
@@ -334,7 +323,7 @@ function attachRooms(io, { rooms, roomStore }) {
     // The lobby's LEADERBOARD button: open to any socket, seated or not, and
     // free of room codes (see server/leaderboard.js).
     socket.on('leaderboard_request', () => {
-      socket.emit('leaderboard_data', buildLeaderboard(rooms, savedRooms, TOTAL_LEVELS));
+      socket.emit('leaderboard_data', buildLeaderboard(timeStore.finished, TOTAL_LEVELS));
     });
 
     socket.on('create_room', (data) => {
@@ -352,14 +341,11 @@ function attachRooms(io, { rooms, roomStore }) {
         players: {},
         levelIndex: 0,
         unlockedLevels: 1,
-        levelStars: {},
         graceTimers: {},
         createdAt: Date.now(),
         lastActivity: Date.now(),
         finished: false,
-        levelErrors: 0,
         levelStartedAt: 0,
-        authoritativeStars: {},
         levelTimes: {}
       };
       rooms.set(room.id, room);
@@ -454,13 +440,12 @@ function attachRooms(io, { rooms, roomStore }) {
         // Partner seat still empty (fresh create or a held seat): hand the
         // joiner their own mission view; the pair (re)starts when the seat fills.
         socket.emit('level_start', levelStartPayload(room, claimRole));
-        socket.emit('stars_reported', { levelStars: room.levelStars });
-        room.levelErrors = 0;
+        socket.emit('times_reported', { levelTimes: room.levelTimes });
         room.levelStartedAt = Date.now();
       } else {
         // Pair restored after a restart: replay the current mission to BOTH
         // seats so their screens agree with the server again.
-        io.to(room.id).emit('stars_reported', { levelStars: room.levelStars });
+        io.to(room.id).emit('times_reported', { levelTimes: room.levelTimes });
         emitLevelStart(room);
       }
     });
@@ -495,7 +480,7 @@ function attachRooms(io, { rooms, roomStore }) {
 
       room.levelIndex = requested - 1;
       touchRoom(room);
-      io.to(room.id).emit('stars_reported', { levelStars: room.levelStars });
+      io.to(room.id).emit('times_reported', { levelTimes: room.levelTimes });
       emitLevelStart(room);
       persistRoom(room);
     });
@@ -523,7 +508,11 @@ function attachRooms(io, { rooms, roomStore }) {
         room.finished = true;
         touchRoom(room);
         persistRoom(room);
-        io.to(room.id).emit('game_completed');
+        io.to(room.id).emit('game_completed', {
+          levelTimes: room.levelTimes,
+          total: campaignTotal(room.levelTimes, TOTAL_LEVELS),
+          leaderboard: buildLeaderboard(timeStore.finished, TOTAL_LEVELS, campaignKey(room))
+        });
         return;
       }
       room.levelIndex += 1;
@@ -540,13 +529,11 @@ function attachRooms(io, { rooms, roomStore }) {
 
       room.levelIndex = 0;
       room.unlockedLevels = 1;
-      room.levelStars = {};
-      room.authoritativeStars = {};
       room.levelTimes = {};
       room.finished = false;
       touchRoom(room);
-      // Both screens drop the old star map (only the clicker cleared it locally).
-      io.to(room.id).emit('stars_reported', { levelStars: room.levelStars });
+      // Both screens drop the old times (only the clicker cleared it locally).
+      io.to(room.id).emit('times_reported', { levelTimes: room.levelTimes });
       emitLevelStart(room);
       persistRoom(room);
     });
@@ -702,27 +689,6 @@ function attachRooms(io, { rooms, roomStore }) {
       });
     });
 
-    socket.on('report_stars', (data) => {
-      const hit = seatedRoom();
-      if (!hit) return;
-      const room = hit.room;
-
-      const levelNumber = parseInt(data && data.level_number, 10);
-      const stars = Math.max(0, Math.min(3, parseInt(data && data.stars, 10) || 0));
-      if (!Number.isInteger(levelNumber) || levelNumber < 1 || levelNumber > TOTAL_LEVELS) return;
-
-      // Star authority: the server counted the clock and the failed attempts,
-      // so a claimed score may only fill (up to) a value the server itself
-      // already awarded for that mission. Kept for older client builds.
-      const verified = room.authoritativeStars[levelNumber] || 0;
-      room.levelStars[levelNumber] = Math.max(
-        room.levelStars[levelNumber] || 0,
-        Math.min(stars, verified)
-      );
-      io.to(room.id).emit('stars_reported', { levelStars: room.levelStars });
-      persistRoom(room);
-    });
-
     // ---------- roles ----------
 
     socket.on('request_role_swap', () => {
@@ -742,9 +708,8 @@ function attachRooms(io, { rooms, roomStore }) {
       seats.set(guideSeat.id, { roomId: room.id, role: 'operator' });
       seats.set(operatorSeat.id, { roomId: room.id, role: 'guide' });
       room.savedSeats = { guide: operatorSeat.name, operator: guideSeat.name };
-      // The swapped pair replays the mission on a fresh star clock, the same
+      // The swapped pair replays the mission on a fresh clock, the same
       // moment the clients restart their timers.
-      room.levelErrors = 0;
       room.levelStartedAt = Date.now();
 
       // Each seat now holds the opposite role: tell each player their new one.
@@ -851,4 +816,4 @@ function attachRooms(io, { rooms, roomStore }) {
   return { closeAll };
 }
 
-module.exports = { attachRooms, starsFor, seatRoleForJoin, RECONNECT_GRACE_MS };
+module.exports = { attachRooms, seatRoleForJoin, RECONNECT_GRACE_MS };
