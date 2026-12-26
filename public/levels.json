@@ -162,7 +162,7 @@
   {
     "level_id": 6,
     "level_type": "quiz",
-    "physics_concept": "Space Exam 1: The Biggest Planet (Uzay Sınavı: En Büyük Gezegen)",
+    "physics_concept": "Space Exam 1 (Uzay Sınavı 1)",
     "guide_data": {
       "radio_prompt": "Question one! Four planets are on the screen: Mars, Jupiter, Venus and Mercury. Which planet is the biggest? Tell your operator to pick one, over!",
       "hints": [
@@ -190,13 +190,13 @@
     },
     "feedback": {
       "success": "Yes! Jupiter is the biggest planet, over!",
-      "wrong": "No. This planet is small. Look again, over!"
+      "wrong": "No, that is not the planet. Ask your guide to read the question again, over!"
     }
   },
   {
     "level_id": 7,
     "level_type": "quiz",
-    "physics_concept": "Space Exam 2: The Hottest Planet (Uzay Sınavı: En Sıcak Gezegen)",
+    "physics_concept": "Space Exam 2 (Uzay Sınavı 2)",
     "guide_data": {
       "radio_prompt": "Question two! The planets are Mercury, Venus, Earth and Neptune. Which planet is the hottest? Mercury is close to the Sun, but it is not the hottest, over!",
       "hints": [
@@ -224,13 +224,13 @@
     },
     "feedback": {
       "success": "Yes! Venus is the hottest planet, over!",
-      "wrong": "No. Close to the Sun is not enough. Look again, over!"
+      "wrong": "No, that is not the planet. Ask your guide to read the question again, over!"
     }
   },
   {
     "level_id": 8,
     "level_type": "quiz",
-    "physics_concept": "Space Exam 3: Biggest Rings (Uzay Sınavı: En Büyük Halkalar)",
+    "physics_concept": "Space Exam 3 (Uzay Sınavı 3)",
     "guide_data": {
       "radio_prompt": "Question three! The planets are Jupiter, Saturn, Uranus and Neptune. Which planet has the biggest rings? Over!",
       "hints": [
@@ -258,13 +258,13 @@
     },
     "feedback": {
       "success": "Yes! Saturn has the biggest rings, over!",
-      "wrong": "Close, but no. This planet does not have the biggest rings. Look again, over!"
+      "wrong": "No, that is not the planet. Ask your guide to read the question again, over!"
     }
   },
   {
     "level_id": 9,
     "level_type": "quiz",
-    "physics_concept": "Space Exam 4: The Red Planet (Uzay Sınavı: Kızıl Gezegen)",
+    "physics_concept": "Space Exam 4 (Uzay Sınavı 4)",
     "guide_data": {
       "radio_prompt": "Question four! The planets are Mars, Jupiter, Mercury and Saturn. Which planet is the Red Planet? Over!",
       "hints": [
@@ -292,13 +292,13 @@
     },
     "feedback": {
       "success": "Yes! Mars is the Red Planet, over!",
-      "wrong": "No. Only one planet has red dust. Look again, over!"
+      "wrong": "No, that is not the planet. Ask your guide to read the question again, over!"
     }
   },
   {
     "level_id": 10,
     "level_type": "quiz",
-    "physics_concept": "Final Exam: The Farthest Planet (Final: En Uzak Gezegen)",
+    "physics_concept": "Final Space Exam (Uzay Sınavı: Final)",
     "guide_data": {
       "radio_prompt": "Last question! The planets are Uranus, Neptune, Saturn and Jupiter. Which planet is the farthest from the Sun? Over!",
       "hints": [
@@ -326,7 +326,7 @@
     },
     "feedback": {
       "success": "Yes! Neptune is the farthest planet. You pass the space exam, over!",
-      "wrong": "No. This planet is not the farthest from the Sun. Look again, over!"
+      "wrong": "No, that is not the planet. Ask your guide to read the question again, over!"
     }
   },
   {
