@@ -92,8 +92,9 @@ karşılaştırılır ve madde analizi ile desteklenir.
   kapanışta senkron flush, 24 saat TTL, atomik tmp+rename). Sunucu çöksüp yeniden başladığında
   öğrenciler aynı 4 karakterlik frekansı girip kaldıkları görevden devam eder;
   kendi çağrı adlarını yazanlar koltuklarına (rolüne) geri oturur.
-- **Süreyi sunucu ölçer:** her görevin süresi son (yeniden) başlatmadan
-  başarıya kadar sunucuda tutulur; hileli istemci daha kısa süre yazamaz.
+- **Süreyi sunucu ölçer:** her görevin süresi sunucuda tutulur, hileli istemci
+  daha kısa süre yazamaz. Yanlış denemelerin süresi de eklenir; yalnızca iki
+  deneme arasında raporu okurken süre durur.
   Tekrar oynanan görevde takımın en iyi süresi kalır.
 - **Süre liderlik tablosu:** 25 görevin hepsi bitince en iyi süreler toplanır ve
   takım tabloya girer (en düşük toplam birinci). Yarım kalan kampanyalar

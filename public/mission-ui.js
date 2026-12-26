@@ -256,9 +256,10 @@
       if (display) display.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
     };
     return {
-      start() {
+      /** `spent` = seconds already used on this mission by earlier attempts. */
+      start(spent = 0) {
         if (interval) clearInterval(interval);
-        startedAt = Date.now();
+        startedAt = Date.now() - spent * 1000;
         paint();
         interval = setInterval(paint, 1000);
       },

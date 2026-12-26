@@ -248,6 +248,40 @@ test('a solve records the team\'s best time for the leaderboard', async () => {
   }
 });
 
+test('wrong tries and restarts add to the mission time, reading the report does not', async () => {
+  const ctx = await boot();
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  try {
+    const p = await pair(ctx);
+    const push = async (force) => {
+      const result = once(p.guide, 'evaluation_result');
+      p.operator.emit('submit_force', { force });
+      return result;
+    };
+    const restart = async () => {
+      const start = once(p.guide, 'level_start');
+      p.guide.emit('restart_level');
+      return start;
+    };
+    const target = LEVELS[0].operator_data.target_force;
+
+    await wait(400);
+    assert.equal((await push(0.5)).outcome, 'too_low');
+    await wait(1000); // the report is open
+    const retry = await restart();
+    assert.ok(retry.time_spent >= 0.4 && retry.time_spent < 1, `spent ${retry.time_spent}`);
+    await wait(400);
+    await restart(); // no verdict yet: these seconds stay on the clock
+    const win = await push(target);
+    assert.ok(win.time >= 0.8 && win.time < 1.7, `time ${win.time}`);
+
+    // A replay of a solved mission starts from zero.
+    assert.ok((await restart()).time_spent < 0.1);
+  } finally {
+    await ctx.stop();
+  }
+});
+
 /** Solve the last mission with every other one already timed at 10 s. */
 async function finishCampaign(ctx, p) {
   const room = ctx.instance.rooms.get(p.roomId);

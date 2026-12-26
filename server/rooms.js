@@ -113,6 +113,7 @@ function attachRooms(io, { rooms, roomStore, timeStore }) {
       levelIndex: room.levelIndex,
       unlockedLevels: room.unlockedLevels,
       levelTimes: room.levelTimes,
+      spentMs: room.spentMs,
       // A live seat wins; an empty one keeps its reservation. destroyRoom runs
       // after the seats are detached, so reading room.players alone used to
       // persist an empty list and let any newcomer take a returning pair's seats.
@@ -131,15 +132,34 @@ function attachRooms(io, { rooms, roomStore, timeStore }) {
     room.lastActivity = Date.now();
   }
 
+  /** A new attempt begins on the current mission. */
+  function startAttempt(room) {
+    room.levelStartedAt = Date.now();
+    room.attemptBanked = false;
+  }
+
+  /**
+   * Add the running attempt to the mission's time, so a wrong try costs the
+   * seconds it took. Reading the report before the retry is not counted.
+   */
+  function bankAttempt(room) {
+    const levelNumber = room.levelIndex + 1;
+    const now = Date.now();
+    room.spentMs[levelNumber] = (room.spentMs[levelNumber] || 0) + Math.max(0, now - room.levelStartedAt);
+    room.levelStartedAt = now;
+    room.attemptBanked = true;
+  }
+
   /**
    * Time a success the server itself just judged, so a patched client cannot
-   * claim a faster one. The clock runs from the last level (re)start — the same
-   * moment the client starts its mission timer — and is kept in tenths of a
-   * second, only when it beats the team's best. Once every mission has a time,
-   * the total goes on the leaderboard.
+   * claim a faster one. The time covers every attempt since the mission was
+   * last solved (wrong ones included), in tenths of a second, and is kept only
+   * when it beats the team's best. Once every mission has a time, the total
+   * goes on the leaderboard.
    */
   function storeTimeForSuccess(room, levelNumber) {
-    const time = Math.round(Math.max(0, Date.now() - room.levelStartedAt) / 100) / 10;
+    const time = Math.round(room.spentMs[levelNumber] / 100) / 10;
+    delete room.spentMs[levelNumber]; // a replay starts from zero
     const best = room.levelTimes[levelNumber];
     if (!(best <= time)) room.levelTimes[levelNumber] = time;
     const total = campaignTotal(room.levelTimes, TOTAL_LEVELS);
@@ -150,12 +170,13 @@ function attachRooms(io, { rooms, roomStore, timeStore }) {
   }
 
   /**
-   * Shared tail of every verdict: unlock the next mission on a
-   * win, record the time and send the result to both seats. `fields` holds the
+   * Shared tail of every verdict: count the attempt's time, unlock the next
+   * mission on a win, record the time and send the result to both seats. `fields` holds the
    * mode-specific evaluation figures.
    */
   function publishVerdict(room, level, outcome, fields) {
     const success = outcome === 'success';
+    bankAttempt(room);
     if (success) {
       room.unlockedLevels = Math.max(
         room.unlockedLevels,
@@ -173,6 +194,8 @@ function attachRooms(io, { rooms, roomStore, timeStore }) {
     }
     if (success) {
       evaluation.time = storeTimeForSuccess(room, room.levelIndex + 1);
+    } else {
+      persistRoom(room);
     }
 
     touchRoom(room);
@@ -204,6 +227,7 @@ function attachRooms(io, { rooms, roomStore, timeStore }) {
       levelIndex: Math.min(state.levelIndex || 0, TOTAL_LEVELS - 1),
       unlockedLevels: state.unlockedLevels || 1,
       levelTimes: state.levelTimes || {},
+      spentMs: state.spentMs || {},
       graceTimers: {},
       createdAt: state.createdAt || Date.now(),
       lastActivity: Date.now(),
@@ -220,13 +244,15 @@ function attachRooms(io, { rooms, roomStore, timeStore }) {
   }
 
   function levelStartPayload(room, role) {
-    return levelPayload(room.levelIndex, role);
+    // Seconds already on this mission's clock, for the client's timer.
+    const running = room.levelStartedAt && !room.attemptBanked ? Date.now() - room.levelStartedAt : 0;
+    const spent = (room.spentMs[room.levelIndex + 1] || 0) + running;
+    return Object.assign(levelPayload(room.levelIndex, role), { time_spent: spent / 1000 });
   }
 
   function emitLevelStart(room) {
-    // The clients start their timers at this moment too, so the server's
-    // mission clock starts here.
-    room.levelStartedAt = Date.now();
+    // The clients start their timers at this moment too.
+    startAttempt(room);
     ['guide', 'operator'].forEach((role) => {
       const seat = room.players[role];
       if (!seat) return;
@@ -346,7 +372,8 @@ function attachRooms(io, { rooms, roomStore, timeStore }) {
         lastActivity: Date.now(),
         finished: false,
         levelStartedAt: 0,
-        levelTimes: {}
+        levelTimes: {},
+        spentMs: {}
       };
       rooms.set(room.id, room);
       joinRoom(room, 'guide', socket, name);
@@ -441,7 +468,7 @@ function attachRooms(io, { rooms, roomStore, timeStore }) {
         // joiner their own mission view; the pair (re)starts when the seat fills.
         socket.emit('level_start', levelStartPayload(room, claimRole));
         socket.emit('times_reported', { levelTimes: room.levelTimes });
-        room.levelStartedAt = Date.now();
+        startAttempt(room);
       } else {
         // Pair restored after a restart: replay the current mission to BOTH
         // seats so their screens agree with the server again.
@@ -489,6 +516,8 @@ function attachRooms(io, { rooms, roomStore, timeStore }) {
       const hit = seatedRoom();
       if (!hit) return;
       touchRoom(hit.room);
+      // Restarting before a verdict must not wipe the seconds already spent.
+      if (!hit.room.attemptBanked) bankAttempt(hit.room);
       emitLevelStart(hit.room);
     });
 
@@ -530,6 +559,7 @@ function attachRooms(io, { rooms, roomStore, timeStore }) {
       room.levelIndex = 0;
       room.unlockedLevels = 1;
       room.levelTimes = {};
+      room.spentMs = {};
       room.finished = false;
       touchRoom(room);
       // Both screens drop the old times (only the clicker cleared it locally).
@@ -710,7 +740,7 @@ function attachRooms(io, { rooms, roomStore, timeStore }) {
       room.savedSeats = { guide: operatorSeat.name, operator: guideSeat.name };
       // The swapped pair replays the mission on a fresh clock, the same
       // moment the clients restart their timers.
-      room.levelStartedAt = Date.now();
+      startAttempt(room);
 
       // Each seat now holds the opposite role: tell each player their new one.
       [

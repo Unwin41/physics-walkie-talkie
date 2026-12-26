@@ -257,8 +257,8 @@ function bootGame() {
   }
 
   // ==================== TIMER ====================
-  function startMissionTimer() {
-    missionTimer.start();
+  function startMissionTimer(level) {
+    missionTimer.start((level && level.time_spent) || 0);
   }
 
   function stopMissionTimer() {
@@ -640,7 +640,7 @@ function bootGame() {
       return;
     }
 
-    startMissionTimer();
+    startMissionTimer(level);
 
     showView('game');
     sfx.playRogerBeep();
@@ -1704,7 +1704,7 @@ function bootGame() {
 
     // The report modal stopped the clock; the swapped replay gets a fresh one
     // (the server restarts its clock at the same moment).
-    startMissionTimer();
+    startMissionTimer(data.level);
     state.forcePending = false;
     showSwapOverlay(data);
     sfx.playRogerBeep();
