@@ -18,6 +18,9 @@ const { mountExam } = require('./exam');
 const { attachRooms } = require('./rooms');
 const { socketRateLimit } = require('./limits');
 
+// Where the Android app's pages live (Capacitor, androidScheme "http").
+const APP_ORIGIN = 'http://localhost';
+
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
 function createServer(options = {}) {
@@ -27,6 +30,8 @@ function createServer(options = {}) {
   // old open setting: the protocol carries no cookies or credentials, so an
   // origin check adds no secrecy — it only stops other sites embedding it.
   const corsOrigins = String(options.corsOrigins || '').split(',').map((o) => o.trim()).filter(Boolean);
+  // An allowlist meant for websites must not lock the Android app out.
+  if (corsOrigins.length) corsOrigins.push(APP_ORIGIN);
 
   // Supabase is optional: options.supabase (tests) or the SUPABASE_* env vars.
   const remote = options.supabase !== undefined ? options.supabase : supabaseFromEnv();
