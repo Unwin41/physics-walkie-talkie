@@ -1,0 +1,30 @@
+# Supabase pauses a free project after about a week without activity.
+# The Render server sleeps when nobody plays, and reads its three Supabase
+# tables every time it starts (loadRemote in server/store.js). Waking it every
+# second night therefore gives Supabase real queries, with no key kept here.
+name: supabase-keepalive
+
+on:
+  schedule:
+    - cron: '23 1 */2 * *' # 04:23 in Istanbul, when the server is asleep
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/supabase-keepalive.yml']
+
+permissions: {}
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Wake the game server and check that it uses Supabase
+        run: |
+          body=$(curl -fsS --max-time 120 --retry 4 --retry-delay 15 --retry-all-errors \
+            -w '\nanswered in %{time_total}s' \
+            https://physics-walkie-talkie-new.onrender.com/health)
+          echo "$body"
+          if ! grep -q '"storage":"supabase"' <<<"$body"; then
+            echo "::error::The server is not connected to Supabase. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY on Render (docs/TASIMA-REHBERI.md, step 2)."
+            exit 1
+          fi
